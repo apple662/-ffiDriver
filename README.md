@@ -51,7 +51,7 @@ python3 tools/build_web.py
 
 | Bildschirm | Bedienung |
 |---|---|
-| **1. Verkehrsmittel** – S-Bahn, U-Bahn, Straßenbahn, Bus, Bus Brandenburg, Regionalbahn, ICE, Fähre, Flugzeug oder Kreuzfahrt, darunter „Starte in …“ und „Suchen“ | Pfeiltasten + Enter, oder anklicken (Tasten 1–9 und 0 gehen auch). Einfach einen Buchstaben tippen öffnet die Suche |
+| **1. Verkehrsmittel** – S-Bahn, U-Bahn, Straßenbahn, Bus, Bus Brandenburg, Regionalbahn, ICE, Fähre, Flugzeug oder Kreuzfahrt, darunter „Starte in …“, „Fahrt nach …“ und „Suchen“ | Pfeiltasten + Enter, oder anklicken (Tasten 1–9 und 0 gehen auch). Einfach einen Buchstaben tippen öffnet die Suche |
 | **2. Linie** – Linienschild (z. B. U8, M77) mit Start- und Endhaltestelle | Pfeiltasten + Enter, oder anklicken. Liniennummer tippen (z. B. `100`) springt direkt dahin |
 | **3. Fahren** – Stationsliste mit allen Umsteigemöglichkeiten und Netzplan | ↓/→ nächste Station, ↑/← zurück, `T` oder Knopf „Türen“: Türgeräusch, `V` oder Knopf „Ansage“: Station ansagen, `U`: umsteigen, `R` oder Knopf: andere Richtung, `F`: Cockpit-Ansicht, `Ö`: Türen auf und zu (Blick in den Innenraum), an der Endhaltestelle `B`: Betriebshof (Bus, Tram) bzw. Bootshaus (Fähre) oder `A`: Abstellgleis (Bahnen), dort `W`: Waschanlage, `E`: Linie endet hier |
 
@@ -432,6 +432,49 @@ umsteigen, und im Hafen Hamburg geht es mit `U` zurück in den ICE.
 
 Die Reisen sind Beispiele nach typischen Routen der Schiffe, die in
 Deutschland ablegen, kein Fahrplan einer bestimmten Reederei.
+
+## Fahrt nach …
+
+Im Hauptmenü plant der orangefarbene Knopf **„Fahrt nach …“** eine Fahrt
+zu einem Ziel:
+
+1. **Ziel suchen:** Im Suchfeld den Namen einer Haltestelle oder eines
+   Bahnhofs tippen, z. B. `Hönow`, `Müllrose` oder `München`, und auswählen.
+2. **Übersicht:** Das Programm sucht die schnellste Verbindung ab dem
+   Startbahnhof und zeigt sie übersichtlich an: Gesamtdauer, wie oft
+   umgestiegen wird und jede Teilstrecke mit Linienschild, Richtung, Ein- und
+   Ausstieg, Zahl der Stationen und Minuten. Dazwischen stehen die Umstiege und
+   kurze Fußwege (z. B. „Zu Fuß 185 m nach S+U Rathaus Spandau“). Mit „Start
+   ändern“ (`S`) und „Ziel ändern“ (`Z`) lässt sich beides anpassen.
+3. **Los geht's!** (Enter): Man steigt in die erste Linie und fährt wie gewohnt
+   Station für Station, in der normalen Ansicht oder im Cockpit.
+
+Unterwegs ist die geplante Fahrt **immer zu sehen**: In der normalen Ansicht
+steht unten eine Routenleiste, im Cockpit oben im Fenster. Sie zeigt das Ziel
+und die Linienschilder aller Teilstrecken. Die aktuelle ist gelb umrandet, die
+geschafften sind grau. Dazu kommen ein Fortschrittsbalken, die Restzeit und ein
+Hinweis wie „Umsteigen in 3 Stationen“.
+
+- **Kurz vor dem Umsteigen** steht „Nächster Halt: S Südkreuz – Umsteigen!“.
+- **An der Umsteigestelle** heißt es „Hier umsteigen in S42 Richtung S
+  Beusselstr.!“, auch als Ansage. In der Routenleiste erscheint der Knopf
+  „Umsteigen in S42“. Taste `U` (oder der Knopf) steigt direkt in die richtige
+  Linie und Richtung um.
+- **Am Ziel** heißt es „Ziel erreicht! Gut gemacht!“. Der Knopf „Geschafft!“
+  führt zurück ins Hauptmenü.
+- **Vom Weg abgekommen** (falsche Linie, falsche Richtung, Ausstieg
+  verpasst)? Die Leiste zeigt „Nicht auf deiner Route“. Mit `P` (oder dem
+  Knopf) plant das Programm von der aktuellen Haltestelle aus neu.
+- „Zurück“ führt zur Übersicht. Dort sieht man, welche Teilstrecken schon
+  geschafft sind, und kann mit „Weiterfahren“ zurück in die Fahrt.
+
+Geplant wird über alle Linien in Berlin und Brandenburg: S-Bahn, U-Bahn,
+Tram, Bus, Bus Brandenburg, Regionalbahn, Fähre und ICE. ICE nur, wenn
+„Zeige ICE-Umstiege“ angehakt ist, deshalb geht auch Berlin → München.
+Nachtbusse plant das Programm nicht ein. Die Fahrzeiten stammen aus dem
+Fahrplan. Für jedes Umsteigen rechnet es pauschal 5 Minuten (Umsteigen und
+Warten), für Fußwege bis 400 m die Gehzeit. Eine echte Abfahrtszeit gibt es im
+Spiel nicht, die Dauer ist also ein Richtwert.
 
 ## Suchen
 

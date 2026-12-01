@@ -738,11 +738,13 @@ function header(app, c, w, color, back) {
 class HomeScreen extends Screen {
   constructor(app, selected = 0) {
     super(app);
+    app.journey = null;             // zurück im Hauptmenü: eine geplante Fahrt ist vorbei
     this.selected = selected;
     this.lastTile = selected < HomeScreen.START ? selected : 0;
     this.tiles = [];
     this.startBox = null;
     this.searchBox = null;
+    this.routeBox = null;
     this.cols = 4;
   }
 
@@ -789,10 +791,11 @@ class HomeScreen extends Screen {
     // Start-Knopf: direkt am Startbahnhof losfahren
     const home = app.homeStation();
     const sel = this.selected === HomeScreen.START;
-    const total = Math.min(w - 80 * s, 960 * s), sw = Math.min(240 * s, total * 0.3), sgap = 20 * s;
-    let bw = total - sw - sgap, bh = 86 * s;
+    const total = Math.min(w - 80 * s, 1100 * s), sw = Math.min(220 * s, total * 0.22), sgap = 20 * s;
+    const rw = Math.min(270 * s, total * 0.26);
+    let bw = total - sw - rw - 2 * sgap, bh = 86 * s;
     let bx1 = (w - total) / 2, by1 = h - 165 * s;
-    let sx1 = bx1 + bw + sgap;
+    let rx1 = bx1 + bw + sgap, sx1 = rx1 + rw + sgap;
     if (sel) { bx1 -= 6 * s; by1 -= 6 * s; bw += 12 * s; bh += 12 * s; }
     const bx2 = bx1 + bw, by2 = by1 + bh;
     const green = "#2F855A";
@@ -807,6 +810,18 @@ class HomeScreen extends Screen {
       sel ? "white" : TEXT, "w");
     this.startBox = [bx1, by1, bx2, by2];
     app.hit(bx1, by1, bx2, by2, () => this.start());
+
+    // „Fahrt nach …“: Ziel suchen, Route planen
+    const rsel = this.selected === HomeScreen.ROUTE;
+    let rx2 = rx1 + rw, ry1 = h - 165 * s, ry2 = ry1 + 86 * s;
+    if (rsel) { rx1 -= 6 * s; ry1 -= 6 * s; rx2 += 6 * s; ry2 += 6 * s; }
+    c.roundRect(rx1 + 5 * s, ry1 + 7 * s, rx2 + 5 * s, ry2 + 7 * s, 43 * s, { fill: SHADOW });
+    c.roundRect(rx1, ry1, rx2, ry2, 43 * s, { fill: rsel ? ROUTE_COLOR : CARD, outline: ROUTE_COLOR, width: (rsel ? 8 : 3) * s });
+    const rfg = rsel ? "white" : ROUTE_COLOR, rf = app.font(22, "bold");
+    drawRouteIcon(c, rx1 + 45 * s, (ry1 + ry2) / 2, 44 * s, rfg);
+    c.text(rx1 + 78 * s, (ry1 + ry2) / 2, fitText(rf, "Fahrt nach …", rx2 - rx1 - 90 * s), rf, rfg, "w");
+    this.routeBox = [rx1, ry1, rx2, ry2];
+    app.hit(rx1, ry1, rx2, ry2, () => this.route());
 
     // Such-Knopf: Linie oder Haltestelle suchen
     const ssel = this.selected === HomeScreen.SEARCH;
@@ -847,6 +862,13 @@ class HomeScreen extends Screen {
     this.app.show(new SearchScreen(this.app, text));
   }
 
+  /** „Fahrt nach …“: Ziel suchen, dann die Verbindung ab dem Startbahnhof planen. */
+  route() {
+    const app = this.app;
+    app.show(new SearchScreen(app, "", ["ziel", key => app.show(new RoutePlanScreen(app, app.homeStation(), key)),
+      () => app.show(new HomeScreen(app, HomeScreen.ROUTE))]));
+  }
+
   start() {
     const app = this.app;
     const home = app.homeStation();
@@ -877,13 +899,13 @@ class HomeScreen extends Screen {
     const n = MODES.length;
     if (char && /\p{L}/u.test(char)) return this.search(char);    // einfach lostippen: die Suche öffnet sich
     if (char && "1234567890".slice(0, n).includes(char)) return this.open("1234567890".indexOf(char));
-    if (this.selected === HomeScreen.START || this.selected === HomeScreen.SEARCH) {
-      const start = this.selected === HomeScreen.START;
+    const row = [HomeScreen.START, HomeScreen.ROUTE, HomeScreen.SEARCH], ri = row.indexOf(this.selected);
+    if (ri >= 0) {
       if (k === "Up") this.selected = this.lastTile;
-      else if (k === "Right" && start) this.selected = HomeScreen.SEARCH;
-      else if (k === "Left" && !start) this.selected = HomeScreen.START;
-      else if (KEYS_OK.has(k)) return start ? this.start() : this.search();
-      else if (k === PARENT_KEY && start) return this.resetHome();
+      else if (k === "Right" && ri < 2) this.selected = row[ri + 1];
+      else if (k === "Left" && ri > 0) this.selected = row[ri - 1];
+      else if (KEYS_OK.has(k)) return [() => this.start(), () => this.route(), () => this.search()][ri]();
+      else if (k === PARENT_KEY && ri === 0) return this.resetHome();
       else return;
     } else if (k === "Right") {
       this.selected = (this.selected + 1) % n;
@@ -911,6 +933,7 @@ class HomeScreen extends Screen {
     const boxes = this.tiles.map((b, i) => [i, b]);
     if (this.startBox) boxes.push([HomeScreen.START, this.startBox]);
     if (this.searchBox) boxes.push([HomeScreen.SEARCH, this.searchBox]);
+    if (this.routeBox) boxes.push([HomeScreen.ROUTE, this.routeBox]);
     for (const [i, [x1, y1, x2, y2]] of boxes) {
       if (x1 <= x && x <= x2 && y1 <= y && y <= y2 && i !== this.selected) {
         this.selected = i;
@@ -922,6 +945,7 @@ class HomeScreen extends Screen {
 }
 HomeScreen.START = MODES.length;      // Auswahl-Nummer des Start-Knopfs unter den Kacheln
 HomeScreen.SEARCH = MODES.length + 1; // … und des Such-Knopfs daneben
+HomeScreen.ROUTE = MODES.length + 2;  // … und von „Fahrt nach …“ dazwischen
 
 class LinesScreen extends Screen {
   /** selected: Nummer der Linie in data.lines[kind]. Beim Bus in Brandenburg zeigt die Liste nur die Linien
@@ -1331,6 +1355,7 @@ class RideScreen extends Screen {
   }
 
   draw(c, w, h) {
+    if (this.app.journey) this.app.journey.rideScreen = this;
     if (this.door) this.door.draw(c, w, h);
     else this.drawView(c, w, h);
   }
@@ -1558,6 +1583,7 @@ class RideScreen extends Screen {
       c.roundRect(mx - mw / 2, my - 30 * s, mx + mw / 2, my + 30 * s, 30 * s, { fill: PANEL });
       c.text(mx, my, text, mf, "#FFB000");
     }
+    if (app.journey) drawRouteBar(app, c, 24 * s, h - 72 * s, listX2, h - 14 * s, this);   // geplante Fahrt immer im Blick
   }
 
   tick() {
@@ -1627,6 +1653,13 @@ class RideScreen extends Screen {
     if (this.index === this.stops.length - 1) {
       this.say(this.ring ? "Einmal rund um die Stadt!" : "Endstation – bitte alle aussteigen!", 3);
     }
+    if (this.app.journey) this.app.journey.onArrive(this);
+  }
+
+  /** Taste P: von der aktuellen Haltestelle aus neu zum Ziel der Fahrt planen. */
+  replan() {
+    const jr = this.app.journey;
+    if (jr) this.app.show(new RoutePlanScreen(this.app, this.stops[this.index], jr.goal));
   }
 
   next() {
@@ -1696,6 +1729,8 @@ class RideScreen extends Screen {
   /** Taste U: umsteigen. Bei mehreren Möglichkeiten erscheint eine Auswahl. */
   change() {
     if (this.depot) return this.depotHint();
+    const jr = this.app.journey;
+    if (jr && jr.state(this)[0] === "umsteigen") return jr.boardNext();   // an der Umsteigestelle gleich in die richtige Linie
     const options = this.transferOptions();
     if (!options.length) {
       this.say("Hier kann man nicht umsteigen.", 2);
@@ -1776,6 +1811,7 @@ class RideScreen extends Screen {
     else if (c === "a" || c === "b") this.toggleDepot(c);
     else if (c === "w") this.wash();
     else if (c === "f") this.toggleCockpit();
+    else if (c === "p" && this.app.journey) this.replan();
     else if (k === PARENT_KEY) this.setHome();
   }
 
@@ -2852,7 +2888,7 @@ function drawCockpit(ride, c, w, h) {
   x += listW + gap;
 
   // Knöpfe
-  const canChange = ride.transferOptions().length > 0 && !ride.depot;
+  const canChange = (ride.transferOptions().length > 0 || !!(app.journey && app.journey.state(ride)[0] === "umsteigen")) && !ride.depot;
   const buttons = [
     ["▲", "Zurück", () => ride.prev(), (ride.index > 0 || ride.ring) && !ride.depot, "#F7D117"],
     ["▼", "Weiter", () => ride.next(), !last || ride.ring, "#F7D117"],
@@ -2870,6 +2906,7 @@ function drawCockpit(ride, c, w, h) {
     roundButton(app, c, x + cellW * (n % 4 + 0.5), py1 + cellH * Math.floor(n / 4) + cellH * 0.42, r, color, sym, label,
       enabled, cb, glow);
   });
+  if (app.journey) drawRouteBar(app, c, wx1 + 12 * s, topH + 8 * s, wx2 - 12 * s, topH + 64 * s, ride);   // geplante Fahrt oben im Fenster
 }
 
 /** In die Linie opt (aus Transfers.options) einsteigen, an der passenden Haltestelle. */
@@ -4898,9 +4935,11 @@ function searchInput(app) {
 
 /** Suchfeld mit Trefferliste: Liniennummer oder Haltestelle eintippen. */
 class SearchScreen extends Screen {
-  constructor(app, query = "") {
+  /** pick = [Zweck, bei Auswahl, bei Zurück]: nur Haltestellen, z. B. das Ziel für „Fahrt nach …“. */
+  constructor(app, query = "", pick = null) {
     super(app);
     if (!app.searchIndex) app.searchIndex = new SearchIndex(app.data);
+    this.pick = pick;
     this.query = "";
     this.results = [];
     this.selected = 0;
@@ -4908,6 +4947,7 @@ class SearchScreen extends Screen {
     this.rows = [];
     const el = searchInput(app);
     el.value = query;
+    el.placeholder = pick ? "Haltestelle …" : "Linie oder Haltestelle …";
     this.setQuery(query, false);
     this.focusLater = true;
   }
@@ -4915,6 +4955,7 @@ class SearchScreen extends Screen {
   setQuery(query, redraw = true) {
     this.query = query;
     this.results = this.app.searchIndex.find(query);
+    if (this.pick) this.results = this.results.filter(r => r[0] === "halt");
     this.selected = 0;
     this.scroll = 0;
     if (redraw) this.app.redraw();
@@ -4925,7 +4966,8 @@ class SearchScreen extends Screen {
     const app = this.app, st = app.data.stations;
     if (res[0] === "halt") {
       const n = app.transfers.options(res[1]).length;
-      return [res[2], `Haltestelle · ${n} Linie${n !== 1 ? "n" : ""} – hier einsteigen`];
+      const what = { ziel: "hierhin fahren", start: "hier losfahren" }[this.pick ? this.pick[0] : ""] || "hier einsteigen";
+      return [res[2], `Haltestelle · ${n} Linie${n !== 1 ? "n" : ""} – ${what}`];
     }
     const [, kind, gi] = res;
     const line = app.data.lines[kind][gi], stops = line.directions[0];
@@ -4982,16 +5024,22 @@ class SearchScreen extends Screen {
     });
     if (this.query && !this.results.length) c.text(w / 2, top + 60 * s, "Nichts gefunden – versuch es mit weniger Buchstaben.", app.font(22), MUTED);
     if (!this.query) {
-      ["Tippe eine Liniennummer, z. B. 100, M10, U8, RE1, ICE 10 oder 873,",
-        "eine Haltestelle, z. B. Alexanderplatz oder Strausberg,",
-        "ein Flugziel wie Tokio oder eine Kreuzfahrt wie Fjorde."].forEach((ln, k) => c.text(w / 2, top + 50 * s + k * 34 * s, ln, app.font(19), MUTED));
+      (this.pick ? ["Tippe den Namen einer Haltestelle oder eines Bahnhofs,",
+        "z. B. Alexanderplatz, Zoologischer Garten, Potsdam Hauptbahnhof oder Strausberg.",
+        "Das Programm sucht dann die schnellste Verbindung."]
+        : ["Tippe eine Liniennummer, z. B. 100, M10, U8, RE1, ICE 10 oder 873,",
+          "eine Haltestelle, z. B. Alexanderplatz oder Strausberg,",
+          "ein Flugziel wie Tokio oder eine Kreuzfahrt wie Fjorde."]).forEach((ln, k) => c.text(w / 2, top + 50 * s + k * 34 * s, ln, app.font(19), MUTED));
     }
 
     // Kopf und Suchfeld zuletzt, damit die Liste darunter verschwindet
     c.rect(0, hh0, w, top - 4 * s, BG);
-    const [hh, left] = header(app, c, w, SEARCH_COLOR, () => this.back());
-    drawMagnifier(c, left + 55 * s, hh / 2, 50 * s, "white", Math.max(2, 5 * s));
-    c.text(left + 100 * s, hh / 2, "Suchen: Linie oder Haltestelle", app.font(30, "bold"), "white", "w");
+    const title = { ziel: "Fahrt nach … Wohin möchtest du?", start: "Von wo fährst du los?" }[this.pick ? this.pick[0] : ""]
+      || "Suchen: Linie oder Haltestelle";
+    const [hh, left] = header(app, c, w, this.pick ? ROUTE_COLOR : SEARCH_COLOR, () => this.back());
+    if (this.pick) drawRouteIcon(c, left + 55 * s, hh / 2, 50 * s, "white");
+    else drawMagnifier(c, left + 55 * s, hh / 2, 50 * s, "white", Math.max(2, 5 * s));
+    c.text(left + 100 * s, hh / 2, title, app.font(30, "bold"), "white", "w");
     c.roundRect(fx1, fy1, fx2, fy2, 36 * s, { fill: "white", outline: SEARCH_COLOR, width: 4 * s });
     drawMagnifier(c, fx1 + 40 * s, (fy1 + fy2) / 2, 34 * s, SEARCH_COLOR, Math.max(2, 4 * s));
     let right = fx2 - 30 * s;
@@ -5015,12 +5063,16 @@ class SearchScreen extends Screen {
     if (n < 0 || n >= this.results.length) return;
     this.selected = n;
     const res = this.results[n], app = this.app;
+    if (this.pick) return this.pick[1](res[1]);
     if (res[0] === "linie") return openLine(app, res[1], res[2], this);
     const options = app.transfers.options(res[1]);
     if (options.length) app.show(new ChangeScreen(app, `${res[2]}: Womit fährst du los?`, options, () => app.show(this), "Los geht's mit {}!"));
   }
 
-  back() { this.app.show(new HomeScreen(this.app, HomeScreen.SEARCH)); }
+  back() {
+    if (this.pick && this.pick[2]) return this.pick[2]();
+    this.app.show(new HomeScreen(this.app, this.pick ? HomeScreen.ROUTE : HomeScreen.SEARCH));
+  }
 
   /** Vom Eingabefeld kommen nur die Steuertasten hierher; die Buchstaben tippt der Browser selbst ins Feld. */
   key(k, char) {
@@ -5060,6 +5112,484 @@ class SearchScreen extends Screen {
       }
     }
   }
+}
+
+// --------------------------------------------------------------------------
+// „Fahrt nach …“: Route zu einem Zielbahnhof planen und abfahren
+// --------------------------------------------------------------------------
+
+const ROUTE_KINDS = ["sbahn", "ubahn", "regio", "ice", "tram", "bus", "bbus", "faehre"];
+const ROUTE_COLOR = "#D9822B";
+const CHANGE_MIN = 5;          // Aufschlag je Einstieg (Umsteigen und Warten), damit nicht unnötig oft umgestiegen wird
+const WALK_M_PER_MIN = 70;     // Gehtempo für Fußwege zwischen nahen Haltestellen
+const WALK_MAX_M = 400;        // so weit wird höchstens zu Fuß gegangen (wie beim Umsteigen: 200 m, gleicher Name 400 m)
+const NIGHT_LINE = /^N\d/;     // Nachtbusse fahren nur nachts – nicht einplanen
+
+/** Kleiner Binär-Heap für den Dijkstra: Einträge [Kosten, Knoten]. */
+class MinHeap {
+  constructor() { this.a = []; }
+  get size() { return this.a.length; }
+  push(item) {
+    const a = this.a;
+    a.push(item);
+    let i = a.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (a[p][0] <= a[i][0]) break;
+      [a[p], a[i]] = [a[i], a[p]];
+      i = p;
+    }
+  }
+  pop() {
+    const a = this.a, top = a[0], last = a.pop();
+    if (a.length) {
+      a[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < a.length && a[l][0] < a[m][0]) m = l;
+        if (r < a.length && a[r][0] < a[m][0]) m = r;
+        if (m === i) break;
+        [a[m], a[i]] = [a[i], a[m]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+/** Schnellste Verbindung zwischen zwei Haltestellen über alle Linien (Dijkstra). Knoten: Haltestelle (mit dem
+ *  Fahrzeug bzw. zu Fuß angekommen) und „im Fahrzeug an Station i einer Linie“. Einsteigen kostet CHANGE_MIN,
+ *  Fahren die Fahrzeit laut Fahrplan, ein Fußweg 1 Minute plus Gehzeit; zweimal hintereinander zu Fuß geht nicht. */
+class Router {
+  constructor(data, kinds) {
+    this.data = data;
+    this.coords = data.coords || {};
+    this.kinds = kinds.join(",");
+    this.served = new Map();             // Haltestelle -> [[Verkehrsmittel, Nr., Richtung, i]]
+    const keys = new Set();
+    for (const kind of kinds) {
+      (data.lines[kind] || []).forEach((line, li) => {
+        if (NIGHT_LINE.test(line.name)) return;
+        line.directions.forEach((stops, d) => {
+          stops.forEach((key, i) => {
+            keys.add(key);
+            if (i < stops.length - 1) {
+              if (!this.served.has(key)) this.served.set(key, []);
+              this.served.get(key).push([kind, li, d, i]);
+            }
+          });
+        });
+      });
+    }
+    this.grid = new Map();
+    for (const key of keys) {
+      const p = this.coords[key];
+      if (!p) continue;
+      const g = `${Math.floor(p[0] / 0.004)},${Math.floor(p[1] / 0.006)}`;
+      if (!this.grid.has(g)) this.grid.set(g, []);
+      this.grid.get(g).push(key);
+    }
+    this.nearCache = new Map();
+  }
+
+  /** Haltestellen zu Fuß erreichbar: bis 200 m, gleichnamige bis 400 m. [[Schlüssel, Meter]] */
+  near(key) {
+    if (!this.nearCache.has(key)) {
+      const out = [], p = this.coords[key];
+      if (p) {
+        const name = baseName(this.data.stations[key]);
+        const gx = Math.floor(p[0] / 0.004), gy = Math.floor(p[1] / 0.006);
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            for (const other of this.grid.get(`${gx + dx},${gy + dy}`) || []) {
+              if (other === key) continue;
+              const d = distanceM(p, this.coords[other]);
+              if (d <= NEAR_M || (d <= WALK_MAX_M && baseName(this.data.stations[other]) === name)) out.push([other, d]);
+            }
+          }
+        }
+      }
+      this.nearCache.set(key, out);
+    }
+    return this.nearCache.get(key);
+  }
+
+  segTime(kind, li, d, i) {
+    const times = this.data.lines[kind][li].times || [];
+    const t = times[d] && i < times[d].length ? times[d][i] : null;
+    if (t === null || t === undefined) return { ice: 30, regio: 6 }[kind] || 2;
+    return Math.max(0.5, t);                                  // „< 1 Min.“ zählt als halbe Minute
+  }
+
+  /** [Schritte {typ: "fahrt"|"fuss", …}, Gesamtdauer in Minuten] – oder [null, 0]. */
+  plan(start, goal) {
+    const targets = new Set([goal, ...this.near(goal).map(n => n[0])]);
+    const id = n => n.join("|");
+    const dist = new Map(), prev = new Map();
+    const heap = new MinHeap();
+    const startNode = ["S", start];
+    dist.set(id(startNode), 0);
+    heap.push([0, startNode]);
+    let found = null;
+    while (heap.size) {
+      const [cost, node] = heap.pop();
+      if (cost > (dist.get(id(node)) ?? Infinity)) continue;
+      const edges = [];
+      if (node[0] === "S" || node[0] === "W") {
+        const key = node[1];
+        if (targets.has(key)) { found = node; break; }
+        if (node[0] === "S") for (const [other, m] of this.near(key)) edges.push([["W", other], 1 + m / WALK_M_PER_MIN, ["fuss", m]]);
+        for (const sv of this.served.get(key) || []) edges.push([["L", ...sv], CHANGE_MIN, ["ein"]]);
+      } else {
+        const [, kind, li, d, i] = node;
+        const stops = this.data.lines[kind][li].directions[d];
+        if (i + 1 < stops.length) edges.push([["L", kind, li, d, i + 1], this.segTime(kind, li, d, i), ["fahrt"]]);
+        edges.push([["S", stops[i]], 0, ["aus"]]);
+      }
+      for (const [nxt, w, how] of edges) {
+        const c = cost + w, k = id(nxt);
+        if (c < (dist.get(k) ?? Infinity)) {
+          dist.set(k, c);
+          prev.set(k, [node, how]);
+          heap.push([c, nxt]);
+        }
+      }
+    }
+    if (!found) return [null, 0];
+    const path = [[found, null]];
+    while (prev.has(id(path[path.length - 1][0]))) path.push(prev.get(id(path[path.length - 1][0])));
+    path.reverse();                                           // [[Knoten, wie man zum nächsten kam]]
+    const steps = [];
+    for (let n = 0; n + 1 < path.length; n++) {
+      const [node, how] = path[n], nxt = path[n + 1][0];
+      if (how[0] === "ein") steps.push({ typ: "fahrt", kind: nxt[1], li: nxt[2], d: nxt[3], von: nxt[4], bis: nxt[4], min: 0 });
+      else if (how[0] === "fahrt") {
+        const r = steps[steps.length - 1];
+        r.bis = nxt[4];
+        r.min += this.segTime(nxt[1], nxt[2], nxt[3], nxt[4] - 1);
+      } else if (how[0] === "fuss") steps.push({ typ: "fuss", von: node[1], nach: nxt[1], min: 1 + how[1] / WALK_M_PER_MIN, m: how[1] });
+    }
+    if (found[1] !== goal) {                                  // das letzte Stück zum Ziel zu Fuß
+      const m = distanceM(this.coords[found[1]], this.coords[goal]);
+      steps.push({ typ: "fuss", von: found[1], nach: goal, min: 1 + m / WALK_M_PER_MIN, m });
+    }
+    const rides = steps.filter(st => st.typ === "fahrt").length;
+    return [steps, steps.reduce((a, st) => a + st.min, 0) + CHANGE_MIN * Math.max(0, rides - 1)];
+  }
+}
+
+/** Der Planer (einmal aufgebaut; ICE nur, wenn ICE-Umstiege gezeigt werden). */
+function routeRouter(app) {
+  const kinds = ROUTE_KINDS.filter(k => k !== "ice" || app.showIce());
+  if (!app.router || app.router.kinds !== kinds.join(",")) app.router = new Router(app.data, kinds);
+  return app.router;
+}
+
+function minutesLong(m) {
+  m = Math.round(m);
+  if (m < 60) return `${m} Min.`;
+  return m % 60 ? `${Math.floor(m / 60)} Std. ${m % 60} Min.` : `${Math.floor(m / 60)} Std.`;
+}
+
+function spokenKind(kind) {
+  return { tram: "Tram ", bus: "Bus ", bbus: "Bus ", faehre: "Fähre " }[kind] || "";
+}
+
+/** Eine geplante Fahrt, die gerade abgefahren wird. */
+class Journey {
+  constructor(app, start, goal, steps, total) {
+    Object.assign(this, { app, start, goal, steps, total });
+    this.rides = steps.filter(st => st.typ === "fahrt");
+    this.leg = 0;
+    this.done = false;
+    this.planScreen = null;
+    this.rideScreen = null;
+  }
+
+  line(r) { return this.app.data.lines[r.kind][r.li]; }
+  stops(r) { return this.line(r).directions[r.d]; }
+  stopName(r, i) { return this.app.data.stations[this.stops(r)[i]]; }
+
+  /** Fußweg nach Teilstrecke k (oder null). */
+  walkAfter(k) {
+    let n = -1;
+    for (const st of this.steps) {
+      if (st.typ === "fahrt") n++;
+      else if (n === k) return st;
+    }
+    return null;
+  }
+
+  /** ["vorher"|"unterwegs"|"umsteigen"|"ziel"|"daneben", Stationen bis zum Ausstieg]. */
+  state(ride) {
+    if (!this.rides.length) return ["ziel", 0];
+    const r = this.rides[this.leg];
+    if (ride.kind !== r.kind || ride.lineIndex !== r.li || ride.direction !== r.d || ride.line !== ride.fullLine) return ["daneben", 0];
+    if (ride.index > r.bis || ride.depot) return ["daneben", 0];
+    if (ride.index === r.bis) return [this.leg === this.rides.length - 1 ? "ziel" : "umsteigen", 0];
+    if (ride.index < r.von) return ["vorher", r.bis - ride.index];
+    return ["unterwegs", r.bis - ride.index];
+  }
+
+  minutesDone(ride) {
+    let done = 0;
+    this.rides.slice(0, this.leg).forEach((r, k) => { done += r.min + CHANGE_MIN + ((this.walkAfter(k) || {}).min || 0); });
+    const r = this.rides[this.leg];
+    if (r && ["unterwegs", "umsteigen", "ziel"].includes(this.state(ride)[0])) {
+      const router = routeRouter(this.app), pos = Math.min(ride.pos, r.bis);
+      for (let i = r.von; i < r.bis; i++) {
+        if (pos >= i + 1) done += router.segTime(r.kind, r.li, r.d, i);
+        else if (pos > i) done += router.segTime(r.kind, r.li, r.d, i) * (pos - i);
+      }
+    }
+    return Math.min(done, this.total);
+  }
+
+  /** „U7 Richtung Rudow“ für die nächste Teilstrecke. */
+  nextText() {
+    const r = this.rides[this.leg + 1], stops = this.stops(r);
+    return `${spokenKind(r.kind)}${this.line(r).name} Richtung ${this.app.data.stations[stops[stops.length - 1]]}`;
+  }
+
+  /** Beim Erreichen einer Station: Hinweise zum Umsteigen und am Ziel. */
+  onArrive(ride) {
+    const [state, left] = this.state(ride), st = this.app.data.stations;
+    if (state === "umsteigen") {
+      const walk = this.walkAfter(this.leg);
+      const where = walk ? ` Fußweg ${minutesText(Math.round(walk.min))} nach ${st[walk.nach]}.` : "";
+      const text = `Hier umsteigen in ${this.nextText()}!${where}`;
+      ride.say(text + " Drücke U.", 8);
+      this.app.sound.speak(spokenName(text.replace(/!/g, ".")));
+    } else if (state === "ziel") {
+      this.done = true;
+      ride.say(`Ziel erreicht: ${st[this.goal]}! Gut gemacht!`, 8);
+      this.app.sound.speak(`Ziel erreicht: ${spokenName(st[this.goal])}. Gut gemacht!`);
+    } else if (state === "unterwegs" && left === 1) {
+      const r = this.rides[this.leg];
+      ride.say(`Nächster Halt: ${this.stopName(r, r.bis)} – ${this.leg === this.rides.length - 1 ? "Ziel" : "Umsteigen"}!`, 4);
+    }
+  }
+
+  /** An der Umsteigestelle in die nächste Linie. */
+  boardNext() {
+    const app = this.app;
+    this.leg += 1;
+    const r = this.rides[this.leg];
+    const ride = new RideScreen(app, r.kind, r.li, this.planScreen);
+    ride.direction = r.d;
+    ride.index = r.von;
+    ride.pos = r.von;
+    const stops = this.stops(r);
+    ride.say(`Umgestiegen in ${this.line(r).name}! Richtung ${app.data.stations[stops[stops.length - 1]]}`, 3);
+    this.rideScreen = ride;
+    app.sound.stop();
+    app.show(ride);
+    app.animate();
+  }
+
+  /** Losfahren mit der ersten Teilstrecke (bzw. zurück in die laufende Fahrt). */
+  startRide() {
+    if (this.rideScreen) return this.app.show(this.rideScreen);
+    this.leg = -1;
+    this.boardNext();
+  }
+}
+
+/** Symbol für „Fahrt nach …“: Fähnchen am Ziel. */
+function drawRouteIcon(c, cx, cy, size, color) {
+  const w = Math.max(2, size * 0.08);
+  c.line([[cx - size * 0.2, cy + size * 0.42], [cx - size * 0.2, cy - size * 0.42]], { fill: color, width: w });
+  c.polygon([[cx - size * 0.2, cy - size * 0.42], [cx + size * 0.32, cy - size * 0.26], [cx - size * 0.2, cy - size * 0.08]], { fill: color });
+  c.oval(cx - size * 0.42, cy + size * 0.3, cx + size * 0.02, cy + size * 0.46, { outline: color, width: w });
+}
+
+/** Routenleiste: alle Teilstrecken, die aktuelle hervorgehoben, Fortschritt, Restzeit und Hinweis. */
+function drawRouteBar(app, c, x1, y1, x2, y2, ride) {
+  const jr = app.journey, s = app.s, st = app.data.stations;
+  c.roundRect(x1, y1, x2, y2, 14 * s, { fill: "#1B2430", outline: ROUTE_COLOR, width: Math.max(2, 3 * s) });
+  const [state, left] = jr.state(ride);
+  const done = jr.minutesDone(ride), rest = Math.max(0, jr.total - done);
+  // rechts: Knopf je nach Lage
+  const bf = app.font(15, "bold");
+  let label = null, cb = null;
+  if (state === "umsteigen") [label, cb] = [`U  Umsteigen in ${jr.line(jr.rides[jr.leg + 1]).name} ▶`, () => jr.boardNext()];
+  else if (state === "daneben") [label, cb] = ["P  Neu planen", () => ride.replan()];
+  else if (state === "ziel") [label, cb] = ["✓  Geschafft!", () => app.show(new HomeScreen(app, HomeScreen.ROUTE))];
+  let bx2 = x2 - 8 * s;
+  if (label) {
+    const bw = bf.measure(label) + 30 * s, bx1 = bx2 - bw;
+    c.roundRect(bx1, y1 + 8 * s, bx2, y2 - 8 * s, (y2 - y1 - 16 * s) / 2, { fill: ROUTE_COLOR });
+    c.text((bx1 + bx2) / 2, (y1 + y2) / 2, label, bf, "white");
+    app.hit(bx1, y1, bx2, y2, cb);
+    bx2 = bx1 - 10 * s;
+  }
+  // links: Ziel und Linienschilder der Teilstrecken
+  c.text(x1 + 14 * s, y1 + 14 * s, "FAHRT NACH", app.font(11, "bold"), ROUTE_COLOR, "w");
+  const nf = app.font(15, "bold");
+  c.text(x1 + 14 * s, y1 + 33 * s, fitText(nf, st[jr.goal], 170 * s), nf, "white", "w");
+  let x = x1 + 200 * s;
+  const cy = y1 + 22 * s, mini = app.font(12, "bold");
+  for (let k = 0; k < jr.rides.length; k++) {
+    const r = jr.rides[k], line = jr.line(r);
+    const w = Math.max(22 * 1.6 * s, mini.measure(line.name) + 22 * 0.6 * s);
+    if (x + w > bx2 - 150 * s) { c.text(x, cy, "…", mini, "#B8C4D0", "w"); break; }
+    if (k === jr.leg && !jr.done) c.roundRect(x - 4 * s, cy - 15 * s, x + w + 4 * s, cy + 15 * s, 8 * s, { outline: "#FFE58A", width: Math.max(2, 3 * s) });
+    drawBadge(c, x, cy, line.name, k >= jr.leg || jr.done ? line.color : "#5A6A7C", r.kind, 22 * s, mini);
+    x += w + 6 * s;
+    if (k < jr.rides.length - 1) { c.text(x + 2 * s, cy, "›", mini, "#B8C4D0", "w"); x += 14 * s; }
+  }
+  // Fortschrittsbalken
+  const px1 = x1 + 200 * s;
+  let px2 = bx2 - 150 * s;
+  if (px2 < x + 10 * s) px2 = Math.max(px1 + 40 * s, bx2 - 10 * s);
+  px2 = Math.max(px1 + 40 * s, px2);
+  const py = y2 - 13 * s;
+  c.roundRect(px1, py - 4 * s, px2, py + 4 * s, 4 * s, { fill: "#3A4A5C" });
+  const frac = jr.done ? 1 : jr.total ? done / jr.total : 0;
+  if (frac > 0) c.roundRect(px1, py - 4 * s, px1 + Math.max(8 * s, (px2 - px1) * frac), py + 4 * s, 4 * s, { fill: ROUTE_COLOR });
+  // Hinweis
+  const r = jr.rides[jr.leg];
+  let hint;
+  if (state === "ziel") hint = "Ziel erreicht!";
+  else if (state === "umsteigen") hint = "Hier umsteigen!";
+  else if (state === "daneben") hint = "Nicht auf deiner Route";
+  else if (state === "vorher") hint = `Fahre bis ${jr.stopName(r, r.von)}`;
+  else hint = `${jr.leg === jr.rides.length - 1 ? "Ziel" : "Umsteigen"} in ${left} Station${left !== 1 ? "en" : ""}`;
+  c.text(bx2, y1 + 15 * s, hint, app.font(13, "bold"), "#FFE58A", "e");
+  c.text(bx2, y1 + 32 * s, `noch ca. ${minutesLong(rest)}`, app.font(12), "#B8C4D0", "e");
+}
+
+/** Übersicht der geplanten Fahrt: Teilstrecken, Umstiege, Gesamtdauer. */
+class RoutePlanScreen extends Screen {
+  constructor(app, start, goal) {
+    super(app);
+    this.start = start;
+    this.goal = goal;
+    this.scroll = 0;
+    this.maxScroll = 0;
+    [this.steps, this.total] = start !== goal ? routeRouter(app).plan(start, goal) : [[], 0];
+    this.steps = this.steps || [];
+    this.journey = this.steps.length ? new Journey(app, start, goal, this.steps, this.total) : null;
+    if (this.journey) this.journey.planScreen = this;
+  }
+
+  active() { return this.journey !== null && this.app.journey === this.journey; }
+
+  draw(c, w, h) {
+    const app = this.app, s = app.s, st = app.data.stations;
+    const hh0 = HEADER_H * s, x1 = 30 * s, x2 = w - 30 * s;
+    // Zusammenfassung
+    const y = hh0 + 20 * s;
+    c.roundRect(x1, y, x2, y + 150 * s, 22 * s, { fill: CARD, outline: ROUTE_COLOR, width: 3 * s });
+    const lf = app.font(15, "bold"), bf = app.font(24, "bold");
+    c.text(x1 + 24 * s, y + 26 * s, "VON", lf, MUTED, "w");
+    c.text(x1 + 80 * s, y + 26 * s, fitText(bf, st[this.start], (x2 - x1) * 0.5), bf, TEXT, "w");
+    c.text(x1 + 24 * s, y + 64 * s, "NACH", lf, MUTED, "w");
+    c.text(x1 + 80 * s, y + 64 * s, fitText(bf, st[this.goal], (x2 - x1) * 0.5), bf, TEXT, "w");
+    let summary, sub = "";
+    if (this.journey) {
+      const changes = this.journey.rides.length - 1;
+      summary = `ca. ${minutesLong(this.total)}`;
+      sub = changes === 0 ? "ohne Umsteigen" : `${changes}× umsteigen`;
+    } else summary = this.start === this.goal ? "Du bist schon da!" : "Keine Verbindung gefunden";
+    const sf30 = app.font(30, "bold");
+    c.text(x1 + 24 * s, y + 112 * s, summary, sf30, ROUTE_COLOR, "w");
+    c.text(x1 + 30 * s + sf30.measure(summary), y + 116 * s, "  " + sub, app.font(20), TEXT, "w");
+    // Knöpfe rechts
+    let bx = x2 - 24 * s;
+    if (this.journey) {
+      const label = this.active() ? "▶  Weiterfahren" : "▶  Los geht's!", mf = app.font(22, "bold");
+      const bw = Math.max(mf.measure(label) + 40 * s, 220 * s), bh = 70 * s, by = y + 40 * s;
+      c.roundRect(bx - bw, by, bx, by + bh, 35 * s, { fill: ROUTE_COLOR });
+      c.text(bx - bw / 2, by + bh / 2, label, mf, "white");
+      app.hit(bx - bw, by, bx, by + bh, () => this.go());
+      bx -= bw + 20 * s;
+    }
+    const f = app.font(18, "bold");
+    [["Ziel ändern", () => this.changeGoal()], ["Start ändern", () => this.changeStart()]].forEach(([label, cb], k) => {
+      const bw = f.measure(label) + 40 * s, bh = 44 * s, by = y + 20 * s + k * 58 * s;
+      c.roundRect(bx - bw, by, bx, by + bh, 22 * s, { fill: "white", outline: ROUTE_COLOR, width: 2 * s });
+      c.text(bx - bw / 2, by + bh / 2, label, f, ROUTE_COLOR);
+      app.hit(bx - bw, by, bx, by + bh, cb);
+    });
+    // Teilstrecken
+    const top = y + 170 * s;
+    let rowY = top - this.scroll;
+    const tf = app.font(21, "bold"), sf = app.font(16), badgeFont = app.font(24, "bold");
+    const jr = this.journey, items = [];
+    this.steps.forEach((step, k) => {
+      items.push(step);
+      const nxt = this.steps[k + 1];
+      if (step.typ === "fahrt" && nxt && nxt.typ === "fahrt") items.push({ typ: "um" });
+    });
+    let contentH = 0;
+    for (const it of items) {
+      const hgt = (it.typ === "fahrt" ? 86 : 44) * s;
+      if (rowY > top - 50 * s && rowY < h) {
+        if (it.typ === "fahrt") {
+          const line = app.data.lines[it.kind][it.li], stops = line.directions[it.d];
+          const k = jr ? jr.rides.indexOf(it) : 0;
+          const cur = this.active() && k === jr.leg && !jr.done, past = this.active() && (k < jr.leg || jr.done);
+          c.roundRect(x1, rowY, x2, rowY + hgt - 10 * s, 18 * s, { fill: cur ? HIGHLIGHT : CARD, outline: cur ? ROUTE_COLOR : "#EEE6D2", width: (cur ? 4 : 2) * s });
+          const cy = rowY + (hgt - 10 * s) / 2;
+          drawModeSign(c, app, it.kind, x1 + 40 * s, cy, 44 * s);
+          const bw = drawBadge(c, x1 + 78 * s, cy, line.name, past ? "#B8B2A6" : line.color, it.kind, 46 * s, badgeFont);
+          const tx = x1 + 78 * s + bw + 20 * s, n = it.bis - it.von;
+          c.text(tx, cy - 14 * s, fitText(tf, `${st[stops[it.von]]}  →  ${st[stops[it.bis]]}`, x2 - tx - 170 * s), tf, past ? MUTED : TEXT, "w");
+          c.text(tx, cy + 16 * s, fitText(sf, `Richtung ${st[stops[stops.length - 1]]} · ${n} Station${n !== 1 ? "en" : ""}`, x2 - tx - 170 * s), sf, MUTED, "w");
+          c.text(x2 - 24 * s, cy, (past ? "✓ " : "") + minutesLong(it.min), app.font(20, "bold"), past ? MUTED : TEXT, "e");
+        } else if (it.typ === "fuss") {
+          c.text(x1 + 40 * s, rowY + 17 * s, `Zu Fuß ${Math.round(it.m)} m nach ${st[it.nach]} · ca. ${minutesText(Math.round(it.min))}`, sf, TEXT, "w");
+        } else c.text(x1 + 40 * s, rowY + 17 * s, "⇄  Umsteigen (ca. 5 Min.)", sf, MUTED, "w");
+      }
+      rowY += hgt;
+      contentH += hgt;
+    }
+    this.maxScroll = Math.max(0, contentH - (h - top) + 20 * s);
+    // Kopf zuletzt
+    c.rect(0, hh0, w, y - 2 * s, BG);
+    const [hh, left] = header(app, c, w, ROUTE_COLOR, () => this.back());
+    drawRouteIcon(c, left + 55 * s, hh / 2, 50 * s, "white");
+    const tf30 = app.font(30, "bold");
+    c.text(left + 100 * s, hh / 2, fitText(tf30, "Fahrt nach " + st[this.goal], w - left - 130 * s), tf30, "white", "w");
+  }
+
+  go() {
+    if (!this.journey) return;
+    if (!this.active()) this.app.journey = this.journey;
+    this.journey.startRide();
+  }
+
+  changeGoal() {
+    this.app.show(new SearchScreen(this.app, "", ["ziel", key => this.app.show(new RoutePlanScreen(this.app, this.start, key)), () => this.app.show(this)]));
+  }
+
+  changeStart() {
+    this.app.show(new SearchScreen(this.app, "", ["start", key => this.app.show(new RoutePlanScreen(this.app, key, this.goal)), () => this.app.show(this)]));
+  }
+
+  back() {
+    this.app.sound.stop();
+    this.app.show(new HomeScreen(this.app, HomeScreen.ROUTE));
+  }
+
+  key(k, char) {
+    if (KEYS_BACK.has(k)) this.back();
+    else if (k === "Return" || k === "space") this.go();
+    else if (char === "z" || char === "Z") this.changeGoal();
+    else if (char === "s" || char === "S") this.changeStart();
+    else if (k === "Down") this.wheel(-60 * this.app.s);
+    else if (k === "Up") this.wheel(60 * this.app.s);
+  }
+
+  wheel(delta) {
+    this.scroll = Math.max(0, Math.min(this.maxScroll, this.scroll - delta));
+    this.app.redraw();
+  }
+
+  drag(dy) { this.wheel(dy); }
 }
 
 // --------------------------------------------------------------------------
@@ -5464,6 +5994,7 @@ class App {
     this.timeCache = new Map();
     this.settings = this.loadSettings();
     this.cockpit = false;    // Cockpit-Ansicht beim Fahren (Taste F), bleibt beim Umsteigen erhalten
+    this.journey = null;     // geplante Fahrt („Fahrt nach …“), die gerade abgefahren wird
     this.sound = new SoundPlayer();
     this.screen = new HomeScreen(this);
 

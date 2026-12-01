@@ -8,6 +8,8 @@ Benötigt nur Python 3 mit Tkinter (auf macOS z. B. der Installer von
 python.org). Die Fahrplandaten liegen offline in ``data/berlin_lines.json``.
 """
 
+import collections
+import heapq
 import json
 import math
 import os
@@ -720,14 +722,17 @@ def draw_house(c, cx, cy, size, color):
 class HomeScreen(Screen):
     START = len(MODES)      # Auswahl-Nummer des Start-Knopfs unter den Kacheln
     SEARCH = len(MODES) + 1  # … und des Such-Knopfs daneben
+    ROUTE = len(MODES) + 2   # … und von „Fahrt nach …“ dazwischen
 
     def __init__(self, app, selected=0):
         super().__init__(app)
+        app.journey = None              # zurück im Hauptmenü: eine geplante Fahrt ist vorbei
         self.selected = selected
         self.last_tile = selected if selected < self.START else 0
         self.tiles = []
         self.start_box = None
         self.search_box = None
+        self.route_box = None
         self.cols = 4
 
     def draw(self, c, w, h):
@@ -775,11 +780,13 @@ class HomeScreen(Screen):
         # Start-Knopf: direkt am Startbahnhof losfahren
         home = app.home_station()
         sel = self.selected == self.START
-        total = min(w - 80 * s, 960 * s)
-        sw, sgap = min(240 * s, total * 0.3), 20 * s
-        bw, bh = total - sw - sgap, 86 * s
+        total = min(w - 80 * s, 1100 * s)
+        sw, sgap = min(220 * s, total * 0.22), 20 * s
+        rw = min(270 * s, total * 0.26)
+        bw, bh = total - sw - rw - 2 * sgap, 86 * s
         bx1, by1 = (w - total) / 2, h - 165 * s
-        sx1 = bx1 + bw + sgap
+        rx1 = bx1 + bw + sgap
+        sx1 = rx1 + rw + sgap
         if sel:
             bx1 -= 6 * s; by1 -= 6 * s; bw += 12 * s; bh += 12 * s
         bx2, by2 = bx1 + bw, by1 + bh
@@ -797,6 +804,22 @@ class HomeScreen(Screen):
                       anchor="w", font=name_font, fill=TEXT if not sel else "white")
         self.start_box = (bx1, by1, bx2, by2)
         app.hit(bx1, by1, bx2, by2, self.start)
+
+        # „Fahrt nach …“: Ziel suchen, Route planen
+        sel = self.selected == self.ROUTE
+        rx2, ry1, ry2 = rx1 + rw, h - 165 * s, h - 165 * s + 86 * s
+        if sel:
+            rx1 -= 6 * s; ry1 -= 6 * s; rx2 += 6 * s; ry2 += 6 * s
+        round_rect(c, rx1 + 5 * s, ry1 + 7 * s, rx2 + 5 * s, ry2 + 7 * s, 43 * s, fill=SHADOW, outline="")
+        round_rect(c, rx1, ry1, rx2, ry2, 43 * s, fill=ROUTE_COLOR if sel else CARD, outline=ROUTE_COLOR,
+                   width=(8 if sel else 3) * s)
+        fg = "white" if sel else ROUTE_COLOR
+        draw_route_icon(c, rx1 + 45 * s, (ry1 + ry2) / 2, 44 * s, fg)
+        rf = app.font(22, "bold")
+        c.create_text(rx1 + 78 * s, (ry1 + ry2) / 2, text=fit_text(rf, "Fahrt nach …", rx2 - rx1 - 90 * s), anchor="w",
+                      font=rf, fill=fg)
+        self.route_box = (rx1, ry1, rx2, ry2)
+        app.hit(rx1, ry1, rx2, ry2, self.route)
 
         # Such-Knopf: Linie oder Haltestelle suchen
         sel = self.selected == self.SEARCH
@@ -837,6 +860,12 @@ class HomeScreen(Screen):
     def search(self, text=""):
         self.app.show(SearchScreen(self.app, text))
 
+    def route(self):
+        """„Fahrt nach …“: Ziel suchen, dann die Verbindung ab dem Startbahnhof planen."""
+        app = self.app
+        app.show(SearchScreen(app, "", pick=("ziel", lambda key: app.show(RoutePlanScreen(app, app.home_station(), key)),
+                                             lambda: app.show(HomeScreen(app, self.ROUTE)))))
+
     def start(self):
         """Am Startbahnhof losfahren – dieselbe Auswahl wie beim Umsteigen."""
         app = self.app
@@ -873,15 +902,17 @@ class HomeScreen(Screen):
         if char and char in "1234567890"[:n]:
             self.open("1234567890".index(char))
             return
-        if self.selected in (self.START, self.SEARCH):
+        if self.selected in (self.START, self.ROUTE, self.SEARCH):
+            row = [self.START, self.ROUTE, self.SEARCH]
+            i = row.index(self.selected)
             if k == "Up":
                 self.selected = self.last_tile
-            elif k == "Right" and self.selected == self.START:
-                self.selected = self.SEARCH
-            elif k == "Left" and self.selected == self.SEARCH:
-                self.selected = self.START
+            elif k == "Right" and i < 2:
+                self.selected = row[i + 1]
+            elif k == "Left" and i > 0:
+                self.selected = row[i - 1]
             elif k in KEYS_OK:
-                self.start() if self.selected == self.START else self.search()
+                {self.START: self.start, self.ROUTE: self.route, self.SEARCH: self.search}[self.selected]()
                 return
             elif k == PARENT_KEY and self.selected == self.START:
                 self.reset_home()
@@ -915,7 +946,8 @@ class HomeScreen(Screen):
 
     def motion(self, x, y):
         boxes = list(enumerate(self.tiles)) + ([(self.START, self.start_box)] if self.start_box else []) + \
-            ([(self.SEARCH, self.search_box)] if self.search_box else [])
+            ([(self.SEARCH, self.search_box)] if self.search_box else []) + \
+            ([(self.ROUTE, self.route_box)] if self.route_box else [])
         for i, (x1, y1, x2, y2) in boxes:
             if x1 <= x <= x2 and y1 <= y <= y2 and i != self.selected:
                 self.selected = i
@@ -1257,6 +1289,8 @@ class RideScreen(Screen):
         self.app.animate()
 
     def draw(self, c, w, h):
+        if self.app.journey:
+            self.app.journey.ride_screen = self
         if self.door:
             self.door.draw(c, w, h)
         else:
@@ -1501,6 +1535,8 @@ class RideScreen(Screen):
             mx, my = (list_x2 + 20 * s) / 2, h - 60 * s
             round_rect(c, mx - mw / 2, my - 30 * s, mx + mw / 2, my + 30 * s, 30 * s, fill=PANEL, outline="")
             c.create_text(mx, my, text=text, font=mf, fill="#FFB000")
+        if app.journey:                                  # geplante Fahrt immer im Blick
+            draw_route_bar(app, c, 24 * s, h - 72 * s, list_x2, h - 14 * s, self)
 
     def tick(self):
         if self.door:
@@ -1683,6 +1719,14 @@ class RideScreen(Screen):
     def arrived(self):
         if self.index == len(self.stops) - 1:
             self.say("Einmal rund um die Stadt!" if self.ring else "Endstation – bitte alle aussteigen!", 3)
+        if self.app.journey:
+            self.app.journey.on_arrive(self)
+
+    def replan(self):
+        """Taste P: von der aktuellen Haltestelle aus neu zum Ziel der Fahrt planen."""
+        jr = self.app.journey
+        if jr:
+            self.app.show(RoutePlanScreen(self.app, self.stops[self.index], jr.goal))
 
     def next(self):
         if self.depot:
@@ -1748,6 +1792,10 @@ class RideScreen(Screen):
         """Taste U: umsteigen. Bei mehreren Möglichkeiten erscheint eine Auswahl."""
         if self.depot:
             return self.depot_hint()
+        jr = self.app.journey
+        if jr and jr.state(self)[0] == "umsteigen":
+            jr.board_next()                     # an der geplanten Umsteigestelle gleich in die richtige Linie
+            return
         options = self.transfer_options()
         if not options:
             self.say("Hier kann man nicht umsteigen.", 2)
@@ -1846,6 +1894,8 @@ class RideScreen(Screen):
             self.toggle_depot(char)
         elif char in ("f", "F"):
             self.toggle_cockpit()
+        elif char in ("p", "P") and self.app.journey:
+            self.replan()
         elif k == PARENT_KEY:
             self.set_home()
 
@@ -3036,7 +3086,8 @@ def draw_cockpit(ride, c, w, h):
     x += list_w + gap
 
     # Knöpfe
-    can_change = bool(ride.transfer_options()) and not ride.depot
+    can_change = (bool(ride.transfer_options()) or bool(app.journey and app.journey.state(ride)[0] == "umsteigen")) \
+        and not ride.depot
     buttons = [("▲", "Zurück", ride.prev, (ride.index > 0 or ride.ring) and not ride.depot, "#F7D117"),
                ("▼", "Weiter", ride.next, not last or ride.ring, "#F7D117"),
                ("U", "Umsteigen", ride.change, can_change, "#2F9E5B"),
@@ -3053,6 +3104,8 @@ def draw_cockpit(ride, c, w, h):
         by = py1 + cell_h * (n // cols) + cell_h * 0.42
         glow = (sym == "U" and can_change) or (sym == depot_key and (ride.depot or last) and enabled)
         round_button(app, c, bx, by, r, color, sym, label, enabled, cb, glow=glow)
+    if app.journey:                                      # geplante Fahrt oben im Fenster
+        draw_route_bar(app, c, wx1 + 12 * s, top_h + 8 * s, wx2 - 12 * s, top_h + 64 * s, ride)
 
 
 def board(app, opt, message):
@@ -5236,10 +5289,12 @@ class SearchScreen(Screen):
 
     ROW_H = 74
 
-    def __init__(self, app, query=""):
+    def __init__(self, app, query="", pick=None):
+        """``pick`` = (Zweck, bei Auswahl, bei Zurück): nur Haltestellen, z. B. das Ziel für „Fahrt nach …“."""
         super().__init__(app)
         if not hasattr(app, "search_index"):
             app.search_index = SearchIndex(app.data)
+        self.pick = pick
         self.query = ""
         self.results = []
         self.selected = 0
@@ -5250,6 +5305,8 @@ class SearchScreen(Screen):
     def set_query(self, query):
         self.query = query
         self.results = self.app.search_index.find(query)
+        if self.pick:
+            self.results = [r for r in self.results if r[0] == "halt"]
         self.selected = 0
         self.scroll = 0.0
 
@@ -5259,7 +5316,9 @@ class SearchScreen(Screen):
         st = app.data["stations"]
         if res[0] == "halt":
             n = len(app.transfers.options(res[1]))
-            return res[2], f"Haltestelle · {n} Linie{'n' if n != 1 else ''} – hier einsteigen"
+            what = {"ziel": "hierhin fahren", "start": "hier losfahren"}.get(self.pick[0] if self.pick else "",
+                                                                             "hier einsteigen")
+            return res[2], f"Haltestelle · {n} Linie{'n' if n != 1 else ''} – {what}"
         kind, gi = res[1], res[2]
         line = app.data["lines"][kind][gi]
         stops = line["directions"][0]
@@ -5328,17 +5387,26 @@ class SearchScreen(Screen):
                           font=app.font(22), fill=MUTED)
         if not self.query:
             hint = app.font(19)
-            for k, ln in enumerate(("Tippe eine Liniennummer, z. B. 100, M10, U8, RE1, ICE 10 oder 873,",
-                                    "eine Haltestelle, z. B. Alexanderplatz oder Strausberg,",
-                                    "ein Flugziel wie Tokio oder eine Kreuzfahrt wie Fjorde.")):
+            texts = ("Tippe eine Liniennummer, z. B. 100, M10, U8, RE1, ICE 10 oder 873,",
+                     "eine Haltestelle, z. B. Alexanderplatz oder Strausberg,",
+                     "ein Flugziel wie Tokio oder eine Kreuzfahrt wie Fjorde.")
+            if self.pick:
+                texts = ("Tippe den Namen einer Haltestelle oder eines Bahnhofs,",
+                         "z. B. Alexanderplatz, Zoologischer Garten, Potsdam Hauptbahnhof oder Strausberg.",
+                         "Das Programm sucht dann die schnellste Verbindung.")
+            for k, ln in enumerate(texts):
                 c.create_text(w / 2, top + 50 * s + k * 34 * s, text=ln, font=hint, fill=MUTED)
 
         # Kopf und Suchfeld zuletzt, damit die Liste darunter verschwindet
         c.create_rectangle(0, hh, w, top - 4 * s, fill=BG, outline="")
-        hh, left = header(app, c, w, SEARCH_COLOR, self.back)
-        draw_magnifier(c, left + 55 * s, hh / 2, 50 * s, "white", max(2, 5 * s))
-        c.create_text(left + 100 * s, hh / 2, text="Suchen: Linie oder Haltestelle", anchor="w",
-                      font=app.font(30, "bold"), fill="white")
+        title = {"ziel": "Fahrt nach … Wohin möchtest du?", "start": "Von wo fährst du los?"}.get(
+            self.pick[0] if self.pick else "", "Suchen: Linie oder Haltestelle")
+        hh, left = header(app, c, w, ROUTE_COLOR if self.pick else SEARCH_COLOR, self.back)
+        if self.pick:
+            draw_route_icon(c, left + 55 * s, hh / 2, 50 * s, "white")
+        else:
+            draw_magnifier(c, left + 55 * s, hh / 2, 50 * s, "white", max(2, 5 * s))
+        c.create_text(left + 100 * s, hh / 2, text=title, anchor="w", font=app.font(30, "bold"), fill="white")
         self.draw_field(c, fx1, fy1, fx2, fy2)
 
     def draw_field(self, c, fx1, fy1, fx2, fy2):
@@ -5358,7 +5426,8 @@ class SearchScreen(Screen):
             c.create_text(tx, (fy1 + fy2) / 2, text=text, anchor="w", font=f, fill=TEXT)
             cx = tx + f.measure(text) + 3 * s
         else:
-            c.create_text(tx, (fy1 + fy2) / 2, text="Linie oder Haltestelle …", anchor="w", font=f, fill="#B8B2A6")
+            c.create_text(tx, (fy1 + fy2) / 2, text="Haltestelle …" if self.pick else "Linie oder Haltestelle …",
+                          anchor="w", font=f, fill="#B8B2A6")
             cx = tx
         if int(time.monotonic() * 2) % 2 == 0:
             c.create_line(cx, fy1 + 18 * s, cx, fy2 - 18 * s, fill=SEARCH_COLOR, width=max(2, 3 * s))
@@ -5374,6 +5443,9 @@ class SearchScreen(Screen):
         self.selected = n
         res = self.results[n]
         app = self.app
+        if self.pick:
+            self.pick[1](res[1])
+            return
         if res[0] == "linie":
             open_line(app, res[1], res[2], self)
             return
@@ -5383,8 +5455,10 @@ class SearchScreen(Screen):
                                   "Los geht's mit {}!"))
 
     def back(self):
-        modes = [m[0] for m in MODES]
-        self.app.show(HomeScreen(self.app, HomeScreen.SEARCH))
+        if self.pick and len(self.pick) > 2 and self.pick[2]:
+            self.pick[2]()
+            return
+        self.app.show(HomeScreen(self.app, HomeScreen.ROUTE if self.pick else HomeScreen.SEARCH))
 
     def key(self, k, char):
         n = len(self.results)
@@ -5419,6 +5493,501 @@ class SearchScreen(Screen):
             if x1 <= x <= x2 and y1 <= y <= y2 and n != self.selected:
                 self.selected = n
                 self.app.redraw()
+
+
+# --------------------------------------------------------------------------
+# „Fahrt nach …“: Route zu einem Zielbahnhof planen und abfahren
+# --------------------------------------------------------------------------
+
+ROUTE_KINDS = ("sbahn", "ubahn", "regio", "ice", "tram", "bus", "bbus", "faehre")
+ROUTE_COLOR = "#D9822B"
+CHANGE_MIN = 5          # Aufschlag je Einstieg (Umsteigen und Warten), damit nicht unnötig oft umgestiegen wird
+WALK_M_PER_MIN = 70     # Gehtempo für Fußwege zwischen nahen Haltestellen
+WALK_MAX_M = 400        # so weit wird höchstens zu Fuß gegangen (wie beim Umsteigen: 200 m, gleicher Name 400 m)
+NIGHT_LINE = re.compile(r"^N\d")
+
+
+class Router:
+    """Schnellste Verbindung zwischen zwei Haltestellen über alle Linien (Dijkstra).
+
+    Knoten sind Haltestellen (angekommen mit einem Fahrzeug bzw. zu Fuß) und „im Fahrzeug an Station i einer Linie“.
+    Einsteigen kostet CHANGE_MIN, Fahren die Fahrzeit laut Fahrplan, ein Fußweg zu einer nahen Haltestelle
+    1 Minute plus Gehzeit. Zweimal hintereinander zu Fuß geht nicht."""
+
+    def __init__(self, data, kinds):
+        self.data = data
+        self.coords = data.get("coords", {})
+        self.kinds = kinds
+        self.served = collections.defaultdict(list)          # Haltestelle -> [(Verkehrsmittel, Nr., Richtung, i)]
+        keys = set()
+        for kind in kinds:
+            for li, line in enumerate(data["lines"].get(kind, [])):
+                if NIGHT_LINE.match(line["name"]):
+                    continue                    # Nachtbusse fahren nur nachts – nicht einplanen
+                for d, stops in enumerate(line["directions"]):
+                    keys.update(stops)
+                    for i, key in enumerate(stops[:-1]):
+                        self.served[key].append((kind, li, d, i))
+        self.grid = collections.defaultdict(list)
+        for key in keys:
+            p = self.coords.get(key)
+            if p:
+                self.grid[(int(p[0] / 0.004), int(p[1] / 0.006))].append(key)
+        self.near_cache = {}
+
+    def near(self, key):
+        """Haltestellen zu Fuß erreichbar: bis 200 m, gleichnamige bis 400 m. [(Schlüssel, Meter)]"""
+        if key not in self.near_cache:
+            out = []
+            p = self.coords.get(key)
+            if p:
+                name = base_name(self.data["stations"][key])
+                gx, gy = int(p[0] / 0.004), int(p[1] / 0.006)
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        for other in self.grid.get((gx + dx, gy + dy), ()):
+                            if other == key:
+                                continue
+                            d = distance_m(p, self.coords[other])
+                            if d <= NEAR_M or (d <= WALK_MAX_M and base_name(self.data["stations"][other]) == name):
+                                out.append((other, d))
+            self.near_cache[key] = out
+        return self.near_cache[key]
+
+    def seg_time(self, kind, li, d, i):
+        line = self.data["lines"][kind][li]
+        times = line.get("times") or []
+        t = times[d][i] if d < len(times) and i < len(times[d]) else None
+        if t is None:
+            return {"ice": 30, "regio": 6}.get(kind, 2)
+        return max(0.5, t)                                     # „< 1 Min.“ zählt als halbe Minute
+
+    def plan(self, start, goal):
+        """Liste der Schritte {"typ": "fahrt"|"fuss", …} und Gesamtdauer in Minuten – oder (None, 0)."""
+        targets = {goal} | {k for k, _ in self.near(goal)}
+        start_node = ("S", start)
+        dist = {start_node: 0.0}
+        prev = {}
+        heap = [(0.0, 0, start_node)]
+        count = 1
+        found = None
+        while heap:
+            cost, _, node = heapq.heappop(heap)
+            if cost > dist.get(node, float("inf")):
+                continue
+            edges = []
+            if node[0] in ("S", "W"):
+                key = node[1]
+                if key in targets:
+                    found = node
+                    break
+                if node[0] == "S":
+                    edges += [(("W", other), 1 + m / WALK_M_PER_MIN, ("fuss", m)) for other, m in self.near(key)]
+                edges += [(("L",) + s, CHANGE_MIN, ("ein",)) for s in self.served.get(key, ())]
+            else:
+                _, kind, li, d, i = node
+                stops = self.data["lines"][kind][li]["directions"][d]
+                if i + 1 < len(stops):
+                    edges.append((("L", kind, li, d, i + 1), self.seg_time(kind, li, d, i), ("fahrt",)))
+                edges.append((("S", stops[i]), 0.0, ("aus",)))
+            for nxt, w, how in edges:
+                c = cost + w
+                if c < dist.get(nxt, float("inf")):
+                    dist[nxt] = c
+                    prev[nxt] = (node, how)
+                    heapq.heappush(heap, (c, count, nxt))
+                    count += 1
+        if not found:
+            return None, 0
+        path = [(found, None)]
+        while path[-1][0] in prev:
+            path.append(prev[path[-1][0]])
+        path.reverse()                                          # [(Knoten, wie man zum nächsten kam)]
+        steps = []
+        for (node, how), (nxt, _) in zip(path, path[1:]):
+            if how[0] == "ein":
+                _, kind, li, d, i = nxt
+                steps.append({"typ": "fahrt", "kind": kind, "li": li, "d": d, "von": i, "bis": i, "min": 0.0})
+            elif how[0] == "fahrt":
+                steps[-1]["bis"] = nxt[4]
+                steps[-1]["min"] += self.seg_time(nxt[1], nxt[2], nxt[3], nxt[4] - 1)
+            elif how[0] == "fuss":
+                steps.append({"typ": "fuss", "von": node[1], "nach": nxt[1], "min": 1 + how[1] / WALK_M_PER_MIN,
+                              "m": how[1]})
+        if found[1] != goal:                                   # das letzte Stück zum Ziel zu Fuß
+            m = distance_m(self.coords[found[1]], self.coords[goal])
+            steps.append({"typ": "fuss", "von": found[1], "nach": goal, "min": 1 + m / WALK_M_PER_MIN, "m": m})
+        rides = [st for st in steps if st["typ"] == "fahrt"]
+        total = sum(st["min"] for st in steps) + CHANGE_MIN * max(0, len(rides) - 1)
+        return steps, total
+
+
+def route_router(app):
+    """Der Planer (einmal aufgebaut; ICE nur, wenn ICE-Umstiege gezeigt werden)."""
+    kinds = tuple(k for k in ROUTE_KINDS if k != "ice" or app.show_ice())
+    if getattr(app, "router", None) is None or app.router.kinds != kinds:
+        app.router = Router(app.data, kinds)
+    return app.router
+
+
+def minutes_long(m):
+    m = int(round(m))
+    if m < 60:
+        return f"{m} Min."
+    return f"{m // 60} Std. {m % 60} Min." if m % 60 else f"{m // 60} Std."
+
+
+class Journey:
+    """Eine geplante Fahrt, die gerade abgefahren wird."""
+
+    def __init__(self, app, start, goal, steps, total):
+        self.app, self.start, self.goal, self.steps, self.total = app, start, goal, steps, total
+        self.rides = [st for st in steps if st["typ"] == "fahrt"]
+        self.leg = 0
+        self.done = False
+        self.plan_screen = None
+        self.ride_screen = None
+
+    def line(self, r):
+        return self.app.data["lines"][r["kind"]][r["li"]]
+
+    def stops(self, r):
+        return self.line(r)["directions"][r["d"]]
+
+    def stop_name(self, r, i):
+        return self.app.data["stations"][self.stops(r)[i]]
+
+    def walk_after(self, k):
+        """Fußweg nach Teilstrecke k (oder None)."""
+        n = -1
+        for st in self.steps:
+            if st["typ"] == "fahrt":
+                n += 1
+            elif n == k:
+                return st
+        return None
+
+    def state(self, ride):
+        """("vorher"|"unterwegs"|"umsteigen"|"ziel"|"daneben", Stationen bis zum Ausstieg)."""
+        if not self.rides:
+            return "ziel", 0
+        r = self.rides[self.leg]
+        if (ride.kind, ride.line_index, ride.direction) != (r["kind"], r["li"], r["d"]) or ride.line is not ride.full_line:
+            return "daneben", 0
+        if ride.index > r["bis"] or ride.depot:
+            return "daneben", 0
+        if ride.index == r["bis"]:
+            return ("ziel" if self.leg == len(self.rides) - 1 else "umsteigen"), 0
+        if ride.index < r["von"]:
+            return "vorher", r["bis"] - ride.index
+        return "unterwegs", r["bis"] - ride.index
+
+    def minutes_done(self, ride):
+        done = 0.0
+        for k, r in enumerate(self.rides[:self.leg]):
+            done += r["min"] + CHANGE_MIN + (self.walk_after(k) or {"min": 0})["min"]
+        r = self.rides[self.leg] if self.rides else None
+        if r and self.state(ride)[0] in ("unterwegs", "umsteigen", "ziel"):
+            router = route_router(self.app)
+            pos = min(ride.pos, r["bis"])
+            for i in range(r["von"], r["bis"]):
+                if pos >= i + 1:
+                    done += router.seg_time(r["kind"], r["li"], r["d"], i)
+                elif pos > i:
+                    done += router.seg_time(r["kind"], r["li"], r["d"], i) * (pos - i)
+        return min(done, self.total)
+
+    def next_text(self):
+        """„in die U7 Richtung Rudow“ für die nächste Teilstrecke."""
+        r = self.rides[self.leg + 1]
+        line = self.line(r)
+        stops = self.stops(r)
+        return f"{spoken_kind(r['kind'])}{line['name']} Richtung {self.app.data['stations'][stops[-1]]}"
+
+    def on_arrive(self, ride):
+        """Wird beim Erreichen einer Station aufgerufen: Hinweise zum Umsteigen und am Ziel."""
+        state, left = self.state(ride)
+        st = self.app.data["stations"]
+        if state == "umsteigen":
+            walk = self.walk_after(self.leg)
+            where = f" Fußweg {minutes_text(round(walk['min']))} nach {st[walk['nach']]}." if walk else ""
+            text = f"Hier umsteigen in {self.next_text()}!{where}"
+            ride.say(text + " Drücke U.", 8)
+            self.app.sound.speak(spoken_name(text.replace("!", ".")))
+        elif state == "ziel":
+            self.done = True
+            ride.say(f"Ziel erreicht: {st[self.goal]}! Gut gemacht!", 8)
+            self.app.sound.speak(f"Ziel erreicht: {spoken_name(st[self.goal])}. Gut gemacht!")
+        elif state == "unterwegs" and left == 1:
+            nxt = "Ziel" if self.leg == len(self.rides) - 1 else "Umsteigen"
+            ride.say(f"Nächster Halt: {self.stop_name(self.rides[self.leg], self.rides[self.leg]['bis'])} – {nxt}!", 4)
+
+    def board_next(self):
+        """An der Umsteigestelle in die nächste Linie."""
+        app = self.app
+        self.leg += 1
+        r = self.rides[self.leg]
+        ride = RideScreen(app, r["kind"], r["li"], self.plan_screen)
+        ride.direction, ride.index, ride.pos = r["d"], r["von"], float(r["von"])
+        line = self.line(r)
+        ride.say(f"Umgestiegen in {line['name']}! Richtung {app.data['stations'][self.stops(r)[-1]]}", 3)
+        self.ride_screen = ride
+        app.sound.stop()
+        app.show(ride)
+        app.animate()
+
+    def start_ride(self):
+        """Losfahren mit der ersten Teilstrecke (bzw. zurück in die laufende Fahrt)."""
+        app = self.app
+        if self.ride_screen:
+            app.show(self.ride_screen)
+            return
+        self.leg = -1
+        self.board_next()
+
+
+def spoken_kind(kind):
+    return {"tram": "Tram ", "bus": "Bus ", "bbus": "Bus ", "faehre": "Fähre ", "regio": "", "ice": ""}.get(kind, "")
+
+
+def draw_route_bar(app, c, x1, y1, x2, y2, ride):
+    """Routenleiste: alle Teilstrecken, die aktuelle hervorgehoben, Fortschritt, Restzeit und Hinweis."""
+    jr = app.journey
+    s = app.s
+    st = app.data["stations"]
+    round_rect(c, x1, y1, x2, y2, 14 * s, fill="#1B2430", outline=ROUTE_COLOR, width=max(2, 3 * s))
+    state, left = jr.state(ride)
+    done = jr.minutes_done(ride)
+    rest = max(0, jr.total - done)
+    # rechts: Knopf je nach Lage
+    bf = app.font(15, "bold")
+    label, cb = None, None
+    if state == "umsteigen":
+        label, cb = f"U  Umsteigen in {jr.line(jr.rides[jr.leg + 1])['name']} ▶", jr.board_next
+    elif state == "daneben":
+        label, cb = "P  Neu planen", ride.replan
+    elif state == "ziel":
+        label, cb = "✓  Geschafft!", lambda: app.show(HomeScreen(app, HomeScreen.ROUTE))
+    bx2 = x2 - 8 * s
+    if label:
+        bw = bf.measure(label) + 30 * s
+        bx1 = bx2 - bw
+        round_rect(c, bx1, y1 + 8 * s, bx2, y2 - 8 * s, (y2 - y1 - 16 * s) / 2, fill=ROUTE_COLOR, outline="")
+        c.create_text((bx1 + bx2) / 2, (y1 + y2) / 2, text=label, font=bf, fill="white")
+        app.hit(bx1, y1, bx2, y2, cb)
+        bx2 = bx1 - 10 * s
+    # links: Ziel und Linienschilder der Teilstrecken
+    lf = app.font(11, "bold")
+    c.create_text(x1 + 14 * s, y1 + 14 * s, text="FAHRT NACH", anchor="w", font=lf, fill=ROUTE_COLOR)
+    nf = app.font(15, "bold")
+    c.create_text(x1 + 14 * s, y1 + 33 * s, text=fit_text(nf, st[jr.goal], 170 * s), anchor="w", font=nf, fill="white")
+    x = x1 + 200 * s
+    cy = y1 + 22 * s
+    mini = app.font(12, "bold")
+    for k, r in enumerate(jr.rides):
+        line = jr.line(r)
+        w = max(22 * 1.6 * s, mini.measure(line["name"]) + 22 * 0.6 * s)
+        if x + w > bx2 - 150 * s:
+            c.create_text(x, cy, text="…", anchor="w", font=mini, fill="#B8C4D0")
+            break
+        if k == jr.leg and not jr.done:
+            round_rect(c, x - 4 * s, cy - 15 * s, x + w + 4 * s, cy + 15 * s, 8 * s, fill="", outline="#FFE58A",
+                       width=max(2, 3 * s))
+        draw_badge(c, x, cy, line["name"], line["color"] if k >= jr.leg or jr.done else "#5A6A7C", r["kind"], 22 * s,
+                   mini)
+        x += w + 6 * s
+        if k < len(jr.rides) - 1:
+            c.create_text(x + 2 * s, cy, text="›", anchor="w", font=mini, fill="#B8C4D0")
+            x += 14 * s
+    # Fortschrittsbalken
+    px1, px2 = x1 + 200 * s, bx2 - 150 * s
+    if px2 < x + 10 * s:
+        px2 = max(px1 + 40 * s, bx2 - 10 * s)
+    py = y2 - 13 * s
+    round_rect(c, px1, py - 4 * s, max(px1 + 40 * s, px2), py + 4 * s, 4 * s, fill="#3A4A5C", outline="")
+    frac = 1.0 if jr.done else (done / jr.total if jr.total else 0)
+    if frac > 0:
+        round_rect(c, px1, py - 4 * s, px1 + max(8 * s, (max(px1 + 40 * s, px2) - px1) * frac), py + 4 * s, 4 * s,
+                   fill=ROUTE_COLOR, outline="")
+    # Hinweis
+    r = jr.rides[jr.leg] if jr.rides else None
+    if state == "ziel":
+        hint = "Ziel erreicht!"
+    elif state == "umsteigen":
+        hint = "Hier umsteigen!"
+    elif state == "daneben":
+        hint = "Nicht auf deiner Route"
+    elif state == "vorher":
+        hint = f"Fahre bis {jr.stop_name(r, r['von'])}"
+    else:
+        what = "Ziel" if jr.leg == len(jr.rides) - 1 else "Umsteigen"
+        hint = f"{what} in {left} Station{'en' if left != 1 else ''}"
+    hf = app.font(13, "bold")
+    c.create_text(bx2, y1 + 15 * s, text=hint, anchor="e", font=hf, fill="#FFE58A")
+    c.create_text(bx2, y1 + 32 * s, text=f"noch ca. {minutes_long(rest)}", anchor="e", font=app.font(12), fill="#B8C4D0")
+
+
+class RoutePlanScreen(Screen):
+    """Übersicht der geplanten Fahrt: Teilstrecken, Umstiege, Gesamtdauer."""
+
+    def __init__(self, app, start, goal):
+        super().__init__(app)
+        self.start, self.goal = start, goal
+        self.scroll = 0.0
+        self.steps, self.total = route_router(app).plan(start, goal) if start != goal else ([], 0)
+        self.journey = Journey(app, start, goal, self.steps, self.total) if self.steps else None
+        if self.journey:
+            self.journey.plan_screen = self
+
+    def active(self):
+        return self.journey is not None and self.app.journey is self.journey
+
+    def draw(self, c, w, h):
+        app, s = self.app, self.app.s
+        st = app.data["stations"]
+        hh = HEADER_H * s
+        x1, x2 = 30 * s, w - 30 * s
+        # Zusammenfassung
+        y = hh + 20 * s
+        round_rect(c, x1, y, x2, y + 150 * s, 22 * s, fill=CARD, outline=ROUTE_COLOR, width=3 * s)
+        lf, bf = app.font(15, "bold"), app.font(24, "bold")
+        c.create_text(x1 + 24 * s, y + 26 * s, text="VON", anchor="w", font=lf, fill=MUTED)
+        c.create_text(x1 + 80 * s, y + 26 * s, text=fit_text(bf, st[self.start], (x2 - x1) * 0.5), anchor="w", font=bf,
+                      fill=TEXT)
+        c.create_text(x1 + 24 * s, y + 64 * s, text="NACH", anchor="w", font=lf, fill=MUTED)
+        c.create_text(x1 + 80 * s, y + 64 * s, text=fit_text(bf, st[self.goal], (x2 - x1) * 0.5), anchor="w", font=bf,
+                      fill=TEXT)
+        if self.journey:
+            changes = len(self.journey.rides) - 1
+            summary = f"ca. {minutes_long(self.total)}"
+            sub = "ohne Umsteigen" if changes == 0 else f"{changes}× umsteigen"
+        else:
+            summary, sub = ("Du bist schon da!", "") if self.start == self.goal else ("Keine Verbindung gefunden", "")
+        c.create_text(x1 + 24 * s, y + 112 * s, text=summary, anchor="w", font=app.font(30, "bold"), fill=ROUTE_COLOR)
+        c.create_text(x1 + 30 * s + app.font(30, "bold").measure(summary), y + 116 * s, text="  " + sub, anchor="w",
+                      font=app.font(20), fill=TEXT)
+        # Knöpfe rechts in der Zusammenfassung
+        bx = x2 - 24 * s
+        buttons = []
+        if self.journey:
+            buttons.append(("▶  Weiterfahren" if self.active() else "▶  Los geht's!", self.go, True))
+        buttons += [("Ziel ändern", self.change_goal, False), ("Start ändern", self.change_start, False)]
+        f = app.font(18, "bold")
+        for k, (label, cb, main) in enumerate(buttons):
+            bw = f.measure(label) + 40 * s
+            by = y + 20 * s + k * 42 * s if not main else y + 20 * s
+            if main:
+                bw, bh, by = max(bw, 220 * s), 70 * s, y + 40 * s
+                round_rect(c, bx - bw, by, bx, by + bh, 35 * s, fill=ROUTE_COLOR, outline="")
+                c.create_text(bx - bw / 2, by + bh / 2, text=label, font=app.font(22, "bold"), fill="white")
+                app.hit(bx - bw, by, bx, by + bh, cb)
+                bx -= bw + 20 * s
+            else:
+                bh = 44 * s
+                by = y + 20 * s + (k - (1 if self.journey else 0)) * 58 * s
+                round_rect(c, bx - bw, by, bx, by + bh, 22 * s, fill="white", outline=ROUTE_COLOR, width=2 * s)
+                c.create_text(bx - bw / 2, by + bh / 2, text=label, font=f, fill=ROUTE_COLOR)
+                app.hit(bx - bw, by, bx, by + bh, cb)
+        # Teilstrecken
+        top = y + 170 * s
+        row_y = top - self.scroll
+        tf, sf, badge_font = app.font(21, "bold"), app.font(16), app.font(24, "bold")
+        jr = self.journey
+        items = []
+        for k, step in enumerate(self.steps):
+            items.append(step)
+            nxt = self.steps[k + 1] if k + 1 < len(self.steps) else None
+            if step["typ"] == "fahrt" and nxt and nxt["typ"] == "fahrt":
+                items.append({"typ": "um"})
+        content_h = 0
+        for it in items:
+            hgt = (86 if it["typ"] == "fahrt" else 44) * s
+            if top - 50 * s < row_y < h:
+                if it["typ"] == "fahrt":
+                    line = app.data["lines"][it["kind"]][it["li"]]
+                    stops = line["directions"][it["d"]]
+                    k = jr.rides.index(it) if jr else 0
+                    now = self.active() and k == jr.leg and not jr.done
+                    past = self.active() and (k < jr.leg or jr.done)
+                    round_rect(c, x1, row_y, x2, row_y + hgt - 10 * s, 18 * s, fill=HIGHLIGHT if now else CARD,
+                               outline=ROUTE_COLOR if now else "#EEE6D2", width=(4 if now else 2) * s)
+                    cy = row_y + (hgt - 10 * s) / 2
+                    draw_mode_sign(c, app, it["kind"], x1 + 40 * s, cy, 44 * s)
+                    bw = draw_badge(c, x1 + 78 * s, cy, line["name"], line["color"] if not past else "#B8B2A6", it["kind"],
+                                    46 * s, badge_font)
+                    tx = x1 + 78 * s + bw + 20 * s
+                    n = it["bis"] - it["von"]
+                    title = f"{st[stops[it['von']]]}  →  {st[stops[it['bis']]]}"
+                    c.create_text(tx, cy - 14 * s, text=fit_text(tf, title, x2 - tx - 170 * s), anchor="w", font=tf,
+                                  fill=MUTED if past else TEXT)
+                    c.create_text(tx, cy + 16 * s, text=fit_text(sf, f"Richtung {st[stops[-1]]} · {n} Station"
+                                                                     f"{'en' if n != 1 else ''}", x2 - tx - 170 * s),
+                                  anchor="w", font=sf, fill=MUTED)
+                    c.create_text(x2 - 24 * s, cy, text=("✓ " if past else "") + minutes_long(it["min"]), anchor="e",
+                                  font=app.font(20, "bold"), fill=MUTED if past else TEXT)
+                elif it["typ"] == "fuss":
+                    c.create_text(x1 + 40 * s, row_y + 17 * s, text=f"Zu Fuß {round(it['m'])} m nach {st[it['nach']]} "
+                                                                     f"· ca. {minutes_text(round(it['min']))}",
+                                  anchor="w", font=sf, fill=TEXT)
+                else:
+                    c.create_text(x1 + 40 * s, row_y + 17 * s, text="⇄  Umsteigen (ca. 5 Min.)", anchor="w", font=sf,
+                                  fill=MUTED)
+            row_y += hgt
+            content_h += hgt
+        self.max_scroll = max(0, content_h - (h - top) + 20 * s)
+        # Kopf zuletzt
+        c.create_rectangle(0, hh, w, y - 2 * s, fill=BG, outline="")
+        hh, left = header(app, c, w, ROUTE_COLOR, self.back)
+        draw_route_icon(c, left + 55 * s, hh / 2, 50 * s, "white")
+        c.create_text(left + 100 * s, hh / 2, text=fit_text(app.font(30, "bold"), "Fahrt nach " + st[self.goal],
+                                                              w - left - 130 * s),
+                      anchor="w", font=app.font(30, "bold"), fill="white")
+
+    def go(self):
+        if not self.journey:
+            return
+        if not self.active():
+            self.app.journey = self.journey
+        self.journey.start_ride()
+
+    def change_goal(self):
+        self.app.show(SearchScreen(self.app, "", pick=("ziel", lambda key: self.app.show(
+            RoutePlanScreen(self.app, self.start, key)), lambda: self.app.show(self))))
+
+    def change_start(self):
+        self.app.show(SearchScreen(self.app, "", pick=("start", lambda key: self.app.show(
+            RoutePlanScreen(self.app, key, self.goal)), lambda: self.app.show(self))))
+
+    def back(self):
+        self.app.sound.stop()
+        self.app.show(HomeScreen(self.app, HomeScreen.ROUTE))
+
+    def key(self, k, char):
+        if k in KEYS_BACK:
+            self.back()
+        elif k in ("Return", "KP_Enter", "space"):
+            self.go()
+        elif char in ("z", "Z"):
+            self.change_goal()
+        elif char in ("s", "S"):
+            self.change_start()
+        elif k == "Down":
+            self.wheel(-60 * self.app.s)
+        elif k == "Up":
+            self.wheel(60 * self.app.s)
+
+    def wheel(self, delta):
+        self.scroll = max(0.0, min(getattr(self, "max_scroll", 0), self.scroll - delta))
+        self.app.redraw()
+
+
+def draw_route_icon(c, cx, cy, size, color):
+    """Symbol für „Fahrt nach …“: Fähnchen am Ziel."""
+    w = max(2, size * 0.08)
+    c.create_line(cx - size * 0.2, cy + size * 0.42, cx - size * 0.2, cy - size * 0.42, fill=color, width=w)
+    c.create_polygon(cx - size * 0.2, cy - size * 0.42, cx + size * 0.32, cy - size * 0.26, cx - size * 0.2,
+                     cy - size * 0.08, fill=color, outline="")
+    c.create_oval(cx - size * 0.42, cy + size * 0.3, cx + size * 0.02, cy + size * 0.46, fill="", outline=color, width=w)
 
 
 # --------------------------------------------------------------------------
@@ -5836,6 +6405,7 @@ class App:
         self.time_cache = {}
         self.settings = self.load_settings()
         self.cockpit = False    # Cockpit-Ansicht beim Fahren (Taste F), bleibt beim Umsteigen erhalten
+        self.journey = None     # geplante Fahrt („Fahrt nach …“), die gerade abgefahren wird
         self.sound = SoundPlayer()
         root.bind("<Destroy>", lambda e: self.sound.stop() if e.widget is root else None)
 
