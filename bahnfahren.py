@@ -5562,8 +5562,11 @@ class Router:
             return {"ice": 30, "regio": 6}.get(kind, 2)
         return max(0.5, t)                                     # „< 1 Min.“ zählt als halbe Minute
 
-    def plan(self, start, goal):
-        """Liste der Schritte {"typ": "fahrt"|"fuss", …} und Gesamtdauer in Minuten – oder (None, 0)."""
+    def plan(self, start, goal, change_min=CHANGE_MIN, skip=()):
+        """Liste der Schritte {"typ": "fahrt"|"fuss", …} und Gesamtdauer in Minuten – oder (None, 0).
+
+        ``change_min``: Aufschlag je Einstieg bei der Suche (groß = möglichst wenig umsteigen);
+        ``skip``: Verkehrsmittel, die nicht benutzt werden. Die Gesamtdauer rechnet immer mit CHANGE_MIN."""
         targets = {goal} | {k for k, _ in self.near(goal)}
         start_node = ("S", start)
         dist = {start_node: 0.0}
@@ -5583,7 +5586,7 @@ class Router:
                     break
                 if node[0] == "S":
                     edges += [(("W", other), 1 + m / WALK_M_PER_MIN, ("fuss", m)) for other, m in self.near(key)]
-                edges += [(("L",) + s, CHANGE_MIN, ("ein",)) for s in self.served.get(key, ())]
+                edges += [(("L",) + s, change_min, ("ein",)) for s in self.served.get(key, ()) if s[0] not in skip]
             else:
                 _, kind, li, d, i = node
                 stops = self.data["lines"][kind][li]["directions"][d]
@@ -5827,15 +5830,48 @@ def draw_route_bar(app, c, x1, y1, x2, y2, ride):
     c.create_text(bx2, y1 + 32 * s, text=f"noch ca. {minutes_long(rest)}", anchor="e", font=app.font(12), fill="#B8C4D0")
 
 
+# Routen zur Auswahl: Name, Aufschlag je Einstieg bei der Suche, Verkehrsmittel, die nicht benutzt werden
+ROUTE_OPTIONS = [("Schnellste", CHANGE_MIN, ()),
+                 ("Wenig umsteigen", 25, ()),
+                 ("Ohne RE und ICE", CHANGE_MIN, ("regio", "ice"))]
+
+
 class RoutePlanScreen(Screen):
-    """Übersicht der geplanten Fahrt: Teilstrecken, Umstiege, Gesamtdauer."""
+    """Übersicht der geplanten Fahrt: mehrere Routen zur Auswahl, Teilstrecken, Umstiege, Gesamtdauer."""
 
     def __init__(self, app, start, goal):
         super().__init__(app)
         self.start, self.goal = start, goal
         self.scroll = 0.0
-        self.steps, self.total = route_router(app).plan(start, goal) if start != goal else ([], 0)
-        self.journey = Journey(app, start, goal, self.steps, self.total) if self.steps else None
+        # Routen nach den verschiedenen Kriterien; kommt dieselbe Route mehrmals heraus, steht sie nur einmal da
+        self.options = []                                    # [Namen, Schritte, Dauer]
+        if start != goal:
+            router = route_router(app)
+            for name, change_min, skip in ROUTE_OPTIONS:
+                steps, total = router.plan(start, goal, change_min, skip)
+                if not steps:
+                    continue
+                sig = [(r["kind"], r["li"], r["d"], r["von"], r["bis"]) for r in steps if r["typ"] == "fahrt"]
+                same = next((o for o in self.options if o[3] == sig), None)
+                if same:
+                    same[0].append(name)
+                else:
+                    self.options.append([[name], steps, total, sig])
+        self.choice = 0
+        self.select(0)
+
+    def select(self, n):
+        """Route ``n`` aus der Auswahl übernehmen (eine schon laufende Fahrt bleibt, bis man neu losfährt)."""
+        if self.options and 0 <= n < len(self.options):
+            self.choice = n
+            _, self.steps, self.total, _ = self.options[n]
+        else:
+            self.steps, self.total = [], 0
+        self.scroll = 0.0
+        current = getattr(self, "journey", None)
+        if current is not None and self.app.journey is current and current.steps is self.steps:
+            return
+        self.journey = Journey(self.app, self.start, self.goal, self.steps, self.total) if self.steps else None
         if self.journey:
             self.journey.plan_screen = self
 
@@ -5888,8 +5924,38 @@ class RoutePlanScreen(Screen):
                 round_rect(c, bx - bw, by, bx, by + bh, 22 * s, fill="white", outline=ROUTE_COLOR, width=2 * s)
                 c.create_text(bx - bw / 2, by + bh / 2, text=label, font=f, fill=ROUTE_COLOR)
                 app.hit(bx - bw, by, bx, by + bh, cb)
+        # Routen zur Auswahl
+        oy = y + 166 * s
+        if len(self.options) > 1:
+            gap = 16 * s
+            ow = (x2 - x1 - gap * (len(self.options) - 1)) / len(self.options)
+            mini = app.font(12, "bold")
+            for n, (names, steps, total, sig) in enumerate(self.options):
+                ox = x1 + n * (ow + gap)
+                sel = n == self.choice
+                round_rect(c, ox, oy, ox + ow, oy + 96 * s, 18 * s, fill=HIGHLIGHT if sel else CARD,
+                           outline=ROUTE_COLOR if sel else "#EEE6D2", width=(5 if sel else 2) * s)
+                c.create_text(ox + 16 * s, oy + 20 * s, text=fit_text(app.font(16, "bold"), f"{n + 1}  " + " · ".join(names),
+                                                                    ow - 30 * s),
+                              anchor="w", font=app.font(16, "bold"), fill=ROUTE_COLOR)
+                rides = [st for st in steps if st["typ"] == "fahrt"]
+                ch = len(rides) - 1
+                c.create_text(ox + 16 * s, oy + 46 * s, text=fit_text(app.font(17, "bold"), f"ca. {minutes_long(total)} · "
+                              + ("ohne Umsteigen" if ch == 0 else f"{ch}× umsteigen"), ow - 30 * s),
+                              anchor="w", font=app.font(17, "bold"), fill=TEXT)
+                bx_ = ox + 16 * s
+                for r in rides:
+                    line = app.data["lines"][r["kind"]][r["li"]]
+                    bw_ = max(22 * 1.6 * s, mini.measure(line["name"]) + 22 * 0.6 * s)
+                    if bx_ + bw_ > ox + ow - 30 * s:
+                        c.create_text(bx_, oy + 76 * s, text="…", anchor="w", font=mini, fill=MUTED)
+                        break
+                    draw_badge(c, bx_, oy + 76 * s, line["name"], line["color"], r["kind"], 22 * s, mini)
+                    bx_ += bw_ + 5 * s
+                app.hit(ox, oy, ox + ow, oy + 96 * s, lambda n=n: self.choose(n))
+            oy += 110 * s
         # Teilstrecken
-        top = y + 170 * s
+        top = oy + 4 * s
         row_y = top - self.scroll
         tf, sf, badge_font = app.font(21, "bold"), app.font(16), app.font(24, "bold")
         jr = self.journey
@@ -5902,7 +5968,7 @@ class RoutePlanScreen(Screen):
         content_h = 0
         for it in items:
             hgt = (86 if it["typ"] == "fahrt" else 44) * s
-            if top - 50 * s < row_y < h:
+            if top - 1 <= row_y < h:                         # nur unterhalb der Auswahl zeichnen
                 if it["typ"] == "fahrt":
                     line = app.data["lines"][it["kind"]][it["li"]]
                     stops = line["directions"][it["d"]]
@@ -5962,11 +6028,19 @@ class RoutePlanScreen(Screen):
         self.app.sound.stop()
         self.app.show(HomeScreen(self.app, HomeScreen.ROUTE))
 
+    def choose(self, n):
+        self.select(n)
+        self.app.redraw()
+
     def key(self, k, char):
         if k in KEYS_BACK:
             self.back()
         elif k in ("Return", "KP_Enter", "space"):
             self.go()
+        elif k in ("Left", "Right") and self.options:
+            self.choose((self.choice + (1 if k == "Right" else -1)) % len(self.options))
+        elif char and char in "123"[:len(self.options)]:
+            self.choose(int(char) - 1)
         elif char in ("z", "Z"):
             self.change_goal()
         elif char in ("s", "S"):

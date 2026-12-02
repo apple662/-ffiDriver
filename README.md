@@ -440,13 +440,22 @@ zu einem Ziel:
 
 1. **Ziel suchen:** Im Suchfeld den Namen einer Haltestelle oder eines
    Bahnhofs tippen, z. B. `Hönow`, `Müllrose` oder `München`, und auswählen.
-2. **Übersicht:** Das Programm sucht die schnellste Verbindung ab dem
-   Startbahnhof und zeigt sie übersichtlich an: Gesamtdauer, wie oft
+2. **Route wählen:** Das Programm sucht ab dem Startbahnhof bis zu drei
+   Verbindungen nach verschiedenen Kriterien und zeigt sie als Karten
+   nebeneinander, jeweils mit Dauer, Zahl der Umstiege und Linienschildern:
+   - **Schnellste:** kommt am frühesten an.
+   - **Wenig umsteigen:** lieber etwas länger fahren, dafür seltener umsteigen.
+   - **Ohne RE und ICE:** nur S-Bahn, U-Bahn, Tram, Bus und Fähre.
+
+   Ergeben zwei Kriterien dieselbe Route, steht sie nur einmal da, z. B.
+   „Schnellste · Wenig umsteigen“. Auswählen per Klick, mit `←`/`→` oder den
+   Tasten `1`–`3`.
+3. **Übersicht:** Darunter steht die gewählte Route: Gesamtdauer, wie oft
    umgestiegen wird und jede Teilstrecke mit Linienschild, Richtung, Ein- und
    Ausstieg, Zahl der Stationen und Minuten. Dazwischen stehen die Umstiege und
    kurze Fußwege (z. B. „Zu Fuß 185 m nach S+U Rathaus Spandau“). Mit „Start
    ändern“ (`S`) und „Ziel ändern“ (`Z`) lässt sich beides anpassen.
-3. **Los geht's!** (Enter): Man steigt in die erste Linie und fährt wie gewohnt
+4. **Los geht's!** (Enter): Man steigt in die erste Linie und fährt wie gewohnt
    Station für Station, in der normalen Ansicht oder im Cockpit.
 
 Unterwegs ist die geplante Fahrt **immer zu sehen**: In der normalen Ansicht

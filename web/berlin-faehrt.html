@@ -5246,8 +5246,10 @@ class Router {
     return Math.max(0.5, t);                                  // „< 1 Min.“ zählt als halbe Minute
   }
 
-  /** [Schritte {typ: "fahrt"|"fuss", …}, Gesamtdauer in Minuten] – oder [null, 0]. */
-  plan(start, goal) {
+  /** [Schritte {typ: "fahrt"|"fuss", …}, Gesamtdauer in Minuten] – oder [null, 0]. changeMin: Aufschlag je Einstieg
+   *  bei der Suche (groß = möglichst wenig umsteigen); skip: Verkehrsmittel, die nicht benutzt werden. Die
+   *  Gesamtdauer rechnet immer mit CHANGE_MIN. */
+  plan(start, goal, changeMin = CHANGE_MIN, skip = []) {
     const targets = new Set([goal, ...this.near(goal).map(n => n[0])]);
     const id = n => n.join("|");
     const dist = new Map(), prev = new Map();
@@ -5264,7 +5266,7 @@ class Router {
         const key = node[1];
         if (targets.has(key)) { found = node; break; }
         if (node[0] === "S") for (const [other, m] of this.near(key)) edges.push([["W", other], 1 + m / WALK_M_PER_MIN, ["fuss", m]]);
-        for (const sv of this.served.get(key) || []) edges.push([["L", ...sv], CHANGE_MIN, ["ein"]]);
+        for (const sv of this.served.get(key) || []) if (!skip.includes(sv[0])) edges.push([["L", ...sv], changeMin, ["ein"]]);
       } else {
         const [, kind, li, d, i] = node;
         const stops = this.data.lines[kind][li].directions[d];
@@ -5484,7 +5486,10 @@ function drawRouteBar(app, c, x1, y1, x2, y2, ride) {
   c.text(bx2, y1 + 32 * s, `noch ca. ${minutesLong(rest)}`, app.font(12), "#B8C4D0", "e");
 }
 
-/** Übersicht der geplanten Fahrt: Teilstrecken, Umstiege, Gesamtdauer. */
+// Routen zur Auswahl: Name, Aufschlag je Einstieg bei der Suche, Verkehrsmittel, die nicht benutzt werden
+const ROUTE_OPTIONS = [["Schnellste", CHANGE_MIN, []], ["Wenig umsteigen", 25, []], ["Ohne RE und ICE", CHANGE_MIN, ["regio", "ice"]]];
+
+/** Übersicht der geplanten Fahrt: mehrere Routen zur Auswahl, Teilstrecken, Umstiege, Gesamtdauer. */
 class RoutePlanScreen extends Screen {
   constructor(app, start, goal) {
     super(app);
@@ -5492,10 +5497,38 @@ class RoutePlanScreen extends Screen {
     this.goal = goal;
     this.scroll = 0;
     this.maxScroll = 0;
-    [this.steps, this.total] = start !== goal ? routeRouter(app).plan(start, goal) : [[], 0];
-    this.steps = this.steps || [];
-    this.journey = this.steps.length ? new Journey(app, start, goal, this.steps, this.total) : null;
+    this.journey = null;
+    // Routen nach den verschiedenen Kriterien; kommt dieselbe Route mehrmals heraus, steht sie nur einmal da
+    this.options = [];                                     // {names, steps, total, sig}
+    if (start !== goal) {
+      const router = routeRouter(app);
+      for (const [name, changeMin, skip] of ROUTE_OPTIONS) {
+        const [steps, total] = router.plan(start, goal, changeMin, skip);
+        if (!steps) continue;
+        const sig = steps.filter(r => r.typ === "fahrt").map(r => [r.kind, r.li, r.d, r.von, r.bis].join(",")).join("|");
+        const same = this.options.find(o => o.sig === sig);
+        if (same) same.names.push(name);
+        else this.options.push({ names: [name], steps, total, sig });
+      }
+    }
+    this.choice = 0;
+    this.select(0);
+  }
+
+  /** Route n aus der Auswahl übernehmen (eine schon laufende Fahrt bleibt, bis man neu losfährt). */
+  select(n) {
+    const o = this.options[n];
+    if (o) { this.choice = n; this.steps = o.steps; this.total = o.total; } else { this.steps = []; this.total = 0; }
+    this.scroll = 0;
+    const cur = this.journey;
+    if (cur && this.app.journey === cur && cur.steps === this.steps) return;
+    this.journey = this.steps.length ? new Journey(this.app, this.start, this.goal, this.steps, this.total) : null;
     if (this.journey) this.journey.planScreen = this;
+  }
+
+  choose(n) {
+    this.select(n);
+    this.app.redraw();
   }
 
   active() { return this.journey !== null && this.app.journey === this.journey; }
@@ -5537,8 +5570,30 @@ class RoutePlanScreen extends Screen {
       c.text(bx - bw / 2, by + bh / 2, label, f, ROUTE_COLOR);
       app.hit(bx - bw, by, bx, by + bh, cb);
     });
+    // Routen zur Auswahl
+    let oy = y + 166 * s;
+    if (this.options.length > 1) {
+      const gap = 16 * s, n = this.options.length, ow = (x2 - x1 - gap * (n - 1)) / n, mini = app.font(12, "bold");
+      this.options.forEach((o, k) => {
+        const ox = x1 + k * (ow + gap), sel = k === this.choice;
+        c.roundRect(ox, oy, ox + ow, oy + 96 * s, 18 * s, { fill: sel ? HIGHLIGHT : CARD, outline: sel ? ROUTE_COLOR : "#EEE6D2", width: (sel ? 5 : 2) * s });
+        const f16 = app.font(16, "bold"), f17 = app.font(17, "bold");
+        c.text(ox + 16 * s, oy + 20 * s, fitText(f16, `${k + 1}  ` + o.names.join(" · "), ow - 30 * s), f16, ROUTE_COLOR, "w");
+        const rides = o.steps.filter(r => r.typ === "fahrt"), ch = rides.length - 1;
+        c.text(ox + 16 * s, oy + 46 * s, fitText(f17, `ca. ${minutesLong(o.total)} · ` + (ch === 0 ? "ohne Umsteigen" : `${ch}× umsteigen`), ow - 30 * s), f17, TEXT, "w");
+        let bx2 = ox + 16 * s;
+        for (const r of rides) {
+          const line = app.data.lines[r.kind][r.li], bw2 = Math.max(22 * 1.6 * s, mini.measure(line.name) + 22 * 0.6 * s);
+          if (bx2 + bw2 > ox + ow - 30 * s) { c.text(bx2, oy + 76 * s, "…", mini, MUTED, "w"); break; }
+          drawBadge(c, bx2, oy + 76 * s, line.name, line.color, r.kind, 22 * s, mini);
+          bx2 += bw2 + 5 * s;
+        }
+        app.hit(ox, oy, ox + ow, oy + 96 * s, () => this.choose(k));
+      });
+      oy += 110 * s;
+    }
     // Teilstrecken
-    const top = y + 170 * s;
+    const top = oy + 4 * s;
     let rowY = top - this.scroll;
     const tf = app.font(21, "bold"), sf = app.font(16), badgeFont = app.font(24, "bold");
     const jr = this.journey, items = [];
@@ -5550,7 +5605,7 @@ class RoutePlanScreen extends Screen {
     let contentH = 0;
     for (const it of items) {
       const hgt = (it.typ === "fahrt" ? 86 : 44) * s;
-      if (rowY > top - 50 * s && rowY < h) {
+      if (rowY >= top - 1 && rowY < h) {                    // nur unterhalb der Auswahl zeichnen
         if (it.typ === "fahrt") {
           const line = app.data.lines[it.kind][it.li], stops = line.directions[it.d];
           const k = jr ? jr.rides.indexOf(it) : 0;
@@ -5601,6 +5656,8 @@ class RoutePlanScreen extends Screen {
   key(k, char) {
     if (KEYS_BACK.has(k)) this.back();
     else if (k === "Return" || k === "space") this.go();
+    else if ((k === "Left" || k === "Right") && this.options.length) this.choose((this.choice + (k === "Right" ? 1 : this.options.length - 1)) % this.options.length);
+    else if (char && "123".slice(0, this.options.length).includes(char)) this.choose(+char - 1);
     else if (char === "z" || char === "Z") this.changeGoal();
     else if (char === "s" || char === "S") this.changeStart();
     else if (k === "Down") this.wheel(-60 * this.app.s);
