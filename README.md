@@ -51,7 +51,7 @@ python3 tools/build_web.py
 
 | Bildschirm | Bedienung |
 |---|---|
-| **1. Verkehrsmittel** – S-Bahn, U-Bahn, Straßenbahn, Bus, Bus Brandenburg, Regionalbahn, ICE, Fähre, Flugzeug oder Kreuzfahrt, darunter „Starte in …“, „Fahrt nach …“ und „Suchen“ | Pfeiltasten + Enter, oder anklicken (Tasten 1–9 und 0 gehen auch). Einfach einen Buchstaben tippen öffnet die Suche |
+| **1. Verkehrsmittel** – S-Bahn, U-Bahn, Straßenbahn, Bus, Bus Brandenburg, Regionalbahn, ICE, Fähre, Flugzeug oder Kreuzfahrt, darunter „Starte in …“, „Fahrt nach …“ und „Suchen“ | Pfeiltasten + Enter, oder anklicken (Tasten 1–9 und 0 gehen auch). Einfach einen Buchstaben tippen öffnet die Suche, `?` zeigt die Tastenbelegung |
 | **2. Linie** – Linienschild (z. B. U8, M77) mit Start- und Endhaltestelle | Pfeiltasten + Enter, oder anklicken. Liniennummer tippen (z. B. `100`) springt direkt dahin |
 | **3. Fahren** – Stationsliste mit allen Umsteigemöglichkeiten und Netzplan | ↓/→ nächste Station, ↑/← zurück, `T` oder Knopf „Türen“: Türgeräusch, `V` oder Knopf „Ansage“: Station ansagen, `U`: umsteigen, `R` oder Knopf: andere Richtung, `F`: Cockpit-Ansicht, `Ö`: Türen auf und zu (Blick in den Innenraum), an der Endhaltestelle `B`: Betriebshof (Bus, Tram) bzw. Bootshaus (Fähre) oder `A`: Abstellgleis (Bahnen), dort `W`: Waschanlage, `E`: Linie endet hier |
 
@@ -61,6 +61,11 @@ neben der Strecke, wie viele Minuten die Fahrt laut Fahrplan dauert. Bei
 Station steht auch auf der Infotafel bei „Nächster Halt“ und im Cockpit in
 der Anzeige oben. Die Zahlen sind die offiziellen Fahrzeiten aus dem
 aktuellen Soll-Fahrplan (siehe [Woher kommen die Daten?](#woher-kommen-die-daten)).
+
+**Hilfe:** Der lila Knopf **„?“** oben rechts im Hauptmenü (oder die Taste
+`?` bzw. `F1`) zeigt die Tastenbelegung auf einen Blick: Hauptmenü, Fahren,
+„Fahrt nach …“, Endstation, Flugzeug und Schiff. `Esc`, Enter oder „Zurück“
+schließt sie wieder.
 
 `Esc` oder der Knopf „Zurück“ führt immer einen Schritt zurück. `F11`
 schaltet auf Vollbild. Auf der Ringbahn (S41/S42) kann man endlos im Kreis

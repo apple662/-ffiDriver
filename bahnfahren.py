@@ -740,6 +740,13 @@ class HomeScreen(Screen):
         c.create_text(w / 2, 70 * s, text="Womit möchtest du fahren?", font=app.font(46, "bold"), fill=TEXT)
         c.create_text(w / 2, 125 * s, text="Wähle mit den Pfeiltasten und drücke Enter – oder klicke einfach!",
                       font=app.font(20), fill=MUTED)
+        # Hilfe-Knopf oben rechts: Tastenbelegung
+        hr, hx, hy = 30 * s, w - 52 * s, 52 * s
+        c.create_oval(hx - hr + 3 * s, hy - hr + 5 * s, hx + hr + 3 * s, hy + hr + 5 * s, fill=SHADOW, outline="")
+        c.create_oval(hx - hr, hy - hr, hx + hr, hy + hr, fill=CARD, outline=HELP_COLOR, width=3 * s)
+        c.create_text(hx, hy, text="?", font=app.font(30, "bold"), fill=HELP_COLOR)
+        c.create_text(hx, hy + hr + 14 * s, text="Tasten", font=app.font(13, "bold"), fill=HELP_COLOR)
+        app.hit(hx - hr, hy - hr, hx + hr, hy + hr + 24 * s, self.help)
 
         n = len(MODES)
         cols = n if w > h * 1.25 and n <= 6 else math.ceil(n / 2)
@@ -860,6 +867,10 @@ class HomeScreen(Screen):
     def search(self, text=""):
         self.app.show(SearchScreen(self.app, text))
 
+    def help(self):
+        """Tastenbelegung zeigen; „Zurück“ führt wieder hierher."""
+        self.app.show(HelpScreen(self.app, lambda: self.app.show(self)))
+
     def route(self):
         """„Fahrt nach …“: Ziel suchen, dann die Verbindung ab dem Startbahnhof planen."""
         app = self.app
@@ -896,6 +907,9 @@ class HomeScreen(Screen):
 
     def key(self, k, char):
         n = len(MODES)
+        if char == "?" or k == "F1":
+            self.help()
+            return
         if char and char.isalpha():
             self.search(char)                    # einfach lostippen: die Suche öffnet sich
             return
@@ -954,6 +968,106 @@ class HomeScreen(Screen):
                 if i < self.START:
                     self.last_tile = i
                 self.app.redraw()
+
+
+HELP_COLOR = "#6B46C1"
+
+# Tastenbelegung für die Hilfe im Hauptmenü: Abschnitt, Farbe, [(Tasten, Beschreibung)]
+HELP_SECTIONS = [
+    ("Hauptmenü", "#2F855A", [(["←", "→", "↑", "↓"], "Auswählen"),
+                              (["Enter"], "Öffnen, losfahren"),
+                              (["1", "…", "0"], "Verkehrsmittel wählen"),
+                              (["A", "…", "Z"], "Suche öffnen"),
+                              (["?"], "Diese Hilfe")]),
+    ("Beim Fahren", "#0A7E3E", [(["↓", "→"], "Nächste Station"),
+                                (["↑", "←"], "Eine Station zurück"),
+                                (["T"], "Türgeräusch"),
+                                (["V"], "Station ansagen"),
+                                (["Ö"], "Türen auf und zu (auch O)"),
+                                (["U"], "Umsteigen"),
+                                (["R"], "Andere Richtung"),
+                                (["F"], "Cockpit an und aus")]),
+    ("Fahrt nach …", "#D9822B", [(["←", "→"], "Route wählen (auch 1–3)"),
+                                   (["Enter"], "Los geht's!"),
+                                   (["S", "Z"], "Start / Ziel ändern"),
+                                   (["U"], "Am Umstieg umsteigen"),
+                                   (["P"], "Neu planen")]),
+    ("An der Endstation", "#7B3FA0", [(["B"], "Betriebshof, Bootshaus"),
+                                      (["A"], "Abstellgleis (Bahnen)"),
+                                      (["W"], "Waschanlage"),
+                                      (["E"], "Linie endet hier")]),
+    ("Flugzeug und Schiff", "#2B6CB0", [(["Enter"], "Abfliegen, ablegen"),
+                                        (["Ö"], "Tür auf und zu"),
+                                        (["T"], "Durchsage, Schiffshorn"),
+                                        (["R"], "Rückflug, Reise noch einmal"),
+                                        (["H"], "Hangar (Flugzeug)"),
+                                        (["W"], "Im Hangar waschen")]),
+    ("Überall", "#5A5A5A", [(["Esc"], "Einen Schritt zurück"),
+                            (["F11"], "Vollbild"),
+                            (["F10"], "Eltern: Startbahnhof")]),
+]
+
+
+class HelpScreen(Screen):
+    """Kleine Hilfe: welche Taste was macht."""
+
+    def __init__(self, app, back):
+        super().__init__(app)
+        self.back = back
+        self.scroll = 0.0
+        self.max_scroll = 0.0
+
+    def draw(self, c, w, h):
+        app, s = self.app, self.app.s
+        hh = HEADER_H * s
+        gap, row_h, head_h = 20 * s, 36 * s, 52 * s
+        cols = 3 if w >= 1100 * s else 2 if w >= 700 * s else 1
+        cw = (w - 2 * 30 * s - (cols - 1) * gap) / cols
+        heights = [20 * s + hh] * cols
+        cap_font, txt_font, title_font = app.font(16, "bold"), app.font(17), app.font(20, "bold")
+        for title, color, rows in HELP_SECTIONS:
+            col = heights.index(min(heights))                     # in die kürzeste Spalte
+            x1, y1 = 30 * s + col * (cw + gap), heights[col] - self.scroll
+            y2 = y1 + head_h + len(rows) * row_h + 14 * s
+            heights[col] += y2 - y1 + gap
+            round_rect(c, x1 + 4 * s, y1 + 6 * s, x1 + cw + 4 * s, y2 + 6 * s, 20 * s, fill=SHADOW, outline="")
+            round_rect(c, x1, y1, x1 + cw, y2, 20 * s, fill=CARD, outline=color, width=3 * s)
+            c.create_text(x1 + 20 * s, y1 + 28 * s, text=title, anchor="w", font=title_font, fill=color)
+            cap_w = lambda key: 18 * s if key == "…" else max(30 * s, cap_font.measure(key) + 16 * s) + 6 * s
+            tx = x1 + 20 * s + max(sum(cap_w(k) for k in keys) for keys, _ in rows) + 12 * s   # Text bündig
+            for j, (keys, text) in enumerate(rows):
+                cy = y1 + head_h + j * row_h + row_h / 2
+                kx = x1 + 20 * s
+                for key in keys:
+                    if key == "…":
+                        c.create_text(kx + 2 * s, cy, text="…", anchor="w", font=cap_font, fill=MUTED)
+                        kx += cap_w(key)
+                        continue
+                    kw = cap_w(key) - 6 * s
+                    round_rect(c, kx, cy - 14 * s + 3 * s, kx + kw, cy + 14 * s + 3 * s, 7 * s, fill="#C9C2B2", outline="")
+                    round_rect(c, kx, cy - 14 * s, kx + kw, cy + 14 * s, 7 * s, fill="#F7F4EC", outline="#C9C2B2",
+                               width=max(1, 1.5 * s))
+                    c.create_text(kx + kw / 2, cy, text=key, font=cap_font, fill=TEXT)
+                    kx += kw + 6 * s
+                c.create_text(tx, cy, text=fit_text(txt_font, text, x1 + cw - tx - 14 * s), anchor="w", font=txt_font,
+                              fill=TEXT)
+        self.max_scroll = max(0.0, max(heights) + self.scroll - gap + 20 * s - h)
+        hh, left = header(app, c, w, HELP_COLOR, self.back)
+        c.create_text(left + 40 * s, hh / 2, text="?", font=app.font(36, "bold"), fill="white")
+        c.create_text(left + 75 * s, hh / 2, text=fit_text(app.font(30, "bold"), "Tastenbelegung", w - left - 100 * s),
+                      anchor="w", font=app.font(30, "bold"), fill="white")
+
+    def key(self, k, char):
+        if k in KEYS_BACK or k in KEYS_OK or char == "?" or k == "F1":
+            self.back()
+        elif k == "Down":
+            self.wheel(-60 * self.app.s)
+        elif k == "Up":
+            self.wheel(60 * self.app.s)
+
+    def wheel(self, delta):
+        self.scroll = max(0.0, min(self.max_scroll, self.scroll - delta))
+        self.app.redraw()
 
 
 def header(app, c, w, color, back):

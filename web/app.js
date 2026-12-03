@@ -724,6 +724,106 @@ class Screen {
 }
 
 /** Farbige Kopfzeile mit Zurück-Knopf. Gibt Höhe und rechten Rand des Knopfs zurück. */
+const HELP_COLOR = "#6B46C1";
+
+// Tastenbelegung für die Hilfe im Hauptmenü: Abschnitt, Farbe, [[Tasten, Beschreibung]]
+const HELP_SECTIONS = [
+  ["Hauptmenü", "#2F855A", [[["←", "→", "↑", "↓"], "Auswählen"],
+                            [["Enter"], "Öffnen, losfahren"],
+                            [["1", "…", "0"], "Verkehrsmittel wählen"],
+                            [["A", "…", "Z"], "Suche öffnen"],
+                            [["?"], "Diese Hilfe"]]],
+  ["Beim Fahren", "#0A7E3E", [[["↓", "→"], "Nächste Station"],
+                              [["↑", "←"], "Eine Station zurück"],
+                              [["T"], "Türgeräusch"],
+                              [["V"], "Station ansagen"],
+                              [["Ö"], "Türen auf und zu (auch O)"],
+                              [["U"], "Umsteigen"],
+                              [["R"], "Andere Richtung"],
+                              [["F"], "Cockpit an und aus"]]],
+  ["Fahrt nach …", "#D9822B", [[["←", "→"], "Route wählen (auch 1–3)"],
+                               [["Enter"], "Los geht's!"],
+                               [["S", "Z"], "Start / Ziel ändern"],
+                               [["U"], "Am Umstieg umsteigen"],
+                               [["P"], "Neu planen"]]],
+  ["An der Endstation", "#7B3FA0", [[["B"], "Betriebshof, Bootshaus"],
+                                    [["A"], "Abstellgleis (Bahnen)"],
+                                    [["W"], "Waschanlage"],
+                                    [["E"], "Linie endet hier"]]],
+  ["Flugzeug und Schiff", "#2B6CB0", [[["Enter"], "Abfliegen, ablegen"],
+                                      [["Ö"], "Tür auf und zu"],
+                                      [["T"], "Durchsage, Schiffshorn"],
+                                      [["R"], "Rückflug, Reise noch einmal"],
+                                      [["H"], "Hangar (Flugzeug)"],
+                                      [["W"], "Im Hangar waschen"]]],
+  ["Überall", "#5A5A5A", [[["Esc"], "Einen Schritt zurück"],
+                          [["F11"], "Vollbild"],
+                          [["F10"], "Eltern: Startbahnhof"]]],
+];
+
+/** Kleine Hilfe: welche Taste was macht. */
+class HelpScreen extends Screen {
+  constructor(app, back) {
+    super(app);
+    this.back = back;
+    this.scroll = 0;
+    this.maxScroll = 0;
+  }
+
+  draw(c, w, h) {
+    const app = this.app, s = app.s;
+    let hh = HEADER_H * s;
+    const gap = 20 * s, rowH = 36 * s, headH = 52 * s;
+    const cols = w >= 1100 * s ? 3 : w >= 700 * s ? 2 : 1;
+    const cw = (w - 2 * 30 * s - (cols - 1) * gap) / cols;
+    const heights = new Array(cols).fill(20 * s + hh);
+    const capFont = app.font(16, "bold"), txtFont = app.font(17), titleFont = app.font(20, "bold");
+    const capW = key => key === "…" ? 18 * s : Math.max(30 * s, capFont.measure(key) + 16 * s) + 6 * s;
+    for (const [title, color, rows] of HELP_SECTIONS) {
+      const col = heights.indexOf(Math.min(...heights));     // in die kürzeste Spalte
+      const x1 = 30 * s + col * (cw + gap), y1 = heights[col] - this.scroll;
+      const y2 = y1 + headH + rows.length * rowH + 14 * s;
+      heights[col] += y2 - y1 + gap;
+      c.roundRect(x1 + 4 * s, y1 + 6 * s, x1 + cw + 4 * s, y2 + 6 * s, 20 * s, { fill: SHADOW });
+      c.roundRect(x1, y1, x1 + cw, y2, 20 * s, { fill: CARD, outline: color, width: 3 * s });
+      c.text(x1 + 20 * s, y1 + 28 * s, title, titleFont, color, "w");
+      // Text bündig hinter der breitesten Tastenreihe
+      const tx = x1 + 20 * s + Math.max(...rows.map(([keys]) => keys.reduce((a, k) => a + capW(k), 0))) + 12 * s;
+      rows.forEach(([keys, text], j) => {
+        const cy = y1 + headH + j * rowH + rowH / 2;
+        let kx = x1 + 20 * s;
+        for (const key of keys) {
+          if (key === "…") { c.text(kx + 2 * s, cy, "…", capFont, MUTED, "w"); kx += capW(key); continue; }
+          const kw = capW(key) - 6 * s;
+          c.roundRect(kx, cy - 11 * s, kx + kw, cy + 17 * s, 7 * s, { fill: "#C9C2B2" });
+          c.roundRect(kx, cy - 14 * s, kx + kw, cy + 14 * s, 7 * s, { fill: "#F7F4EC", outline: "#C9C2B2", width: Math.max(1, 1.5 * s) });
+          c.text(kx + kw / 2, cy, key, capFont, TEXT);
+          kx += kw + 6 * s;
+        }
+        c.text(tx, cy, fitText(txtFont, text, x1 + cw - tx - 14 * s), txtFont, TEXT, "w");
+      });
+    }
+    this.maxScroll = Math.max(0, Math.max(...heights) + this.scroll - gap + 20 * s - h);
+    let left;
+    [hh, left] = header(app, c, w, HELP_COLOR, this.back);
+    c.text(left + 40 * s, hh / 2, "?", app.font(36, "bold"), "white");
+    c.text(left + 75 * s, hh / 2, fitText(app.font(30, "bold"), "Tastenbelegung", w - left - 100 * s), app.font(30, "bold"), "white", "w");
+  }
+
+  key(k, char) {
+    if (KEYS_BACK.has(k) || KEYS_OK.has(k) || char === "?" || k === "F1") this.back();
+    else if (k === "Down") this.wheel(-60 * this.app.s);
+    else if (k === "Up") this.wheel(60 * this.app.s);
+  }
+
+  wheel(delta) {
+    this.scroll = Math.max(0, Math.min(this.maxScroll, this.scroll - delta));
+    this.app.redraw();
+  }
+
+  drag(dy) { this.wheel(dy); }
+}
+
 function header(app, c, w, color, back) {
   const s = app.s;
   const hh = HEADER_H * s;
@@ -752,6 +852,13 @@ class HomeScreen extends Screen {
     const app = this.app, s = app.s;
     c.text(w / 2, 70 * s, "Womit möchtest du fahren?", app.font(46, "bold"), TEXT);
     c.text(w / 2, 125 * s, "Wähle mit den Pfeiltasten und drücke Enter – oder klicke einfach!", app.font(20), MUTED);
+    // Hilfe-Knopf oben rechts: Tastenbelegung
+    const hr = 30 * s, hx = w - 52 * s, hy = 52 * s;
+    c.oval(hx - hr + 3 * s, hy - hr + 5 * s, hx + hr + 3 * s, hy + hr + 5 * s, { fill: SHADOW });
+    c.oval(hx - hr, hy - hr, hx + hr, hy + hr, { fill: CARD, outline: HELP_COLOR, width: 3 * s });
+    c.text(hx, hy, "?", app.font(30, "bold"), HELP_COLOR);
+    c.text(hx, hy + hr + 14 * s, "Tasten", app.font(13, "bold"), HELP_COLOR);
+    app.hit(hx - hr, hy - hr, hx + hr, hy + hr + 24 * s, () => this.help());
 
     const n = MODES.length;
     const cols = w > h * 1.25 && n <= 6 ? n : Math.ceil(n / 2);
@@ -862,6 +969,11 @@ class HomeScreen extends Screen {
     this.app.show(new SearchScreen(this.app, text));
   }
 
+  /** Tastenbelegung zeigen; „Zurück“ führt wieder hierher. */
+  help() {
+    this.app.show(new HelpScreen(this.app, () => this.app.show(this)));
+  }
+
   /** „Fahrt nach …“: Ziel suchen, dann die Verbindung ab dem Startbahnhof planen. */
   route() {
     const app = this.app;
@@ -897,6 +1009,7 @@ class HomeScreen extends Screen {
 
   key(k, char) {
     const n = MODES.length;
+    if (char === "?" || k === "F1") return this.help();
     if (char && /\p{L}/u.test(char)) return this.search(char);    // einfach lostippen: die Suche öffnet sich
     if (char && "1234567890".slice(0, n).includes(char)) return this.open("1234567890".indexOf(char));
     const row = [HomeScreen.START, HomeScreen.ROUTE, HomeScreen.SEARCH], ri = row.indexOf(this.selected);
@@ -3116,7 +3229,7 @@ class ConfirmScreen extends Screen {
 const KEY_NAMES = {
   ArrowDown: "Down", ArrowUp: "Up", ArrowLeft: "Left", ArrowRight: "Right", Enter: "Return", " ": "space",
   Escape: "Escape", Backspace: "BackSpace", Home: "Home", End: "End", PageDown: "Next", PageUp: "Prior",
-  Tab: "Tab", F10: "F10",
+  Tab: "Tab", F1: "F1", F10: "F10",
 };
 
 // --------------------------------------------------------------------------
