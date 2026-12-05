@@ -689,12 +689,17 @@ letzten VBB-Datensatz, nimmt das Skript deshalb dessen Linien (npm-Paket
 `vbb-lines`, Stand März 2026).
 
 Die Fähren **F21, F23 und F24** fahren nur im Sommer und fehlen im
-Winterfahrplan. Damit sie trotzdem im Spiel sind, übernimmt das Skript Linien
+Winterfahrplan. Der **Tesla-Shuttle TES** (Ostbahnhof – Ostkreuz – Erkner –
+Tesla Süd) fährt, steht aber nicht im DELFI-Fahrplan. Damit diese Linien
+trotzdem im Spiel sind, übernimmt das Skript Linien
 aus der Liste `KEEP_LINES` (in `tools/build_data.py`) aus dem letzten
 VBB-Datensatz, in dem sie vorkommen. Weitere Linien lassen sich dort einfach
 eintragen. **Neue Linien**, die im Fahrplan noch fehlen, kann man in
 `data/extra_lines.json` von Hand eintragen. Dort steht noch die **S15**. Sie
 ist inzwischen im Fahrplan, deshalb wird der Eintrag nicht mehr gebraucht.
+
+Die **RE85** (Schwerin – Güstrow – Berlin) war nur ein Ersatzzug während der
+Sanierung der Strecke Hamburg–Berlin und ist deshalb nicht mehr dabei.
 
 Fahrplandaten: © DELFI e.V. (über gtfs.de) und VBB Verkehrsverbund
 Berlin-Brandenburg GmbH, beide CC BY 4.0.

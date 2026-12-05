@@ -47,8 +47,9 @@ OPERATORS = {"1", "796"}
 # Linien, die im neuesten Fahrplan fehlen dürfen (z. B. wegen Bauarbeiten gesperrt), aber trotzdem ins
 # Spiel sollen. Sie werden dann aus der letzten älteren Version übernommen, in der sie noch vorkommen.
 # Die U4 fehlte von Februar bis März 2026 im VBB-Datensatz; die Fähren F21, F23 und F24 fahren nur im Sommer
-# und fehlen deshalb im Winterfahrplan.
-KEEP_LINES = ["U4", "F21", "F23", "F24"]
+# und fehlen deshalb im Winterfahrplan. Der Tesla-Shuttle TES (Ostbahnhof – Erkner – Tesla Süd) fährt weiter, steht
+# aber nicht im DELFI-Fahrplan von gtfs.de.
+KEEP_LINES = ["U4", "F21", "F23", "F24", "TES"]
 MAX_LOOKBACK = 12   # so viele ältere Versionen werden höchstens durchsucht
 PRODUCTS = ("sbahn", "ubahn", "tram", "bus", "regio", "ice", "faehre", "bbus")
 # ICE-Linien stehen nicht im VBB-Fahrplan; sie kommen aus dieser Datei (von Hand gepflegt)
