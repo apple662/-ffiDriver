@@ -167,6 +167,13 @@ Haltestellen. Weil zwischen zwei Stationen in der Szene nur 60 m liegen, sind
 die Kurven etwas sanfter als in Wirklichkeit, sonst wäre jede Ecke eine
 Haarnadel.
 
+**Bergauf und bergab:** Die Strecke geht auch sanft auf und ab, mit Kuppen,
+hinter denen die Straße verschwindet, und Senken. Höhenangaben gibt es in den
+Fahrplandaten nicht, deshalb hat jede Haltestelle eine feste, ausgedachte
+Höhe: Sie ist bei jeder Fahrt und auf jeder Linie gleich. In der Stadt geht es
+nur leicht hinauf und hinunter, mit dem Bus in Brandenburg und mit Regio und
+ICE etwas mehr. Auf dem Wasser bleibt die Fähre natürlich eben.
+
 **Tunnel, ebenerdig oder auf dem Viadukt:** Bei den Bahnen liegt jeder
 Bahnhof auf der richtigen Ebene, dazwischen gibt es Tunnelportale und Rampen.
 Beispiele:

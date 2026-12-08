@@ -1340,6 +1340,16 @@ class RideScreen extends Screen {
     return this.headingsCache;
   }
 
+  /** Höhe jeder Station in der aktuellen Richtung (für die Hügel im Cockpit). */
+  get heights() {
+    const key = this.direction + "/" + this.stops.length + "/" + this.stops[0];
+    if (this.heightsKey !== key) {
+      this.heightsCache = trackHeights(this.kind, this.stops);
+      this.heightsKey = key;
+    }
+    return this.heightsCache;
+  }
+
   /** Höhenlage jedes Bahnhofs in der aktuellen Richtung (für die Cockpit-Ansicht). */
   get levels() {
     const key = this.direction + "/" + this.stops.length;
@@ -2026,13 +2036,7 @@ function trackHeadings(coords, stops) {
 function trackBend(headings, pos) {
   const n = headings.length;
   if (n < 2 || Math.max(...headings) - Math.min(...headings) < 1e-3) return null;
-  const heading = t => {
-    t = Math.max(0, Math.min(n - 1, t));
-    const i = Math.min(Math.floor(t), n - 2);
-    let f = t - i;
-    f = f * f * (3 - 2 * f);                          // weich in die Kurve hinein und wieder heraus
-    return headings[i] + (headings[i + 1] - headings[i]) * f;
-  };
+  const heading = t => smoothAt(headings, t);        // weich in die Kurve hinein und wieder heraus
   const h0 = heading(pos), out = [0];
   let x = 0, big = false;
   const steps = Math.floor((Z_FAR + 120) / BEND_STEP) + 1;
@@ -2041,6 +2045,51 @@ function trackBend(headings, pos) {
     x += Math.sin(d) * BEND_STEP;
     if (Math.abs(x) > 0.05) big = true;
     out.push(x);
+  }
+  return big ? out : null;
+}
+
+// Hügel: Höhen gibt es in den Fahrplandaten nicht. Jede Haltestelle bekommt eine feste, ausgedachte Höhe (immer
+// dieselbe, auch auf anderen Linien), dazwischen geht es sanft bergauf und bergab. Auf dem Wasser bleibt es flach.
+const HILL_HEIGHT = { sbahn: 1.2, ubahn: 0.8, tram: 1.0, bus: 1.0, regio: 1.8, ice: 1.8, faehre: 0, bbus: 2.0 };
+
+/** Gleichbleibende Zahl für eine Haltestellen-Nummer (in Python und JavaScript gleich). */
+function stationHash(key) {
+  let h = 0;
+  for (const ch of String(key)) h = (h * 31 + ch.charCodeAt(0)) % 1000003;
+  return h;
+}
+
+/** Höhe (m) an jeder Station; die erste liegt bei 0. */
+function trackHeights(kind, stops) {
+  const amp = HILL_HEIGHT[kind] || 0;
+  if (!amp || !stops.length) return stops.map(() => 0);
+  const hs = stops.map(k => amp * (2 * rnd(stationHash(k), 300) - 1));
+  return hs.map(h => h - hs[0]);
+}
+
+/** Wert zwischen den Stationen, weich übergeblendet (t = Position in Stationen). */
+function smoothAt(values, t) {
+  const n = values.length;
+  t = Math.max(0, Math.min(n - 1, t));
+  const i = Math.min(Math.floor(t), n - 2);
+  let f = t - i;
+  f = f * f * (3 - 2 * f);
+  return values[i] + (values[i + 1] - values[i]) * f;
+}
+
+/** Höhe der Strecke (m) alle BEND_STEP Meter vor dem Fahrzeug, von der Kamera aus gesehen. Die Kamera neigt sich
+ *  mit der Steigung, auf der das Fahrzeug gerade steht – deshalb sieht man Kuppen und Senken, keine schiefe Welt. */
+function trackRise(heights, pos) {
+  if (heights.length < 2 || Math.max(...heights) - Math.min(...heights) < 1e-3) return null;
+  const h0 = smoothAt(heights, pos);
+  const slope = smoothAt(heights, pos + 0.5 / SEG) - smoothAt(heights, pos - 0.5 / SEG);
+  const out = [];
+  let big = false;
+  for (let k = 0; k <= Math.floor((Z_FAR + 120) / BEND_STEP); k++) {
+    const z = k * BEND_STEP, v = smoothAt(heights, pos + z / SEG) - h0 - slope * z;
+    if (Math.abs(v) > 0.05) big = true;
+    out.push(v);
   }
   return big ? out : null;
 }
@@ -2059,27 +2108,32 @@ class Scene {
     this.f = (x2 - x1) * 0.75;
     // Kurve: seitlicher Versatz der Strecke je Entfernung (null = geradeaus)
     this.bend = ride ? trackBend(ride.headings, ride.pos) : null;
+    // Hügel: Höhe der Strecke je Entfernung (null = eben)
+    this.rise = ride ? trackRise(ride.heights, ride.pos) : null;
   }
-  /** Wie weit die Strecke in Entfernung Z seitlich verschoben ist (Kurve). */
-  off(Z) {
-    const b = this.bend;
+  static table(b, Z) {
     if (!b || Z <= 0) return 0;
     const t = Z / BEND_STEP, i = Math.floor(t);
     if (i >= b.length - 1) return b[b.length - 1];
     return b[i] + (b[i + 1] - b[i]) * (t - i);
   }
+  /** Wie weit die Strecke in Entfernung Z seitlich verschoben ist (Kurve). */
+  off(Z) { return Scene.table(this.bend, Z); }
+  /** Wie hoch die Strecke in Entfernung Z liegt (Hügel). */
+  up(Z) { return Scene.table(this.rise, Z); }
   p(X, Y, Z) {
     Z = Math.max(Z, Z_NEAR);
-    return [this.cx + (X + this.off(Z)) * this.f / Z, this.hy + (CAM_H - Y) * this.f / Z];
+    return [this.cx + (X + this.off(Z)) * this.f / Z, this.hy + (CAM_H - Y - this.up(Z)) * this.f / Z];
   }
   poly(pts, fill, outline) {
     this.c.polygon(pts.map(([X, Y, Z]) => this.p(X, Y, Z)), { fill, outline, width: 2 });
   }
-  /** Lange Flächen in der Kurve in Stücke teilen, damit sie sich mitbiegen (leicht überlappend, ohne Fugen). */
+  /** Lange Flächen in Kurven und über Hügel in Stücke teilen, damit sie sich mitbiegen (leicht überlappend, ohne
+   *  Fugen; von hinten nach vorn, damit eine Kuppe verdeckt, was dahinter liegt). */
   cuts(za, zb) {
-    if (!this.bend || zb - za < 3) return [[za, zb]];
+    if (!(this.bend || this.rise) || zb - za < 3) return [[za, zb]];
     const zs = [za, ...BEND_CUTS.filter(z => z > za && z < zb), zb];
-    return zs.slice(1).map((b, i) => [zs[i], Math.min(zb, b + (b - zs[i]) * 0.02)]);
+    return zs.slice(1).map((b, i) => [zs[i], Math.min(zb, b + (b - zs[i]) * 0.02)]).reverse();
   }
   /** Fläche auf dem Boden (oder in Höhe y), z. B. Schwelle, Fahrbahn, Bahnsteig. */
   ground(xa, xb, za, zb, fill, y = 0) {
@@ -2097,7 +2151,7 @@ class Scene {
   line(X, Y, za, zb, opts) {
     za = Math.max(za, Z_NEAR); zb = Math.min(zb, Z_FAR);
     if (zb <= za) return;
-    const zs = this.bend ? [za, ...BEND_CUTS.filter(z => z > za && z < zb), zb] : [za, zb];
+    const zs = this.bend || this.rise ? [za, ...BEND_CUTS.filter(z => z > za && z < zb), zb] : [za, zb];
     this.c.line(zs.map(z => this.p(X, Y, z)), opts);
   }
   /** Fläche, die dem Fahrer zugewandt ist, z. B. Mast, Schild. */

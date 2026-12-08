@@ -1728,6 +1728,15 @@ class RideScreen(Screen):
         return self._headings
 
     @property
+    def heights(self):
+        """Höhe jeder Station in der aktuellen Richtung (für die Hügel im Cockpit)."""
+        key = (self.direction, len(self.stops), self.stops[0] if self.stops else None)
+        if getattr(self, "_heights_key", None) != key:
+            self._heights = track_heights(self.kind, self.stops)
+            self._heights_key = key
+        return self._heights
+
+    @property
     def levels(self):
         """Höhenlage jedes Bahnhofs in der aktuellen Richtung (für die Cockpit-Ansicht)."""
         key = (self.direction, len(self.stops))
@@ -2108,11 +2117,7 @@ def track_bend(headings, pos):
         return None
 
     def heading(t):
-        t = max(0.0, min(n - 1.0, t))
-        i = min(int(t), n - 2)
-        f = t - i
-        f = f * f * (3 - 2 * f)                         # weich in die Kurve hinein und wieder heraus
-        return headings[i] + (headings[i + 1] - headings[i]) * f
+        return smooth_at(headings, t)                   # weich in die Kurve hinein und wieder heraus
 
     h0 = heading(pos)
     out, x = [0.0], 0.0
@@ -2122,6 +2127,52 @@ def track_bend(headings, pos):
         d = max(-1.3, min(1.3, d))                       # nicht weiter als bis zur Seite
         x += math.sin(d) * BEND_STEP
         out.append(x)
+    return out if max(abs(v) for v in out) > 0.05 else None
+
+
+# Hügel: Höhen gibt es in den Fahrplandaten nicht. Jede Haltestelle bekommt eine feste, ausgedachte Höhe (immer
+# dieselbe, auch auf anderen Linien), dazwischen geht es sanft bergauf und bergab. Auf dem Wasser bleibt es flach.
+HILL_HEIGHT = {"sbahn": 1.2, "ubahn": 0.8, "tram": 1.0, "bus": 1.0, "regio": 1.8, "ice": 1.8, "faehre": 0.0, "bbus": 2.0}
+
+
+def station_hash(key):
+    """Gleichbleibende Zahl für eine Haltestellen-Nummer (in Python und JavaScript gleich)."""
+    h = 0
+    for ch in str(key):
+        h = (h * 31 + ord(ch)) % 1000003
+    return h
+
+
+def track_heights(kind, stops):
+    """Höhe (m) an jeder Station; die erste liegt bei 0."""
+    amp = HILL_HEIGHT.get(kind, 0.0)
+    if not amp or not stops:
+        return [0.0] * len(stops)
+    hs = [amp * (2 * rnd(station_hash(k), 300) - 1) for k in stops]
+    return [h - hs[0] for h in hs]
+
+
+def smooth_at(values, t):
+    """Wert zwischen den Stationen, weich übergeblendet (t = Position in Stationen)."""
+    n = len(values)
+    t = max(0.0, min(n - 1.0, t))
+    i = min(int(t), n - 2)
+    f = t - i
+    f = f * f * (3 - 2 * f)
+    return values[i] + (values[i + 1] - values[i]) * f
+
+
+def track_rise(heights, pos):
+    """Höhe der Strecke (m) alle BEND_STEP Meter vor dem Fahrzeug, von der Kamera aus gesehen. Die Kamera neigt sich
+    mit der Steigung, auf der das Fahrzeug gerade steht – deshalb sieht man Kuppen und Senken, keine schiefe Welt."""
+    if len(heights) < 2 or max(heights) - min(heights) < 1e-3:
+        return None
+    h0 = smooth_at(heights, pos)
+    slope = (smooth_at(heights, pos + 0.5 / SEG) - smooth_at(heights, pos - 0.5 / SEG))
+    out = []
+    for k in range(int((Z_FAR + 120) / BEND_STEP) + 1):
+        z = k * BEND_STEP
+        out.append(smooth_at(heights, pos + z / SEG) - h0 - slope * z)
     return out if max(abs(v) for v in out) > 0.05 else None
 
 
@@ -2193,10 +2244,11 @@ class Scene:
         self.f = (x2 - x1) * 0.75
         # Kurve: seitlicher Versatz der Strecke je Entfernung (None = geradeaus)
         self.bend = track_bend(ride.headings, ride.pos) if ride is not None else None
+        # Hügel: Höhe der Strecke je Entfernung (None = eben)
+        self.rise = track_rise(ride.heights, ride.pos) if ride is not None else None
 
-    def off(self, Z):
-        """Wie weit die Strecke in Entfernung Z seitlich verschoben ist (Kurve)."""
-        b = self.bend
+    @staticmethod
+    def table(b, Z):
         if not b or Z <= 0:
             return 0.0
         t = Z / BEND_STEP
@@ -2205,20 +2257,29 @@ class Scene:
             return b[-1]
         return b[i] + (b[i + 1] - b[i]) * (t - i)
 
+    def off(self, Z):
+        """Wie weit die Strecke in Entfernung Z seitlich verschoben ist (Kurve)."""
+        return self.table(self.bend, Z)
+
+    def up(self, Z):
+        """Wie hoch die Strecke in Entfernung Z liegt (Hügel)."""
+        return self.table(self.rise, Z)
+
     def p(self, X, Y, Z):
         Z = max(Z, Z_NEAR)
-        return self.cx + (X + self.off(Z)) * self.f / Z, self.hy + (CAM_H - Y) * self.f / Z
+        return self.cx + (X + self.off(Z)) * self.f / Z, self.hy + (CAM_H - Y - self.up(Z)) * self.f / Z
 
     def poly(self, pts, fill, outline=""):
         self.c.create_polygon([v for P in pts for v in self.p(*P)], fill=fill, outline=outline)
 
     def cuts(self, za, zb):
         """Lange Flächen in der Kurve in Stücke teilen, damit sie sich mitbiegen."""
-        if not self.bend or zb - za < 3:
+        if not (self.bend or self.rise) or zb - za < 3:
             return [(za, zb)]
         zs = [za] + [z for z in BEND_CUTS if za < z < zb] + [zb]
-        # Stücke überlappen leicht, damit keine Fugen sichtbar werden
-        return [(a, min(zb, b + (b - a) * 0.02)) for a, b in zip(zs, zs[1:])]
+        # Stücke überlappen leicht, damit keine Fugen sichtbar werden; von hinten nach vorn, damit eine Kuppe
+        # verdeckt, was dahinter liegt
+        return [(a, min(zb, b + (b - a) * 0.02)) for a, b in zip(zs, zs[1:])][::-1]
 
     def ground(self, xa, xb, za, zb, fill, y=0.0):
         """Fläche auf dem Boden (oder in Höhe y), z. B. Schwelle, Fahrbahn, Bahnsteig."""
@@ -2241,7 +2302,7 @@ class Scene:
         za, zb = max(za, Z_NEAR), min(zb, Z_FAR)
         if zb <= za:
             return
-        zs = [za] + [z for z in BEND_CUTS if za < z < zb] + [zb] if self.bend else [za, zb]
+        zs = [za] + [z for z in BEND_CUTS if za < z < zb] + [zb] if (self.bend or self.rise) else [za, zb]
         self.c.create_line(*[v for z in zs for v in self.p(X, Y, z)], **kw)
 
     def front(self, xa, xb, ya, yb, z, fill, outline=""):
