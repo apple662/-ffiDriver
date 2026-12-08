@@ -1340,6 +1340,20 @@ class RideScreen extends Screen {
     return this.headingsCache;
   }
 
+  /** Wellenhöhe 0…1 an der aktuellen Stelle (nur Fähre): je Abschnitt ausgelost, weich übergeblendet. */
+  sea() {
+    if (this.kind !== "faehre") return 0;
+    const key = this.direction + "/" + this.stops.length;
+    if (this.seaKey !== key) {
+      this.seaCache = Array.from({ length: Math.max(1, this.stops.length - 1) }, () => SEA_STATES[rollSea(FERRY_SEA_WEIGHTS)][1]);
+      this.seaKey = key;
+    }
+    const a = this.seaCache, t = Math.max(0, Math.min(a.length - 1e-6, this.pos)), i = Math.floor(t);
+    const nxt = a[Math.min(i + 1, a.length - 1)];
+    const f = Math.max(0, (t - i - 0.7) / 0.3);         // kurz vor dem nächsten Anleger in den neuen Seegang
+    return a[i] + (nxt - a[i]) * f * f * (3 - 2 * f);
+  }
+
   /** Höhe jeder Station in der aktuellen Richtung (für die Hügel im Cockpit). */
   get heights() {
     const key = this.direction + "/" + this.stops.length + "/" + this.stops[0];
@@ -1765,6 +1779,7 @@ class RideScreen extends Screen {
       this.scroll += (target - this.scroll) * 0.3;
       moving = true;
     }
+    if (this.kind === "faehre" && this.app.cockpit && !this.depot && this.sea() > 0.05) moving = true;   // Wellen laufen weiter
     return moving || now() < this.message[1];
   }
 
@@ -2110,6 +2125,7 @@ class Scene {
     this.bend = ride ? trackBend(ride.headings, ride.pos) : null;
     // Hügel: Höhe der Strecke je Entfernung (null = eben)
     this.rise = ride ? trackRise(ride.heights, ride.pos) : null;
+    this.camH = CAM_H;              // Augenhöhe; auf der Fähre hebt und senkt sie sich mit den Wellen
   }
   static table(b, Z) {
     if (!b || Z <= 0) return 0;
@@ -2123,7 +2139,7 @@ class Scene {
   up(Z) { return Scene.table(this.rise, Z); }
   p(X, Y, Z) {
     Z = Math.max(Z, Z_NEAR);
-    return [this.cx + (X + this.off(Z)) * this.f / Z, this.hy + (CAM_H - Y - this.up(Z)) * this.f / Z];
+    return [this.cx + (X + this.off(Z)) * this.f / Z, this.hy + (this.camH - Y - this.up(Z)) * this.f / Z];
   }
   poly(pts, fill, outline) {
     this.c.polygon(pts.map(([X, Y, Z]) => this.p(X, Y, Z)), { fill, outline, width: 2 });
@@ -2444,6 +2460,39 @@ function drawPlatform(c, app, sc, ride, i, zs, za, zb, lv, name) {
 
 /** Die Strecke vor dem Fahrzeug. Alles hängt von ride.pos ab – so zieht die Landschaft beim Fahren vorbei. */
 const WATER = "#3E86B5";
+
+// Seegang: für jeden Abschnitt (Fähre: von Anleger zu Anleger, Kreuzfahrt: von Hafen zu Hafen) neu ausgelost
+const SEA_STATES = [["ruhig", 0.12], ["leicht", 0.4], ["mäßig", 0.7], ["hoch", 1.0]];
+const FERRY_SEA_WEIGHTS = [3.0, 4.0, 2.2, 0.8];      // auf Havel und Müggelsee meist ruhig, selten richtig Wellen
+const CRUISE_SEA_WEIGHTS = [1.5, 3.5, 3.2, 1.8];     // auf dem Meer öfter Wellen
+
+/** Zufälliger Seegang: Index in SEA_STATES. */
+function rollSea(weights) {
+  let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < weights.length; i++) { r -= weights[i]; if (r < 0) return i; }
+  return weights.length - 1;
+}
+
+/** Name des Seegangs, der am besten zur Wellenhöhe passt. */
+function seaName(amp) {
+  return SEA_STATES.reduce((a, b) => Math.abs(b[1] - amp) < Math.abs(a[1] - amp) ? b : a)[0];
+}
+
+/** Kleine Anzeige „Seegang: leicht“ mit Wellen-Symbol (oben links im Fenster). */
+function drawSeaBadge(c, app, x, y, amp) {
+  const s = app.s, text = "Seegang: " + seaName(amp), f = app.font(17, "bold");
+  const tw = f.measure(text) + 70 * s;
+  c.roundRect(x, y, x + tw, y + 40 * s, 20 * s, { fill: "#1E2A38" });
+  for (let j = 0; j < 2; j++) {                                            // zwei kleine Wellen
+    const pts = [];
+    for (let k = 0; k <= 16; k++) {
+      const u = k / 16;
+      pts.push([x + 16 * s + u * 30 * s, y + (15 + 10 * j) * s - Math.sin(u * 2 * Math.PI) * (2 + 4 * amp) * s]);
+    }
+    c.line(pts, { fill: "#7DBBE2", width: Math.max(1, 2.5 * s), cap: "round", join: "round" });
+  }
+  c.text(x + 56 * s, y + 20 * s, text, f, LED, "w");
+}
 const PIER = "#A47B52";        // Holzbohlen der Anleger
 const PIER_SIDE = "#6E5236";
 
@@ -2453,7 +2502,17 @@ function drawWaterScene(ride, c, app, x1, y1, x2, y2) {
   const s = app.s, st = app.data.stations, stops = ride.stops;
   const cam = ride.pos * SEG;
   const sc = new Scene(c, x1, y1, x2, y2, ride);
-  const hy = sc.hy, W = x2 - x1, H = y2 - y1;
+  const W = x2 - x1, H = y2 - y1;
+  // Seegang: das Boot nickt (der Horizont wandert auf und ab) und hebt und senkt sich
+  const sea = ride.depot ? 0 : ride.sea(), tNow = now();
+  sc.hy += sea * H * (0.035 * Math.sin(tNow * 1.1) + 0.012 * Math.sin(tNow * 2.3 + 1.0));
+  sc.camH = CAM_H + sea * 0.45 * Math.sin(tNow * 0.9 + 0.5);
+  const hy = sc.hy;
+  /** Höhe der Wellen (m) an einer Stelle; die Wellen laufen langsam auf das Boot zu. */
+  const waveH = (X, z) => {
+    const zz = z + cam + tNow * 2.2;
+    return sea * (0.32 * (1 + Math.sin(zz * 0.55 + X * 0.18)) + 0.12 * (1 + Math.sin(zz * 1.3 - X * 0.5 + 2.0)));
+  };
   const blue = MODE.faehre[2];
   const mod3 = k => ((k % 3) + 3) % 3;
 
@@ -2507,6 +2566,28 @@ function drawWaterScene(ride, c, app, x1, y1, x2, y2) {
   }
 
   const items = [];
+  // Wellenkämme quer über das Wasser, von hinten nach vorn mit allem anderen sortiert; bei hohem Seegang mit
+  // Schaumkronen
+  if (sea > 0.05) {
+    const spacing = 3 + 3 * sea, shift = (tNow * 2.2) % spacing;
+    const xs = Array.from({ length: 19 }, (_, j) => left + 0.6 + (right - left - 1.2) * j / 18);
+    for (const [k, z] of periodic(spacing, -shift)) {
+      if (z < 2) continue;
+      items.push([z, () => {
+        const tops = xs.map(X => [X, waveH(X, z), z]);
+        sc.poly([...tops, [xs[xs.length - 1], 0, z], [xs[0], 0, z]], "#357DAE");
+        sc.poly([...tops, ...tops.slice().reverse().map(([X, y]) => [X, y - 0.06 * (1 + sea), z])], "#7DBBE2");
+        if (sea > 0.6 && z < 70) {
+          tops.forEach(([X, y], j) => {
+            if (y > sea * 0.7 && rnd(k * 20 + j, 24) < 0.3) {                // Schaumkrone auf dem Kamm
+              const [cx, cy] = sc.p(X, y, z), r = sc.size(0.18 + 0.15 * rnd(k * 20 + j, 25), z);
+              c.oval(cx - r * 2.2, cy - r * 0.7, cx + r * 2.2, cy + r * 0.3, { fill: "#F4FAFF" });
+            }
+          });
+        }
+      }]);
+    }
+  }
   for (const [k, z] of periodic(11, 3)) {
     for (const side of [-1, 1]) {
       if (rnd(k, 18 + side) < 0.3) continue;
@@ -2526,9 +2607,10 @@ function drawWaterScene(ride, c, app, x1, y1, x2, y2) {
   for (const [, z] of periodic(45, 20)) {                                  // Fahrwassertonnen: rot links, grün rechts
     for (const [X, col] of [[-9, "#D23B2E"], [12, "#2F9E5B"]]) {
       items.push([z, () => {
-        sc.front(X - 0.45, X + 0.45, 0, 0.9, z, col);
-        sc.front(X - 0.25, X + 0.25, 0.9, 1.5, z, col);
-        sc.front(X - 0.45, X + 0.45, 0.35, 0.5, z, "white");
+        const b = waveH(X, z) * 0.8;                                      // die Tonne tanzt auf den Wellen
+        sc.front(X - 0.45, X + 0.45, b, b + 0.9, z, col);
+        sc.front(X - 0.25, X + 0.25, b + 0.9, b + 1.5, z, col);
+        sc.front(X - 0.45, X + 0.45, b + 0.35, b + 0.5, z, "white");
       }]);
     }
   }
@@ -3036,7 +3118,10 @@ function drawCockpit(ride, c, w, h) {
   const topH = 112 * s, dashTop = h * 0.6, pillar = 30 * s;
   const wx1 = pillar, wy1 = topH, wx2 = w - pillar, wy2 = dashTop + 30 * s;
   if (ride.washing) drawWash(ride, c, app, wx1, wy1, wx2, wy2, ride.washTime);
-  else drawScene(ride, c, app, wx1, wy1, wx2, wy2);
+  else {
+    drawScene(ride, c, app, wx1, wy1, wx2, wy2);
+    if (kind === "faehre" && !ride.depot) drawSeaBadge(c, app, wx1 + 30 * s, wy1 + 26 * s, ride.sea());
+  }
 
   // Fensterrahmen (deckt alles ab, was über das Fenster hinausragt)
   c.rect(0, 0, w, wy1, frame);
@@ -4402,9 +4487,11 @@ function daysText(hours, spoken = false) {
 }
 
 /** Kreuzfahrtschiff von der Seite, Bug rechts (flip: links); wy = Wasserlinie. */
-function drawCruiseShip(c, cx, wy, length, funnel = SHIP_COLORS[1], night = 0, flip = false) {
-  const mx = flip ? -1 : 1;
-  const T = pts => pts.map(([x, y]) => [cx + mx * x * length, wy + y * length]);
+/** Kreuzfahrtschiff von der Seite, Bug rechts (flip: links); wy = Wasserlinie. tilt: Neigung im Seegang
+ *  (Bogenmaß, positiv = Bug hoch). */
+function drawCruiseShip(c, cx, wy, length, funnel = SHIP_COLORS[1], night = 0, flip = false, tilt = 0) {
+  const mx = flip ? -1 : 1, ca = Math.cos(tilt), sa = Math.sin(tilt);
+  const T = pts => pts.map(([x, y]) => [cx + mx * (x * ca + y * sa) * length, wy + (-x * sa + y * ca) * length]);
   const poly = (pts, fill, outline) => c.polygon(T(pts), { fill, outline, width: Math.max(1, length / 260) });
   const lit = night > 0.35;
   const win = lit ? "#FFE08A" : "#2B3A4A";
@@ -4567,6 +4654,7 @@ class CruiseScreen extends Screen {
     this.portsInfo = app.data.cruises.ports;
     this.direction = direction;
     this.stop = start;
+    this.seaAmp = SEA_STATES[0][1];     // Seegang der aktuellen Etappe (wird beim Ablegen ausgelost)
     this.startPort("Willkommen an Bord! Drücke ▼ zum Ablegen.");
   }
 
@@ -4635,6 +4723,16 @@ class CruiseScreen extends Screen {
     this.phase = phase;
     this.t0 = now();
     this.boost = 0;
+    if (phase === "leave") this.seaAmp = SEA_STATES[rollSea(CRUISE_SEA_WEIGHTS)][1];
+  }
+
+  /** Wellenhöhe 0…1: im Hafen glatt, beim Ablegen und Einlaufen übergeblendet. */
+  sea() {
+    const t = this.t;
+    if (this.phase === "leave") return this.seaAmp * Math.min(1, t / LEAVE_T);
+    if (this.phase === "sea") return this.seaAmp;
+    if (this.phase === "arrive") return this.seaAmp * Math.max(0, 1 - t / ARRIVE_T);
+    return 0;
   }
 
   /** Bahnhof am Hafen (zum Umsteigen), sonst null. */
@@ -4778,7 +4876,8 @@ class CruiseScreen extends Screen {
     }
     if (this.phase === "leave" && t >= LEAVE_T) {
       this.setPhase("sea");
-      this.say(`Auf hoher See. Gute Fahrt nach ${this.target.name}!`, 3);
+      if (this.seaAmp >= 1) this.say(`Hoher Seegang! Bitte gut festhalten – wir fahren nach ${this.target.name}.`, 3.5);
+      else this.say(`Auf hoher See, Seegang ${seaName(this.seaAmp)}. Gute Fahrt nach ${this.target.name}!`, 3);
     } else if (this.phase === "sea" && t >= this.seaLen()) {
       this.setPhase("arrive");
       this.say(`Land in Sicht! Wir laufen in ${this.target.name} ein.`, 3);
@@ -4870,14 +4969,24 @@ class CruiseScreen extends Screen {
       c.polygon([[lx1, hy + 0.012 * H], [lx1 - 0.04 * W, hy + 0.012 * H], [lx1, hy - 0.05 * H]], { fill: port.far });
       c.polygon([[lx2, hy + 0.012 * H], [lx2 + 0.04 * W, hy + 0.012 * H], [lx2, hy - 0.05 * H]], { fill: port.far });
     }
-    // Wellen: weiter hinten langsamer und kleiner
-    const wave = mix("#A9D3EE", "#4A5A80", night);
+    // Wellen: weiter hinten langsamer und kleiner; im Seegang als Bögen, bei hohem Seegang mit Schaumkronen
+    const sea = this.sea();
+    const wave = mix("#A9D3EE", "#4A5A80", night), foam = mix("#FFFFFF", "#8090B0", night);
     for (let j = 0; j < 6; j++) {
       const f = (j + 1) / 7, y = hy + (wl - hy) * f * f, speed = 0.15 + 0.85 * f * f, sp = 0.12 + 0.1 * f;
       first = Math.floor(X * speed / sp) - 1;
       for (let i = first; i < first + Math.floor((fullX2 - x1) / W / sp) + 3; i++) {
         const wx = x1 + (i * sp + rnd(i, 130 + j) * sp * 0.6 - X * speed) * W;
-        c.line([[wx, y], [wx + (0.02 + 0.03 * f) * W, y]], { fill: wave, width: Math.max(1, (1 + 2 * f) * s) });
+        const ww = (0.02 + 0.03 * f) * W * (1 + 0.6 * sea);
+        const hh = sea * (2 + 12 * f) * s * (0.6 + 0.4 * Math.sin(tNow * 1.7 + i * 1.3 + j));
+        const width = Math.max(1, (1 + 2 * f) * s);
+        if (hh > 1) {
+          c.line(Array.from({ length: 9 }, (_, k) => [wx + ww * k / 8, y - hh * Math.sin(Math.PI * k / 8)]), { fill: wave, width, join: "round" });
+          if (sea > 0.6 && rnd(i, 135 + j) < 0.35) {
+            const r = (1.5 + 3 * f) * s;
+            c.oval(wx + ww * 0.5 - 2 * r, y - hh * 0.55 - r * 0.7, wx + ww * 0.5 + 2 * r, y - hh * 0.55 + r * 0.5, { fill: foam });
+          }
+        } else c.line([[wx, y], [wx + ww, y]], { fill: wave, width });
       }
     }
 
@@ -4906,18 +5015,37 @@ class CruiseScreen extends Screen {
 
     // Schiff mit Bugwelle und Kielwasser
     const length = Math.min(0.46 * W, 0.95 * H);
-    const bob = this.phase !== "port" ? Math.sin(tNow * 1.3) * 2.5 * s : 0;
+    const bob = this.phase !== "port" ? Math.sin(tNow * 1.3) * (2.5 + 14 * sea) * s : 0;
+    const tilt = sea * (2.2 * Math.sin(tNow * 1.3 + 1.2) + 0.8 * Math.sin(tNow * 2.1)) * Math.PI / 180;   // stampfen
     const sxp = x1 + SHIP_X * W;
     if (v > 0.02) {
       const foam = mix("#FFFFFF", "#8090B0", night);
       for (let kk = 0; kk < 3; kk++) c.line([[x1, wl + (2 + kk * 5) * s], [sxp - 0.48 * length, wl + (2 + kk * 3) * s]], { fill: foam, width: Math.max(1, (3 - kk) * s) });
       const bx = sxp + 0.5 * length;
       c.polygon([[bx - 0.04 * length, wl], [bx + 0.03 * length, wl - 0.025 * length * v], [bx + 0.08 * length, wl + 3 * s]], { fill: foam });
+      // Gischt am Bug, wenn das Schiff bei hohem Seegang in die Welle eintaucht
+      const dip = Math.sin(tNow * 1.3 + 1.2);
+      if (sea > 0.6 && dip < -0.3) {
+        for (let kk = 0; kk < 10; kk++) {
+          const r = (2 + 4 * rnd(kk, 176)) * s * sea;
+          const gx = bx + (0.02 + 0.08 * rnd(kk, 175)) * length, gy = wl - (0.02 + 0.12 * rnd(kk, 177)) * length * (-dip) * sea;
+          c.oval(gx - r, gy - r, gx + r, gy + r, { fill: foam });
+        }
+      }
     }
-    drawCruiseShip(c, sxp, wl + bob, length, this.line.color, night);
+    drawCruiseShip(c, sxp, wl + bob, length, this.line.color, night, false, tilt);
     // Wasser vor dem Rumpf
     const nearTop = mix("#2F78A8", "#152247", night);
     for (let i = 0; i < 3; i++) c.rect(x1, wl + 0.004 * H + (y2 - wl) * i / 3, fullX2, wl + 0.004 * H + (y2 - wl) * (i + 1) / 3 + 1, mix(nearTop, seaBottom, i / 2));
+    if (sea > 0.05) {                                                    // die vorderste Welle läuft am Rumpf vorbei
+      const top = wl + 0.004 * H, pts = [[x1, top + 20 * s]];
+      for (let k = 0; k <= 80; k++) {
+        const px = x1 + (fullX2 - x1) * k / 80;
+        pts.push([px, top - sea * 9 * s * (1 + Math.sin((px - x1) / W * 9 + X * 12 + tNow * 1.6))]);
+      }
+      pts.push([fullX2, top + 20 * s]);
+      c.polygon(pts, { fill: nearTop });
+    }
     for (let i = Math.floor(X / 0.18) - 1; i < Math.floor(X / 0.18) + Math.floor((fullX2 - x1) / W / 0.18) + 3; i++) {
       const wx = x1 + (i * 0.18 + rnd(i, 170) * 0.08 - X) * W, yy = wl + (0.02 + 0.08 * rnd(i, 171)) * H;
       c.line([[wx, yy], [wx + 0.05 * W, yy]], { fill: wave, width: Math.max(1, 3 * s) });
@@ -4949,7 +5077,7 @@ class CruiseScreen extends Screen {
     // Fahrt-Anzeige oben links
     if (["leave", "sea", "arrive"].includes(this.phase)) {
       const kn = Math.round(18 * v);
-      const text = `${kn} Knoten  ·  ${Math.round(kn * 1.852)} km/h`;
+      const text = `${kn} Knoten  ·  ${Math.round(kn * 1.852)} km/h  ·  Seegang: ${seaName(this.seaAmp)}`;
       const f = app.font(17, "bold"), tw = f.measure(text) + 30 * s;
       c.roundRect(x1 + 20 * s, y1 + 18 * s, x1 + 20 * s + tw, y1 + 58 * s, 20 * s, { fill: "#1E2A38" });
       c.text(x1 + 20 * s + tw / 2, y1 + 38 * s, text, f, LED);

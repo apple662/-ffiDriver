@@ -397,6 +397,17 @@ keine Direktflüge, dort steigt man unterwegs um. Das gilt auch für Rovaniemi,
 Nairobi, Delhi, Bangkok, San Francisco und Cancún. In Rovaniemi landet man
 immer nachts, damit man die Polarlichter sieht.
 
+### Seegang
+
+Auf dem Wasser gibt es **zufälligen Seegang**: Für jeden Abschnitt von Anleger
+zu Anleger wird neu ausgelost, ob das Wasser **ruhig**, **leicht**, **mäßig**
+oder **hoch** bewegt ist. Auf Havel, Wannsee und Müggelsee ist es meist ruhig,
+selten gibt es richtig Wellen. Im Cockpit steht oben links „Seegang: …“. Man
+sieht Wellenkämme, die auf das Boot zulaufen, bei hohem Seegang mit
+Schaumkronen. Die Fahrwassertonnen tanzen auf den Wellen, und das Boot hebt
+und senkt sich und nickt mit dem Bug. Auch im Stand am Anleger schaukelt es
+weiter.
+
 ## Kreuzfahrt
 
 Große Kreuzfahrtschiffe fahren nicht durch Berlin, aber viele legen in
@@ -451,6 +462,15 @@ umsteigen, und im Hafen Hamburg geht es mit `U` zurück in den ICE.
 
 Die Reisen sind Beispiele nach typischen Routen der Schiffe, die in
 Deutschland ablegen, kein Fahrplan einer bestimmten Reederei.
+
+**Seegang:** Bei jedem Ablegen wird der Seegang für die Etappe neu ausgelost:
+ruhig, leicht, mäßig oder hoch. Auf dem Meer gibt es öfter Wellen als auf der
+Fähre. Er steht in der Anzeige oben links („18 Knoten · 33 km/h · Seegang:
+mäßig“) und wird beim Auslaufen angesagt. Je höher die See, desto größer die
+Wellen und desto stärker hebt und senkt sich das Schiff und stampft mit dem
+Bug. Bei hohem Seegang gibt es Schaumkronen, Gischt spritzt am Bug, und die
+Durchsage heißt „Hoher Seegang! Bitte gut festhalten!“. Im Hafen ist das
+Wasser glatt.
 
 ## Fahrt nach …
 

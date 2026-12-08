@@ -1697,6 +1697,8 @@ class RideScreen(Screen):
         if self.scroll is not None and abs(target - self.scroll) > 0.5:
             self.scroll += (target - self.scroll) * 0.3
             moving = True
+        if self.kind == "faehre" and self.cockpit and not self.depot and self.sea() > 0.05:
+            moving = True                               # Wellen und Schaukeln laufen weiter, auch im Stand
         return moving or time.monotonic() < self.message[1]
 
     def say(self, text, seconds=1.6):
@@ -1726,6 +1728,21 @@ class RideScreen(Screen):
             self._headings = track_headings(self.app.data.get("coords", {}), self.stops)
             self._headings_key = key
         return self._headings
+
+    def sea(self):
+        """Wellenhöhe 0…1 an der aktuellen Stelle (nur Fähre): je Abschnitt ausgelost, weich übergeblendet."""
+        if self.kind != "faehre":
+            return 0.0
+        key = (self.direction, len(self.stops))
+        if getattr(self, "_sea_key", None) != key:
+            self._sea = [SEA_STATES[roll_sea(FERRY_SEA_WEIGHTS)][1] for _ in range(max(1, len(self.stops) - 1))]
+            self._sea_key = key
+        t = max(0.0, min(len(self._sea) - 1e-6, self.pos))
+        i = int(t)
+        f = t - i
+        nxt = self._sea[min(i + 1, len(self._sea) - 1)]
+        f = max(0.0, (f - 0.7) / 0.3)                   # kurz vor dem nächsten Anleger in den neuen Seegang
+        return self._sea[i] + (nxt - self._sea[i]) * f * f * (3 - 2 * f)
 
     @property
     def heights(self):
@@ -2246,6 +2263,7 @@ class Scene:
         self.bend = track_bend(ride.headings, ride.pos) if ride is not None else None
         # Hügel: Höhe der Strecke je Entfernung (None = eben)
         self.rise = track_rise(ride.heights, ride.pos) if ride is not None else None
+        self.cam_h = CAM_H              # Augenhöhe; auf der Fähre hebt und senkt sie sich mit den Wellen
 
     @staticmethod
     def table(b, Z):
@@ -2267,7 +2285,7 @@ class Scene:
 
     def p(self, X, Y, Z):
         Z = max(Z, Z_NEAR)
-        return self.cx + (X + self.off(Z)) * self.f / Z, self.hy + (CAM_H - Y - self.up(Z)) * self.f / Z
+        return self.cx + (X + self.off(Z)) * self.f / Z, self.hy + (self.cam_h - Y - self.up(Z)) * self.f / Z
 
     def poly(self, pts, fill, outline=""):
         self.c.create_polygon([v for P in pts for v in self.p(*P)], fill=fill, outline=outline)
@@ -2452,6 +2470,21 @@ def draw_scene(ride, c, app, x1, y1, x2, y2):
 
 
 WATER = "#3E86B5"
+
+# Seegang: für jeden Abschnitt (Fähre: von Anleger zu Anleger, Kreuzfahrt: von Hafen zu Hafen) neu ausgelost
+SEA_STATES = [("ruhig", 0.12), ("leicht", 0.4), ("mäßig", 0.7), ("hoch", 1.0)]
+FERRY_SEA_WEIGHTS = [3.0, 4.0, 2.2, 0.8]        # auf Havel und Müggelsee meist ruhig, selten richtig Wellen
+CRUISE_SEA_WEIGHTS = [1.5, 3.5, 3.2, 1.8]       # auf dem Meer öfter Wellen
+
+
+def roll_sea(weights):
+    """Zufälliger Seegang: Index in SEA_STATES."""
+    return random.choices(range(len(SEA_STATES)), weights=weights)[0]
+
+
+def sea_name(amp):
+    """Name des Seegangs, der am besten zur Wellenhöhe passt."""
+    return min(SEA_STATES, key=lambda st: abs(st[1] - amp))[0]
 PIER = "#A47B52"        # Holzbohlen der Anleger
 PIER_SIDE = "#6E5236"
 
@@ -2464,8 +2497,18 @@ def draw_water_scene(ride, c, app, x1, y1, x2, y2):
     stops = ride.stops
     cam = ride.pos * SEG
     sc = Scene(c, x1, y1, x2, y2, ride)
-    hy = sc.hy
     W, H = x2 - x1, y2 - y1
+    # Seegang: das Boot nickt (der Horizont wandert auf und ab) und hebt und senkt sich
+    sea = ride.sea() if not ride.depot else 0.0
+    now = time.monotonic()
+    sc.hy += sea * H * (0.035 * math.sin(now * 1.1) + 0.012 * math.sin(now * 2.3 + 1.0))
+    sc.cam_h = CAM_H + sea * 0.45 * math.sin(now * 0.9 + 0.5)
+    hy = sc.hy
+
+    def wave_h(X, z):
+        """Höhe der Wellen (m) an einer Stelle; die Wellen laufen langsam auf das Boot zu."""
+        zz = z + cam + now * 2.2
+        return sea * (0.32 * (1 + math.sin(zz * 0.55 + X * 0.18)) + 0.12 * (1 + math.sin(zz * 1.3 - X * 0.5 + 2.0)))
 
     # --- Himmel, Wald am anderen Ende des Sees, Wasser ---
     sky = ["#6FB6EA", "#82C0EE", "#96CAF1", "#AAD4F4", "#BFDFF6", "#D4EAF9"]
@@ -2520,6 +2563,29 @@ def draw_water_scene(ride, c, app, x1, y1, x2, y2):
         draw_boathouse(c, app, sc, z_end, MODE["faehre"][2])
 
     items = []
+    # Wellenkämme quer über das Wasser, von hinten nach vorn mit allem anderen sortiert; bei hohem Seegang mit
+    # Schaumkronen
+    if sea > 0.05:
+        spacing = 3.0 + 3.0 * sea
+        shift = (now * 2.2) % spacing
+        xs = [left + 0.6 + (right - left - 1.2) * j / 18 for j in range(19)]
+        for k, z in periodic(spacing, -shift):
+            if z < 2.0:
+                continue
+
+            def crest(z=z, k=k):
+                tops = [(X, wave_h(X, z), z) for X in xs]
+                sc.poly(tops + [(xs[-1], 0, z), (xs[0], 0, z)], "#357DAE")
+                sc.poly([(X, y, z) for X, y, _ in tops] + [(X, y - 0.06 * (1 + sea), z) for X, y, _ in reversed(tops)],
+                        "#7DBBE2")
+                if sea > 0.6 and z < 70:
+                    for j, (X, y, _) in enumerate(tops):
+                        if y > sea * 0.7 and rnd(k * 20 + j, 24) < 0.3:      # Schaumkrone auf dem Kamm
+                            cx, cy = sc.p(X, y, z)
+                            r = sc.size(0.18 + 0.15 * rnd(k * 20 + j, 25), z)
+                            c.create_oval(cx - r * 2.2, cy - r * 0.7, cx + r * 2.2, cy + r * 0.3, fill="#F4FAFF",
+                                          outline="")
+            items.append((z, crest))
     for k, z in periodic(11.0, 3.0):
         for side in (-1, 1):
             if rnd(k, 18 + side) < 0.3:
@@ -2540,9 +2606,10 @@ def draw_water_scene(ride, c, app, x1, y1, x2, y2):
     for k, z in periodic(45.0, 20.0):                                   # Fahrwassertonnen: rot links, grün rechts
         for X, col in ((-9.0, "#D23B2E"), (12.0, "#2F9E5B")):
             def buoy(z=z, X=X, col=col):
-                sc.front(X - 0.45, X + 0.45, 0, 0.9, z, col)
-                sc.front(X - 0.25, X + 0.25, 0.9, 1.5, z, col)
-                sc.front(X - 0.45, X + 0.45, 0.35, 0.5, z, "white")
+                b = wave_h(X, z) * 0.8                                  # die Tonne tanzt auf den Wellen
+                sc.front(X - 0.45, X + 0.45, b, b + 0.9, z, col)
+                sc.front(X - 0.25, X + 0.25, b + 0.9, b + 1.5, z, col)
+                sc.front(X - 0.45, X + 0.45, b + 0.35, b + 0.5, z, "white")
             items.append((z, buoy))
 
     # --- Anleger ---
@@ -3216,6 +3283,22 @@ def draw_wash(ride, c, app, x1, y1, x2, y2, t):
                       width=max(3, 7 * s), capstyle="round")
 
 
+def draw_sea_badge(c, app, x, y, amp):
+    """Kleine Anzeige „Seegang: leicht“ mit Wellen-Symbol (oben links im Fenster)."""
+    s = app.s
+    text = "Seegang: " + sea_name(amp)
+    f = app.font(17, "bold")
+    tw = f.measure(text) + 70 * s
+    round_rect(c, x, y, x + tw, y + 40 * s, 20 * s, fill="#1E2A38", outline="")
+    for j in range(2):                                                  # zwei kleine Wellen
+        pts = []
+        for k in range(9):
+            u = k / 8
+            pts += [x + 16 * s + u * 30 * s, y + (15 + 10 * j) * s - math.sin(u * 2 * math.pi) * (2 + 4 * amp) * s]
+        c.create_line(*pts, fill="#7DBBE2", width=max(1, 2.5 * s), smooth=True)
+    c.create_text(x + 56 * s, y + 20 * s, text=text, anchor="w", font=f, fill=LED)
+
+
 def draw_cockpit(ride, c, w, h):
     """Führerstand: Fenster mit Strecke, Zielanzeige oben, Armaturenbrett mit Knöpfen unten."""
     app, s = ride.app, ride.app.s
@@ -3234,6 +3317,8 @@ def draw_cockpit(ride, c, w, h):
         draw_wash(ride, c, app, wx1, wy1, wx2, wy2, ride.wash_time)
     else:
         draw_scene(ride, c, app, wx1, wy1, wx2, wy2)
+        if ride.kind == "faehre" and not ride.depot:
+            draw_sea_badge(c, app, wx1 + 30 * s, wy1 + 26 * s, ride.sea())
 
     # Fensterrahmen (deckt alles ab, was über das Fenster hinausragt)
     c.create_rectangle(0, 0, w, wy1, fill=frame, outline="")
@@ -4693,13 +4778,16 @@ def days_text(hours, spoken=False):
     return f"{d} {day} und {h} Stunden" if spoken else f"{d} {day} {h} Std."
 
 
-def draw_cruise_ship(c, cx, wy, length, funnel=SHIP_COLORS[1], night=0.0, flip=False):
-    """Kreuzfahrtschiff von der Seite, Bug rechts (``flip``: links); ``wy`` = Wasserlinie."""
+def draw_cruise_ship(c, cx, wy, length, funnel=SHIP_COLORS[1], night=0.0, flip=False, tilt=0.0):
+    """Kreuzfahrtschiff von der Seite, Bug rechts (``flip``: links); ``wy`` = Wasserlinie.
+    ``tilt``: Neigung im Seegang (Bogenmaß, positiv = Bug hoch)."""
     mx = -1 if flip else 1
+    ca, sa = math.cos(tilt), math.sin(tilt)
 
     def T(pts):
         out = []
         for x, y in pts:
+            x, y = x * ca + y * sa, -x * sa + y * ca
             out += [cx + mx * x * length, wy + y * length]
         return out
 
@@ -4875,6 +4963,7 @@ class CruiseScreen(Screen):
         self.ports_info = app.data["cruises"]["ports"]
         self.direction = direction
         self.stop = start
+        self.sea_amp = SEA_STATES[0][1]     # Seegang der aktuellen Etappe (wird beim Ablegen ausgelost)
         self.start_port(f"Willkommen an Bord! Drücke ▼ zum Ablegen.")
 
     def start_port(self, message):
@@ -4970,6 +5059,19 @@ class CruiseScreen(Screen):
         self.phase = phase
         self.t0 = time.monotonic()
         self.boost = 0.0
+        if phase == "leave":
+            self.sea_amp = SEA_STATES[roll_sea(CRUISE_SEA_WEIGHTS)][1]
+
+    def sea(self):
+        """Wellenhöhe 0…1: im Hafen glatt, beim Ablegen und Einlaufen übergeblendet."""
+        t = self.t
+        if self.phase == "leave":
+            return self.sea_amp * min(1.0, t / LEAVE_T)
+        if self.phase == "sea":
+            return self.sea_amp
+        if self.phase == "arrive":
+            return self.sea_amp * max(0.0, 1 - t / ARRIVE_T)
+        return 0.0
 
     def station_key(self):
         """Bahnhof am Hafen (zum Umsteigen), sonst None."""
@@ -5119,7 +5221,10 @@ class CruiseScreen(Screen):
             return True
         if self.phase == "leave" and t >= LEAVE_T:
             self.set_phase("sea")
-            self.say(f"Auf hoher See. Gute Fahrt nach {self.target['name']}!", 3)
+            if self.sea_amp >= 1.0:
+                self.say(f"Hoher Seegang! Bitte gut festhalten – wir fahren nach {self.target['name']}.", 3.5)
+            else:
+                self.say(f"Auf hoher See, Seegang {sea_name(self.sea_amp)}. Gute Fahrt nach {self.target['name']}!", 3)
         elif self.phase == "sea" and t >= self.sea_len():
             self.set_phase("arrive")
             self.say(f"Land in Sicht! Wir laufen in {self.target['name']} ein.", 3)
@@ -5219,8 +5324,10 @@ class CruiseScreen(Screen):
                              fill=port["far"], outline="")
             c.create_polygon(lx2, hy + 0.012 * H, lx2 + 0.04 * W, hy + 0.012 * H, lx2, hy - 0.05 * H,
                              fill=port["far"], outline="")
-        # Wellen: weiter hinten langsamer und kleiner
+        # Wellen: weiter hinten langsamer und kleiner; im Seegang als Bögen, bei hohem Seegang mit Schaumkronen
+        sea = self.sea()
         wave = mix("#A9D3EE", "#4A5A80", night)
+        foam = mix("#FFFFFF", "#8090B0", night)
         for j in range(6):
             f = (j + 1) / 7
             y = hy + (wl - hy) * f * f
@@ -5229,7 +5336,17 @@ class CruiseScreen(Screen):
             first = math.floor((X * speed) / sp) - 1
             for i in range(first, first + int((full_x2 - x1) / W / sp) + 3):
                 wx = x1 + (i * sp + rnd(i, 130 + j) * sp * 0.6 - X * speed) * W
-                c.create_line(wx, y, wx + (0.02 + 0.03 * f) * W, y, fill=wave, width=max(1, (1 + 2 * f) * s))
+                ww = (0.02 + 0.03 * f) * W * (1 + 0.6 * sea)
+                hh = sea * (2 + 12 * f) * s * (0.6 + 0.4 * math.sin(t_now * 1.7 + i * 1.3 + j))
+                if hh > 1:
+                    c.create_line(wx, y, wx + ww * 0.5, y - hh, wx + ww, y, fill=wave, width=max(1, (1 + 2 * f) * s),
+                                  smooth=True)
+                    if sea > 0.6 and rnd(i, 135 + j) < 0.35:
+                        r = (1.5 + 3 * f) * s
+                        c.create_oval(wx + ww * 0.5 - 2 * r, y - hh * 0.55 - r * 0.7, wx + ww * 0.5 + 2 * r,
+                                      y - hh * 0.55 + r * 0.5, fill=foam, outline="")
+                else:
+                    c.create_line(wx, y, wx + ww, y, fill=wave, width=max(1, (1 + 2 * f) * s))
 
         # Möwen in Hafennähe
         if sh is not None and night < 0.3:
@@ -5256,7 +5373,8 @@ class CruiseScreen(Screen):
 
         # Schiff mit Bugwelle und Kielwasser
         length = min(0.46 * W, 0.95 * H)
-        bob = math.sin(t_now * 1.3) * 2.5 * s if self.phase != "port" else 0.0
+        bob = math.sin(t_now * 1.3) * (2.5 + 14 * sea) * s if self.phase != "port" else 0.0
+        tilt = math.radians(sea * (2.2 * math.sin(t_now * 1.3 + 1.2) + 0.8 * math.sin(t_now * 2.1)))   # stampfen
         sxp = x1 + SHIP_X * W
         if v > 0.02:
             foam = mix("#FFFFFF", "#8090B0", night)
@@ -5266,12 +5384,30 @@ class CruiseScreen(Screen):
             bx_ = sxp + 0.5 * length
             c.create_polygon(bx_ - 0.04 * length, wl, bx_ + 0.03 * length, wl - 0.025 * length * v,
                              bx_ + 0.08 * length, wl + 3 * s, fill=foam, outline="")
-        draw_cruise_ship(c, sxp, wl + bob, length, self.line["color"], night)
+            # Gischt am Bug, wenn das Schiff bei hohem Seegang in die Welle eintaucht
+            dip = math.sin(t_now * 1.3 + 1.2)
+            if sea > 0.6 and dip < -0.3:
+                for kk in range(10):
+                    a = rnd(kk, 175)
+                    r = (2 + 4 * rnd(kk, 176)) * s * sea
+                    gx = bx_ + (0.02 + 0.08 * a) * length
+                    gy = wl - (0.02 + 0.12 * rnd(kk, 177)) * length * (-dip) * sea
+                    c.create_oval(gx - r, gy - r, gx + r, gy + r, fill=foam, outline="")
+        draw_cruise_ship(c, sxp, wl + bob, length, self.line["color"], night, tilt=tilt)
         # Wasser vor dem Rumpf
         near_top, near_bottom = mix("#2F78A8", "#152247", night), sea_bottom
         for i in range(3):
             c.create_rectangle(x1, wl + 0.004 * H + (y2 - wl) * i / 3, full_x2, wl + 0.004 * H + (y2 - wl) * (i + 1) / 3 + 1,
                                fill=mix(near_top, near_bottom, i / 2), outline="")
+        if sea > 0.05:                                     # die vorderste Welle läuft am Rumpf vorbei
+            top = wl + 0.004 * H
+            pts = [x1, top + 20 * s]
+            n = 40
+            for k in range(n + 1):
+                px = x1 + (full_x2 - x1) * k / n
+                pts += [px, top - sea * 9 * s * (1 + math.sin((px - x1) / W * 9 + X * 12 + t_now * 1.6))]
+            pts += [full_x2, top + 20 * s]
+            c.create_polygon(pts, fill=near_top, outline="", smooth=True)
         for i in range(math.floor(X / 0.18) - 1, math.floor(X / 0.18) + int((full_x2 - x1) / W / 0.18) + 3):
             wx = x1 + (i * 0.18 + rnd(i, 170) * 0.08 - X) * W
             yy = wl + (0.02 + 0.08 * rnd(i, 171)) * H
@@ -5302,7 +5438,7 @@ class CruiseScreen(Screen):
         # Fahrt-Anzeige oben links
         if self.phase in ("leave", "sea", "arrive"):
             kn = int(round(18 * v))
-            text = f"{kn} Knoten  ·  {int(round(kn * 1.852))} km/h"
+            text = f"{kn} Knoten  ·  {int(round(kn * 1.852))} km/h  ·  Seegang: {sea_name(self.sea_amp)}"
             f = app.font(17, "bold")
             tw = f.measure(text) + 30 * s
             round_rect(c, x1 + 20 * s, y1 + 18 * s, x1 + 20 * s + tw, y1 + 58 * s, 20 * s, fill="#1E2A38", outline="")
