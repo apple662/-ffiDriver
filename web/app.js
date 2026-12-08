@@ -725,6 +725,7 @@ class Screen {
 
 /** Farbige Kopfzeile mit Zurück-Knopf. Gibt Höhe und rechten Rand des Knopfs zurück. */
 const HELP_COLOR = "#6B46C1";
+const HOMEWARD_COLOR = "#2C7A7B";      // „Nach Hause von …“
 
 // Tastenbelegung für die Hilfe im Hauptmenü: Abschnitt, Farbe, [[Tasten, Beschreibung]]
 const HELP_SECTIONS = [
@@ -845,6 +846,7 @@ class HomeScreen extends Screen {
     this.startBox = null;
     this.searchBox = null;
     this.routeBox = null;
+    this.homewardBox = null;
     this.cols = 4;
   }
 
@@ -898,11 +900,12 @@ class HomeScreen extends Screen {
     // Start-Knopf: direkt am Startbahnhof losfahren
     const home = app.homeStation();
     const sel = this.selected === HomeScreen.START;
-    const total = Math.min(w - 80 * s, 1100 * s), sw = Math.min(220 * s, total * 0.22), sgap = 20 * s;
-    const rw = Math.min(270 * s, total * 0.26);
-    let bw = total - sw - rw - 2 * sgap, bh = 86 * s;
+    const total = Math.min(w - 60 * s, 1200 * s), sw = Math.min(190 * s, total * 0.16), sgap = 16 * s;
+    const rw = Math.min(255 * s, total * 0.22);
+    let bw = total - sw - 2 * rw - 3 * sgap, bh = 86 * s;
     let bx1 = (w - total) / 2, by1 = h - 165 * s;
-    let rx1 = bx1 + bw + sgap, sx1 = rx1 + rw + sgap;
+    const rx1 = bx1 + bw + sgap, hx1 = rx1 + rw + sgap;
+    let sx1 = hx1 + rw + sgap;
     if (sel) { bx1 -= 6 * s; by1 -= 6 * s; bw += 12 * s; bh += 12 * s; }
     const bx2 = bx1 + bw, by2 = by1 + bh;
     const green = "#2F855A";
@@ -918,17 +921,26 @@ class HomeScreen extends Screen {
     this.startBox = [bx1, by1, bx2, by2];
     app.hit(bx1, by1, bx2, by2, () => this.start());
 
-    // „Fahrt nach …“: Ziel suchen, Route planen
-    const rsel = this.selected === HomeScreen.ROUTE;
-    let rx2 = rx1 + rw, ry1 = h - 165 * s, ry2 = ry1 + 86 * s;
-    if (rsel) { rx1 -= 6 * s; ry1 -= 6 * s; rx2 += 6 * s; ry2 += 6 * s; }
-    c.roundRect(rx1 + 5 * s, ry1 + 7 * s, rx2 + 5 * s, ry2 + 7 * s, 43 * s, { fill: SHADOW });
-    c.roundRect(rx1, ry1, rx2, ry2, 43 * s, { fill: rsel ? ROUTE_COLOR : CARD, outline: ROUTE_COLOR, width: (rsel ? 8 : 3) * s });
-    const rfg = rsel ? "white" : ROUTE_COLOR, rf = app.font(22, "bold");
-    drawRouteIcon(c, rx1 + 45 * s, (ry1 + ry2) / 2, 44 * s, rfg);
-    c.text(rx1 + 78 * s, (ry1 + ry2) / 2, fitText(rf, "Fahrt nach …", rx2 - rx1 - 90 * s), rf, rfg, "w");
-    this.routeBox = [rx1, ry1, rx2, ry2];
-    app.hit(rx1, ry1, rx2, ry2, () => this.route());
+    // „Fahrt nach …“ (vom Startbahnhof zu einem Ziel) und „Nach Hause von …“ (zurück zum Startbahnhof)
+    for (const [which, x0, label, color, action] of [[HomeScreen.ROUTE, rx1, "Fahrt nach …", ROUTE_COLOR, () => this.route()],
+                                                     [HomeScreen.HOMEWARD, hx1, "Nach Hause von …", HOMEWARD_COLOR, () => this.homeward()]]) {
+      const qsel = this.selected === which;
+      let qx1 = x0, qx2 = x0 + rw, qy1 = h - 165 * s, qy2 = qy1 + 86 * s;
+      if (qsel) { qx1 -= 6 * s; qy1 -= 6 * s; qx2 += 6 * s; qy2 += 6 * s; }
+      c.roundRect(qx1 + 5 * s, qy1 + 7 * s, qx2 + 5 * s, qy2 + 7 * s, 43 * s, { fill: SHADOW });
+      c.roundRect(qx1, qy1, qx2, qy2, 43 * s, { fill: qsel ? color : CARD, outline: color, width: (qsel ? 8 : 3) * s });
+      const qfg = qsel ? "white" : color, rf = app.font(20, "bold"), avail = qx2 - qx1 - 92 * s, cy = (qy1 + qy2) / 2;
+      if (which === HomeScreen.ROUTE) drawRouteIcon(c, qx1 + 45 * s, cy, 44 * s, qfg);
+      else drawHouse(c, qx1 + 45 * s, cy, 38 * s, qfg);
+      if (rf.measure(label) > avail && label.includes(" von ")) {        // zu lang: zweizeilig
+        const [first, second] = label.split(" von ");
+        c.text(qx1 + 76 * s, cy - 12 * s, fitText(rf, first, avail), rf, qfg, "w");
+        c.text(qx1 + 76 * s, cy + 13 * s, fitText(rf, "von " + second, avail), rf, qfg, "w");
+      } else c.text(qx1 + 76 * s, cy, fitText(rf, label, avail), rf, qfg, "w");
+      if (which === HomeScreen.ROUTE) this.routeBox = [qx1, qy1, qx2, qy2];
+      else this.homewardBox = [qx1, qy1, qx2, qy2];
+      app.hit(qx1, qy1, qx2, qy2, action);
+    }
 
     // Such-Knopf: Linie oder Haltestelle suchen
     const ssel = this.selected === HomeScreen.SEARCH;
@@ -981,6 +993,13 @@ class HomeScreen extends Screen {
       () => app.show(new HomeScreen(app, HomeScreen.ROUTE))]));
   }
 
+  /** „Nach Hause von …“: Start suchen, dann die Verbindung von dort zum Startbahnhof planen. */
+  homeward() {
+    const app = this.app;
+    app.show(new SearchScreen(app, "", ["heim", key => app.show(new RoutePlanScreen(app, key, app.homeStation(), HomeScreen.HOMEWARD)),
+      () => app.show(new HomeScreen(app, HomeScreen.HOMEWARD))]));
+  }
+
   start() {
     const app = this.app;
     const home = app.homeStation();
@@ -1012,12 +1031,12 @@ class HomeScreen extends Screen {
     if (char === "?" || k === "F1") return this.help();
     if (char && /\p{L}/u.test(char)) return this.search(char);    // einfach lostippen: die Suche öffnet sich
     if (char && "1234567890".slice(0, n).includes(char)) return this.open("1234567890".indexOf(char));
-    const row = [HomeScreen.START, HomeScreen.ROUTE, HomeScreen.SEARCH], ri = row.indexOf(this.selected);
+    const row = [HomeScreen.START, HomeScreen.ROUTE, HomeScreen.HOMEWARD, HomeScreen.SEARCH], ri = row.indexOf(this.selected);
     if (ri >= 0) {
       if (k === "Up") this.selected = this.lastTile;
-      else if (k === "Right" && ri < 2) this.selected = row[ri + 1];
+      else if (k === "Right" && ri < row.length - 1) this.selected = row[ri + 1];
       else if (k === "Left" && ri > 0) this.selected = row[ri - 1];
-      else if (KEYS_OK.has(k)) return [() => this.start(), () => this.route(), () => this.search()][ri]();
+      else if (KEYS_OK.has(k)) return [() => this.start(), () => this.route(), () => this.homeward(), () => this.search()][ri]();
       else if (k === PARENT_KEY && ri === 0) return this.resetHome();
       else return;
     } else if (k === "Right") {
@@ -1047,6 +1066,7 @@ class HomeScreen extends Screen {
     if (this.startBox) boxes.push([HomeScreen.START, this.startBox]);
     if (this.searchBox) boxes.push([HomeScreen.SEARCH, this.searchBox]);
     if (this.routeBox) boxes.push([HomeScreen.ROUTE, this.routeBox]);
+    if (this.homewardBox) boxes.push([HomeScreen.HOMEWARD, this.homewardBox]);
     for (const [i, [x1, y1, x2, y2]] of boxes) {
       if (x1 <= x && x <= x2 && y1 <= y && y <= y2 && i !== this.selected) {
         this.selected = i;
@@ -1059,6 +1079,7 @@ class HomeScreen extends Screen {
 HomeScreen.START = MODES.length;      // Auswahl-Nummer des Start-Knopfs unter den Kacheln
 HomeScreen.SEARCH = MODES.length + 1; // … und des Such-Knopfs daneben
 HomeScreen.ROUTE = MODES.length + 2;  // … und von „Fahrt nach …“ dazwischen
+HomeScreen.HOMEWARD = MODES.length + 3;  // … und von „Nach Hause von …“ daneben
 
 class LinesScreen extends Screen {
   /** selected: Nummer der Linie in data.lines[kind]. Beim Bus in Brandenburg zeigt die Liste nur die Linien
@@ -1807,7 +1828,7 @@ class RideScreen extends Screen {
   /** Taste P: von der aktuellen Haltestelle aus neu zum Ziel der Fahrt planen. */
   replan() {
     const jr = this.app.journey;
-    if (jr) this.app.show(new RoutePlanScreen(this.app, this.stops[this.index], jr.goal));
+    if (jr) this.app.show(new RoutePlanScreen(this.app, this.stops[this.index], jr.goal, jr.planScreen ? jr.planScreen.homeButton : HomeScreen.ROUTE));
   }
 
   next() {
@@ -5350,7 +5371,7 @@ class SearchScreen extends Screen {
     const app = this.app, st = app.data.stations;
     if (res[0] === "halt") {
       const n = app.transfers.options(res[1]).length;
-      const what = { ziel: "hierhin fahren", start: "hier losfahren" }[this.pick ? this.pick[0] : ""] || "hier einsteigen";
+      const what = { ziel: "hierhin fahren", start: "hier losfahren", heim: "von hier nach Hause" }[this.pick ? this.pick[0] : ""] || "hier einsteigen";
       return [res[2], `Haltestelle · ${n} Linie${n !== 1 ? "n" : ""} – ${what}`];
     }
     const [, kind, gi] = res;
@@ -5418,10 +5439,12 @@ class SearchScreen extends Screen {
 
     // Kopf und Suchfeld zuletzt, damit die Liste darunter verschwindet
     c.rect(0, hh0, w, top - 4 * s, BG);
-    const title = { ziel: "Fahrt nach … Wohin möchtest du?", start: "Von wo fährst du los?" }[this.pick ? this.pick[0] : ""]
+    const title = { ziel: "Fahrt nach … Wohin möchtest du?", start: "Von wo fährst du los?", heim: "Nach Hause von … Wo bist du gerade?" }[this.pick ? this.pick[0] : ""]
       || "Suchen: Linie oder Haltestelle";
-    const [hh, left] = header(app, c, w, this.pick ? ROUTE_COLOR : SEARCH_COLOR, () => this.back());
-    if (this.pick) drawRouteIcon(c, left + 55 * s, hh / 2, 50 * s, "white");
+    const heim = this.pick && this.pick[0] === "heim";
+    const [hh, left] = header(app, c, w, heim ? HOMEWARD_COLOR : this.pick ? ROUTE_COLOR : SEARCH_COLOR, () => this.back());
+    if (heim) drawHouse(c, left + 55 * s, hh / 2, 46 * s, "white");
+    else if (this.pick) drawRouteIcon(c, left + 55 * s, hh / 2, 50 * s, "white");
     else drawMagnifier(c, left + 55 * s, hh / 2, 50 * s, "white", Math.max(2, 5 * s));
     c.text(left + 100 * s, hh / 2, title, app.font(30, "bold"), "white", "w");
     c.roundRect(fx1, fy1, fx2, fy2, 36 * s, { fill: "white", outline: SEARCH_COLOR, width: 4 * s });
@@ -5802,7 +5825,7 @@ function drawRouteBar(app, c, x1, y1, x2, y2, ride) {
   let label = null, cb = null;
   if (state === "umsteigen") [label, cb] = [`U  Umsteigen in ${jr.line(jr.rides[jr.leg + 1]).name} ▶`, () => jr.boardNext()];
   else if (state === "daneben") [label, cb] = ["P  Neu planen", () => ride.replan()];
-  else if (state === "ziel") [label, cb] = ["✓  Geschafft!", () => app.show(new HomeScreen(app, HomeScreen.ROUTE))];
+  else if (state === "ziel") [label, cb] = ["✓  Geschafft!", () => app.show(new HomeScreen(app, jr.planScreen ? jr.planScreen.homeButton : HomeScreen.ROUTE))];
   let bx2 = x2 - 8 * s;
   if (label) {
     const bw = bf.measure(label) + 30 * s, bx1 = bx2 - bw;
@@ -5852,10 +5875,11 @@ const ROUTE_OPTIONS = [["Schnellste", CHANGE_MIN, []], ["Wenig umsteigen", 25, [
 
 /** Übersicht der geplanten Fahrt: mehrere Routen zur Auswahl, Teilstrecken, Umstiege, Gesamtdauer. */
 class RoutePlanScreen extends Screen {
-  constructor(app, start, goal) {
+  constructor(app, start, goal, homeButton = HomeScreen.ROUTE) {
     super(app);
     this.start = start;
     this.goal = goal;
+    this.homeButton = homeButton;    // von welchem Knopf im Hauptmenü die Fahrt kommt („Fahrt nach …“ oder „Nach Hause von …“)
     this.scroll = 0;
     this.maxScroll = 0;
     this.journey = null;
@@ -5989,10 +6013,18 @@ class RoutePlanScreen extends Screen {
     this.maxScroll = Math.max(0, contentH - (h - top) + 20 * s);
     // Kopf zuletzt
     c.rect(0, hh0, w, y - 2 * s, BG);
-    const [hh, left] = header(app, c, w, ROUTE_COLOR, () => this.back());
-    drawRouteIcon(c, left + 55 * s, hh / 2, 50 * s, "white");
+    const homeward = this.homeward();
+    const [hh, left] = header(app, c, w, homeward ? HOMEWARD_COLOR : ROUTE_COLOR, () => this.back());
+    if (homeward) drawHouse(c, left + 55 * s, hh / 2, 46 * s, "white");
+    else drawRouteIcon(c, left + 55 * s, hh / 2, 50 * s, "white");
     const tf30 = app.font(30, "bold");
-    c.text(left + 100 * s, hh / 2, fitText(tf30, "Fahrt nach " + st[this.goal], w - left - 130 * s), tf30, "white", "w");
+    const title = homeward ? "Nach Hause von " + st[this.start] : "Fahrt nach " + st[this.goal];
+    c.text(left + 100 * s, hh / 2, fitText(tf30, title, w - left - 130 * s), tf30, "white", "w");
+  }
+
+  /** Fahrt zum Startbahnhof über „Nach Hause von …“? */
+  homeward() {
+    return this.homeButton === HomeScreen.HOMEWARD && this.goal === this.app.homeStation();
   }
 
   go() {
@@ -6002,16 +6034,16 @@ class RoutePlanScreen extends Screen {
   }
 
   changeGoal() {
-    this.app.show(new SearchScreen(this.app, "", ["ziel", key => this.app.show(new RoutePlanScreen(this.app, this.start, key)), () => this.app.show(this)]));
+    this.app.show(new SearchScreen(this.app, "", ["ziel", key => this.app.show(new RoutePlanScreen(this.app, this.start, key, this.homeButton)), () => this.app.show(this)]));
   }
 
   changeStart() {
-    this.app.show(new SearchScreen(this.app, "", ["start", key => this.app.show(new RoutePlanScreen(this.app, key, this.goal)), () => this.app.show(this)]));
+    this.app.show(new SearchScreen(this.app, "", ["start", key => this.app.show(new RoutePlanScreen(this.app, key, this.goal, this.homeButton)), () => this.app.show(this)]));
   }
 
   back() {
     this.app.sound.stop();
-    this.app.show(new HomeScreen(this.app, HomeScreen.ROUTE));
+    this.app.show(new HomeScreen(this.app, this.homeButton));
   }
 
   key(k, char) {

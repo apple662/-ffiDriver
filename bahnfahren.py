@@ -723,6 +723,7 @@ class HomeScreen(Screen):
     START = len(MODES)      # Auswahl-Nummer des Start-Knopfs unter den Kacheln
     SEARCH = len(MODES) + 1  # … und des Such-Knopfs daneben
     ROUTE = len(MODES) + 2   # … und von „Fahrt nach …“ dazwischen
+    HOMEWARD = len(MODES) + 3  # … und von „Nach Hause von …“ daneben
 
     def __init__(self, app, selected=0):
         super().__init__(app)
@@ -733,6 +734,7 @@ class HomeScreen(Screen):
         self.start_box = None
         self.search_box = None
         self.route_box = None
+        self.homeward_box = None
         self.cols = 4
 
     def draw(self, c, w, h):
@@ -787,13 +789,14 @@ class HomeScreen(Screen):
         # Start-Knopf: direkt am Startbahnhof losfahren
         home = app.home_station()
         sel = self.selected == self.START
-        total = min(w - 80 * s, 1100 * s)
-        sw, sgap = min(220 * s, total * 0.22), 20 * s
-        rw = min(270 * s, total * 0.26)
-        bw, bh = total - sw - rw - 2 * sgap, 86 * s
+        total = min(w - 60 * s, 1200 * s)
+        sw, sgap = min(190 * s, total * 0.16), 16 * s
+        rw = min(255 * s, total * 0.22)
+        bw, bh = total - sw - 2 * rw - 3 * sgap, 86 * s
         bx1, by1 = (w - total) / 2, h - 165 * s
         rx1 = bx1 + bw + sgap
-        sx1 = rx1 + rw + sgap
+        hx1 = rx1 + rw + sgap
+        sx1 = hx1 + rw + sgap
         if sel:
             bx1 -= 6 * s; by1 -= 6 * s; bw += 12 * s; bh += 12 * s
         bx2, by2 = bx1 + bw, by1 + bh
@@ -812,21 +815,34 @@ class HomeScreen(Screen):
         self.start_box = (bx1, by1, bx2, by2)
         app.hit(bx1, by1, bx2, by2, self.start)
 
-        # „Fahrt nach …“: Ziel suchen, Route planen
-        sel = self.selected == self.ROUTE
-        rx2, ry1, ry2 = rx1 + rw, h - 165 * s, h - 165 * s + 86 * s
-        if sel:
-            rx1 -= 6 * s; ry1 -= 6 * s; rx2 += 6 * s; ry2 += 6 * s
-        round_rect(c, rx1 + 5 * s, ry1 + 7 * s, rx2 + 5 * s, ry2 + 7 * s, 43 * s, fill=SHADOW, outline="")
-        round_rect(c, rx1, ry1, rx2, ry2, 43 * s, fill=ROUTE_COLOR if sel else CARD, outline=ROUTE_COLOR,
-                   width=(8 if sel else 3) * s)
-        fg = "white" if sel else ROUTE_COLOR
-        draw_route_icon(c, rx1 + 45 * s, (ry1 + ry2) / 2, 44 * s, fg)
-        rf = app.font(22, "bold")
-        c.create_text(rx1 + 78 * s, (ry1 + ry2) / 2, text=fit_text(rf, "Fahrt nach …", rx2 - rx1 - 90 * s), anchor="w",
-                      font=rf, fill=fg)
-        self.route_box = (rx1, ry1, rx2, ry2)
-        app.hit(rx1, ry1, rx2, ry2, self.route)
+        # „Fahrt nach …“ (vom Startbahnhof zu einem Ziel) und „Nach Hause von …“ (zurück zum Startbahnhof)
+        for which, x0, label, color, action in ((self.ROUTE, rx1, "Fahrt nach …", ROUTE_COLOR, self.route),
+                                                (self.HOMEWARD, hx1, "Nach Hause von …", HOMEWARD_COLOR, self.homeward)):
+            sel = self.selected == which
+            qx1, qx2, qy1, qy2 = x0, x0 + rw, h - 165 * s, h - 165 * s + 86 * s
+            if sel:
+                qx1 -= 6 * s; qy1 -= 6 * s; qx2 += 6 * s; qy2 += 6 * s
+            round_rect(c, qx1 + 5 * s, qy1 + 7 * s, qx2 + 5 * s, qy2 + 7 * s, 43 * s, fill=SHADOW, outline="")
+            round_rect(c, qx1, qy1, qx2, qy2, 43 * s, fill=color if sel else CARD, outline=color,
+                       width=(8 if sel else 3) * s)
+            fg = "white" if sel else color
+            if which == self.ROUTE:
+                draw_route_icon(c, qx1 + 45 * s, (qy1 + qy2) / 2, 44 * s, fg)
+            else:
+                draw_house(c, qx1 + 45 * s, (qy1 + qy2) / 2, 38 * s, fg)
+            rf, avail, cy = app.font(20, "bold"), qx2 - qx1 - 92 * s, (qy1 + qy2) / 2
+            if rf.measure(label) > avail and " von " in label:            # zu lang: zweizeilig
+                first, second = label.split(" von ", 1)
+                c.create_text(qx1 + 76 * s, cy - 12 * s, text=fit_text(rf, first, avail), anchor="w", font=rf, fill=fg)
+                c.create_text(qx1 + 76 * s, cy + 13 * s, text=fit_text(rf, "von " + second, avail), anchor="w", font=rf,
+                              fill=fg)
+            else:
+                c.create_text(qx1 + 76 * s, cy, text=fit_text(rf, label, avail), anchor="w", font=rf, fill=fg)
+            if which == self.ROUTE:
+                self.route_box = (qx1, qy1, qx2, qy2)
+            else:
+                self.homeward_box = (qx1, qy1, qx2, qy2)
+            app.hit(qx1, qy1, qx2, qy2, action)
 
         # Such-Knopf: Linie oder Haltestelle suchen
         sel = self.selected == self.SEARCH
@@ -877,6 +893,13 @@ class HomeScreen(Screen):
         app.show(SearchScreen(app, "", pick=("ziel", lambda key: app.show(RoutePlanScreen(app, app.home_station(), key)),
                                              lambda: app.show(HomeScreen(app, self.ROUTE)))))
 
+    def homeward(self):
+        """„Nach Hause von …“: Start suchen, dann die Verbindung von dort zum Startbahnhof planen."""
+        app = self.app
+        app.show(SearchScreen(app, "", pick=("heim", lambda key: app.show(
+            RoutePlanScreen(app, key, app.home_station(), home_button=self.HOMEWARD)),
+            lambda: app.show(HomeScreen(app, self.HOMEWARD)))))
+
     def start(self):
         """Am Startbahnhof losfahren – dieselbe Auswahl wie beim Umsteigen."""
         app = self.app
@@ -916,17 +939,18 @@ class HomeScreen(Screen):
         if char and char in "1234567890"[:n]:
             self.open("1234567890".index(char))
             return
-        if self.selected in (self.START, self.ROUTE, self.SEARCH):
-            row = [self.START, self.ROUTE, self.SEARCH]
+        if self.selected in (self.START, self.ROUTE, self.HOMEWARD, self.SEARCH):
+            row = [self.START, self.ROUTE, self.HOMEWARD, self.SEARCH]
             i = row.index(self.selected)
             if k == "Up":
                 self.selected = self.last_tile
-            elif k == "Right" and i < 2:
+            elif k == "Right" and i < len(row) - 1:
                 self.selected = row[i + 1]
             elif k == "Left" and i > 0:
                 self.selected = row[i - 1]
             elif k in KEYS_OK:
-                {self.START: self.start, self.ROUTE: self.route, self.SEARCH: self.search}[self.selected]()
+                {self.START: self.start, self.ROUTE: self.route, self.HOMEWARD: self.homeward,
+                 self.SEARCH: self.search}[self.selected]()
                 return
             elif k == PARENT_KEY and self.selected == self.START:
                 self.reset_home()
@@ -961,7 +985,8 @@ class HomeScreen(Screen):
     def motion(self, x, y):
         boxes = list(enumerate(self.tiles)) + ([(self.START, self.start_box)] if self.start_box else []) + \
             ([(self.SEARCH, self.search_box)] if self.search_box else []) + \
-            ([(self.ROUTE, self.route_box)] if self.route_box else [])
+            ([(self.ROUTE, self.route_box)] if self.route_box else []) + \
+            ([(self.HOMEWARD, self.homeward_box)] if self.homeward_box else [])
         for i, (x1, y1, x2, y2) in boxes:
             if x1 <= x <= x2 and y1 <= y <= y2 and i != self.selected:
                 self.selected = i
@@ -971,6 +996,7 @@ class HomeScreen(Screen):
 
 
 HELP_COLOR = "#6B46C1"
+HOMEWARD_COLOR = "#2C7A7B"      # „Nach Hause von …“
 
 # Tastenbelegung für die Hilfe im Hauptmenü: Abschnitt, Farbe, [(Tasten, Beschreibung)]
 HELP_SECTIONS = [
@@ -1875,7 +1901,9 @@ class RideScreen(Screen):
         """Taste P: von der aktuellen Haltestelle aus neu zum Ziel der Fahrt planen."""
         jr = self.app.journey
         if jr:
-            self.app.show(RoutePlanScreen(self.app, self.stops[self.index], jr.goal))
+            ps = getattr(jr, "plan_screen", None)
+            self.app.show(RoutePlanScreen(self.app, self.stops[self.index], jr.goal,
+                                          home_button=ps.home_button if ps else HomeScreen.ROUTE))
 
     def next(self):
         if self.depot:
@@ -5727,7 +5755,7 @@ class SearchScreen(Screen):
         st = app.data["stations"]
         if res[0] == "halt":
             n = len(app.transfers.options(res[1]))
-            what = {"ziel": "hierhin fahren", "start": "hier losfahren"}.get(self.pick[0] if self.pick else "",
+            what = {"ziel": "hierhin fahren", "start": "hier losfahren", "heim": "von hier nach Hause"}.get(self.pick[0] if self.pick else "",
                                                                              "hier einsteigen")
             return res[2], f"Haltestelle · {n} Linie{'n' if n != 1 else ''} – {what}"
         kind, gi = res[1], res[2]
@@ -5810,10 +5838,14 @@ class SearchScreen(Screen):
 
         # Kopf und Suchfeld zuletzt, damit die Liste darunter verschwindet
         c.create_rectangle(0, hh, w, top - 4 * s, fill=BG, outline="")
-        title = {"ziel": "Fahrt nach … Wohin möchtest du?", "start": "Von wo fährst du los?"}.get(
+        title = {"ziel": "Fahrt nach … Wohin möchtest du?", "start": "Von wo fährst du los?",
+                 "heim": "Nach Hause von … Wo bist du gerade?"}.get(
             self.pick[0] if self.pick else "", "Suchen: Linie oder Haltestelle")
-        hh, left = header(app, c, w, ROUTE_COLOR if self.pick else SEARCH_COLOR, self.back)
-        if self.pick:
+        hh, left = header(app, c, w, (HOMEWARD_COLOR if self.pick[0] == "heim" else ROUTE_COLOR) if self.pick
+                          else SEARCH_COLOR, self.back)
+        if self.pick and self.pick[0] == "heim":
+            draw_house(c, left + 55 * s, hh / 2, 46 * s, "white")
+        elif self.pick:
             draw_route_icon(c, left + 55 * s, hh / 2, 50 * s, "white")
         else:
             draw_magnifier(c, left + 55 * s, hh / 2, 50 * s, "white", max(2, 5 * s))
@@ -6181,7 +6213,8 @@ def draw_route_bar(app, c, x1, y1, x2, y2, ride):
     elif state == "daneben":
         label, cb = "P  Neu planen", ride.replan
     elif state == "ziel":
-        label, cb = "✓  Geschafft!", lambda: app.show(HomeScreen(app, HomeScreen.ROUTE))
+        ps = getattr(jr, "plan_screen", None)
+        label, cb = "✓  Geschafft!", lambda: app.show(HomeScreen(app, ps.home_button if ps else HomeScreen.ROUTE))
     bx2 = x2 - 8 * s
     if label:
         bw = bf.measure(label) + 30 * s
@@ -6250,9 +6283,11 @@ ROUTE_OPTIONS = [("Schnellste", CHANGE_MIN, ()),
 class RoutePlanScreen(Screen):
     """Übersicht der geplanten Fahrt: mehrere Routen zur Auswahl, Teilstrecken, Umstiege, Gesamtdauer."""
 
-    def __init__(self, app, start, goal):
+    def __init__(self, app, start, goal, home_button=None):
         super().__init__(app)
         self.start, self.goal = start, goal
+        # von welchem Knopf im Hauptmenü die Fahrt kommt („Fahrt nach …“ oder „Nach Hause von …“)
+        self.home_button = HomeScreen.ROUTE if home_button is None else home_button
         self.scroll = 0.0
         # Routen nach den verschiedenen Kriterien; kommt dieselbe Route mehrmals heraus, steht sie nur einmal da
         self.options = []                                    # [Namen, Schritte, Dauer]
@@ -6414,11 +6449,19 @@ class RoutePlanScreen(Screen):
         self.max_scroll = max(0, content_h - (h - top) + 20 * s)
         # Kopf zuletzt
         c.create_rectangle(0, hh, w, y - 2 * s, fill=BG, outline="")
-        hh, left = header(app, c, w, ROUTE_COLOR, self.back)
-        draw_route_icon(c, left + 55 * s, hh / 2, 50 * s, "white")
-        c.create_text(left + 100 * s, hh / 2, text=fit_text(app.font(30, "bold"), "Fahrt nach " + st[self.goal],
-                                                              w - left - 130 * s),
+        homeward = self.homeward()
+        hh, left = header(app, c, w, HOMEWARD_COLOR if homeward else ROUTE_COLOR, self.back)
+        if homeward:
+            draw_house(c, left + 55 * s, hh / 2, 46 * s, "white")
+        else:
+            draw_route_icon(c, left + 55 * s, hh / 2, 50 * s, "white")
+        title = ("Nach Hause von " + st[self.start]) if homeward else ("Fahrt nach " + st[self.goal])
+        c.create_text(left + 100 * s, hh / 2, text=fit_text(app.font(30, "bold"), title, w - left - 130 * s),
                       anchor="w", font=app.font(30, "bold"), fill="white")
+
+    def homeward(self):
+        """Fahrt zum Startbahnhof über „Nach Hause von …“?"""
+        return self.home_button == HomeScreen.HOMEWARD and self.goal == self.app.home_station()
 
     def go(self):
         if not self.journey:
@@ -6429,15 +6472,15 @@ class RoutePlanScreen(Screen):
 
     def change_goal(self):
         self.app.show(SearchScreen(self.app, "", pick=("ziel", lambda key: self.app.show(
-            RoutePlanScreen(self.app, self.start, key)), lambda: self.app.show(self))))
+            RoutePlanScreen(self.app, self.start, key, self.home_button)), lambda: self.app.show(self))))
 
     def change_start(self):
         self.app.show(SearchScreen(self.app, "", pick=("start", lambda key: self.app.show(
-            RoutePlanScreen(self.app, key, self.goal)), lambda: self.app.show(self))))
+            RoutePlanScreen(self.app, key, self.goal, self.home_button)), lambda: self.app.show(self))))
 
     def back(self):
         self.app.sound.stop()
-        self.app.show(HomeScreen(self.app, HomeScreen.ROUTE))
+        self.app.show(HomeScreen(self.app, self.home_button))
 
     def choose(self, n):
         self.select(n)

@@ -51,7 +51,7 @@ python3 tools/build_web.py
 
 | Bildschirm | Bedienung |
 |---|---|
-| **1. Verkehrsmittel** – S-Bahn, U-Bahn, Straßenbahn, Bus, Bus Brandenburg, Regionalbahn, ICE, Fähre, Flugzeug oder Kreuzfahrt, darunter „Starte in …“, „Fahrt nach …“ und „Suchen“ | Pfeiltasten + Enter, oder anklicken (Tasten 1–9 und 0 gehen auch). Einfach einen Buchstaben tippen öffnet die Suche, `?` zeigt die Tastenbelegung |
+| **1. Verkehrsmittel** – S-Bahn, U-Bahn, Straßenbahn, Bus, Bus Brandenburg, Regionalbahn, ICE, Fähre, Flugzeug oder Kreuzfahrt, darunter „Starte in …“, „Fahrt nach …“, „Nach Hause von …“ und „Suchen“ | Pfeiltasten + Enter, oder anklicken (Tasten 1–9 und 0 gehen auch). Einfach einen Buchstaben tippen öffnet die Suche, `?` zeigt die Tastenbelegung |
 | **2. Linie** – Linienschild (z. B. U8, M77) mit Start- und Endhaltestelle | Pfeiltasten + Enter, oder anklicken. Liniennummer tippen (z. B. `100`) springt direkt dahin |
 | **3. Fahren** – Stationsliste mit allen Umsteigemöglichkeiten und Netzplan | ↓/→ nächste Station, ↑/← zurück, `T` oder Knopf „Türen“: Türgeräusch, `V` oder Knopf „Ansage“: Station ansagen, `U`: umsteigen, `R` oder Knopf: andere Richtung, `F`: Cockpit-Ansicht, `Ö`: Türen auf und zu (Blick in den Innenraum), an der Endhaltestelle `B`: Betriebshof (Bus, Tram) bzw. Bootshaus (Fähre) oder `A`: Abstellgleis (Bahnen), dort `W`: Waschanlage, `E`: Linie endet hier |
 
@@ -515,6 +515,17 @@ Hinweis wie „Umsteigen in 3 Stationen“.
   Knopf) plant das Programm von der aktuellen Haltestelle aus neu.
 - „Zurück“ führt zur Übersicht. Dort sieht man, welche Teilstrecken schon
   geschafft sind, und kann mit „Weiterfahren“ zurück in die Fahrt.
+
+### Nach Hause von …
+
+Der türkisfarbene Knopf **„Nach Hause von …“** daneben macht es umgekehrt:
+Man sucht die Haltestelle, an der man gerade ist („Wo bist du gerade?“), z. B.
+`Hönow`. Das Programm plant dann die Fahrt von dort **zurück zum
+Startbahnhof** (dem Bahnhof aus „Starte in …“). Übersicht, Routenwahl,
+Routenleiste, Umsteigen und Neuplanen funktionieren genauso wie bei
+„Fahrt nach …“. Die Überschrift heißt „Nach Hause von U Hönow“ und zeigt ein
+Häuschen. „Zurück“ und „Geschafft!“ führen wieder zu diesem Knopf im
+Hauptmenü.
 
 Geplant wird über alle Linien in Berlin und Brandenburg: S-Bahn, U-Bahn,
 Tram, Bus, Bus Brandenburg, Regionalbahn, Fähre und ICE. ICE nur, wenn
