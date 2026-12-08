@@ -160,6 +160,13 @@ Ansicht“ zurück). Man blickt nach vorn auf die Strecke, in einfachem 3D:
   Schilf, roten und grünen Fahrwassertonnen und an jeder Station einem
   Anleger mit Wartehäuschen und „H“-Schild.
 
+**Kurven:** Biegt die Linie im Liniennetz ab, fährt man auch im Cockpit eine
+Kurve. Gleise, Straße, Bahnsteige, Tunnel, Häuser, Bäume und Oberleitung
+biegen sich mit. Die Richtung kommt aus den echten Koordinaten der
+Haltestellen. Weil zwischen zwei Stationen in der Szene nur 60 m liegen, sind
+die Kurven etwas sanfter als in Wirklichkeit, sonst wäre jede Ecke eine
+Haarnadel.
+
 **Tunnel, ebenerdig oder auf dem Viadukt:** Bei den Bahnen liegt jeder
 Bahnhof auf der richtigen Ebene, dazwischen gibt es Tunnelportale und Rampen.
 Beispiele:

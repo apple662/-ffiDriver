@@ -1719,6 +1719,15 @@ class RideScreen(Screen):
         return self.stops[0] == self.stops[-1]
 
     @property
+    def headings(self):
+        """Fahrtrichtung an jeder Station in der aktuellen Richtung (für die Kurven im Cockpit)."""
+        key = (self.direction, len(self.stops), self.stops[0] if self.stops else None)
+        if getattr(self, "_headings_key", None) != key:
+            self._headings = track_headings(self.app.data.get("coords", {}), self.stops)
+            self._headings_key = key
+        return self._headings
+
+    @property
     def levels(self):
         """Höhenlage jedes Bahnhofs in der aktuellen Richtung (für die Cockpit-Ansicht)."""
         key = (self.direction, len(self.stops))
@@ -2056,6 +2065,66 @@ LED = "#FFA31A"         # Farbe der Leuchtschrift
 SOUND_OF = {"bbus": "bus"}  # Verkehrsmittel ohne eigenen Türton
 
 
+# Kurven: Die Fahrtrichtung kommt aus den echten Koordinaten der Haltestellen. Zwischen zwei Stationen liegen in
+# der Szene nur 60 m, deshalb werden die Winkel gedämpft und begrenzt, sonst wäre jede Kurve eine Haarnadel.
+BEND_SCALE = 0.6                    # so viel vom echten Richtungswechsel an einer Station kommt in die Szene
+BEND_MAX = math.radians(35)         # höchstens so viel Richtungswechsel je Station
+BEND_STEP = 2.0                     # Auflösung der Kurventabelle in Metern
+BEND_CUTS = [3, 5, 8, 12, 17, 23, 30, 38, 47, 57, 68, 80, 93, 107, 122, 140, 170, 210, 250]  # Teilstücke langer Flächen
+
+
+def track_headings(coords, stops):
+    """Relative Fahrtrichtung (Bogenmaß, rechts +) an jeder Station: Mittel aus ein- und ausfahrender Richtung."""
+    bearings = []
+    for a, b in zip(stops, stops[1:]):
+        pa, pb = coords.get(a), coords.get(b)
+        if pa and pb and pa != pb:
+            dn = (pb[0] - pa[0]) * 110540.0
+            de = (pb[1] - pa[1]) * 111320.0 * math.cos(math.radians(pa[0]))
+            bearings.append(math.atan2(de, dn))
+        else:
+            bearings.append(None)                       # ohne Koordinaten: geradeaus
+    seg, h = [], 0.0
+    for i, b in enumerate(bearings):
+        if i and b is not None and bearings[i - 1] is not None:
+            turn = (b - bearings[i - 1] + math.pi) % (2 * math.pi) - math.pi
+            h += max(-BEND_MAX, min(BEND_MAX, turn * BEND_SCALE))
+        elif i and b is not None:
+            # Lücke in den Koordinaten: an die letzte bekannte Richtung anschließen
+            prev = next((x for x in reversed(bearings[:i]) if x is not None), None)
+            if prev is not None:
+                turn = (b - prev + math.pi) % (2 * math.pi) - math.pi
+                h += max(-BEND_MAX, min(BEND_MAX, turn * BEND_SCALE))
+        seg.append(h)
+    if not seg:
+        return [0.0] * len(stops)
+    return [seg[0]] + [(seg[i - 1] + seg[i]) / 2 for i in range(1, len(seg))] + [seg[-1]]
+
+
+def track_bend(headings, pos):
+    """Seitlicher Versatz der Strecke (m) alle BEND_STEP Meter vor dem Fahrzeug, von der Kamera aus gesehen."""
+    n = len(headings)
+    if n < 2 or max(headings) - min(headings) < 1e-3:
+        return None
+
+    def heading(t):
+        t = max(0.0, min(n - 1.0, t))
+        i = min(int(t), n - 2)
+        f = t - i
+        f = f * f * (3 - 2 * f)                         # weich in die Kurve hinein und wieder heraus
+        return headings[i] + (headings[i + 1] - headings[i]) * f
+
+    h0 = heading(pos)
+    out, x = [0.0], 0.0
+    steps = int((Z_FAR + 120) / BEND_STEP) + 1
+    for k in range(1, steps):
+        d = heading(pos + (k - 0.5) * BEND_STEP / SEG) - h0
+        d = max(-1.3, min(1.3, d))                       # nicht weiter als bis zur Seite
+        x += math.sin(d) * BEND_STEP
+        out.append(x)
+    return out if max(abs(v) for v in out) > 0.05 else None
+
+
 def rnd(i, salt=0):
     """Gleichbleibende Zufallszahl 0…1 für Bäume, Häuser usw. (gleiche Stelle = gleiches Objekt)."""
     x = math.sin(i * 12.9898 + salt * 78.233) * 43758.5453
@@ -2117,32 +2186,63 @@ ELEV = -7.0     # so tief liegt die Straße unter einem Viadukt (das Gleis ist i
 class Scene:
     """Einfache Zentralperspektive: X quer (rechts +), Y Höhe, Z Entfernung nach vorn (Meter)."""
 
-    def __init__(self, c, x1, y1, x2, y2):
+    def __init__(self, c, x1, y1, x2, y2, ride=None):
         self.c = c
         self.cx = (x1 + x2) / 2
         self.hy = y1 + (y2 - y1) * 0.42
         self.f = (x2 - x1) * 0.75
+        # Kurve: seitlicher Versatz der Strecke je Entfernung (None = geradeaus)
+        self.bend = track_bend(ride.headings, ride.pos) if ride is not None else None
+
+    def off(self, Z):
+        """Wie weit die Strecke in Entfernung Z seitlich verschoben ist (Kurve)."""
+        b = self.bend
+        if not b or Z <= 0:
+            return 0.0
+        t = Z / BEND_STEP
+        i = int(t)
+        if i >= len(b) - 1:
+            return b[-1]
+        return b[i] + (b[i + 1] - b[i]) * (t - i)
 
     def p(self, X, Y, Z):
         Z = max(Z, Z_NEAR)
-        return self.cx + X * self.f / Z, self.hy + (CAM_H - Y) * self.f / Z
+        return self.cx + (X + self.off(Z)) * self.f / Z, self.hy + (CAM_H - Y) * self.f / Z
 
     def poly(self, pts, fill, outline=""):
         self.c.create_polygon([v for P in pts for v in self.p(*P)], fill=fill, outline=outline)
+
+    def cuts(self, za, zb):
+        """Lange Flächen in der Kurve in Stücke teilen, damit sie sich mitbiegen."""
+        if not self.bend or zb - za < 3:
+            return [(za, zb)]
+        zs = [za] + [z for z in BEND_CUTS if za < z < zb] + [zb]
+        # Stücke überlappen leicht, damit keine Fugen sichtbar werden
+        return [(a, min(zb, b + (b - a) * 0.02)) for a, b in zip(zs, zs[1:])]
 
     def ground(self, xa, xb, za, zb, fill, y=0.0):
         """Fläche auf dem Boden (oder in Höhe y), z. B. Schwelle, Fahrbahn, Bahnsteig."""
         if zb < Z_NEAR or za > Z_FAR:
             return
         za, zb = max(za, Z_NEAR), min(zb, Z_FAR)
-        self.poly([(xa, y, za), (xb, y, za), (xb, y, zb), (xa, y, zb)], fill)
+        for a, b in self.cuts(za, zb):
+            self.poly([(xa, y, a), (xb, y, a), (xb, y, b), (xa, y, b)], fill)
 
     def wall(self, x, ya, yb, za, zb, fill):
         """Senkrechte Wand längs der Strecke, z. B. Tunnelwand, Hauswand."""
         if zb < Z_NEAR or za > Z_FAR:
             return
         za, zb = max(za, Z_NEAR), min(zb, Z_FAR)
-        self.poly([(x, ya, za), (x, yb, za), (x, yb, zb), (x, ya, zb)], fill)
+        for a, b in self.cuts(za, zb):
+            self.poly([(x, ya, a), (x, yb, a), (x, yb, b), (x, ya, b)], fill)
+
+    def line(self, X, Y, za, zb, **kw):
+        """Linie längs der Strecke, z. B. Fahrdraht – folgt der Kurve."""
+        za, zb = max(za, Z_NEAR), min(zb, Z_FAR)
+        if zb <= za:
+            return
+        zs = [za] + [z for z in BEND_CUTS if za < z < zb] + [zb] if self.bend else [za, zb]
+        self.c.create_line(*[v for z in zs for v in self.p(X, Y, z)], **kw)
 
     def front(self, xa, xb, ya, yb, z, fill, outline=""):
         """Fläche, die dem Fahrer zugewandt ist, z. B. Mast, Schild."""
@@ -2167,7 +2267,7 @@ def draw_scene(ride, c, app, x1, y1, x2, y2):
     st = app.data["stations"]
     stops = ride.stops
     cam = ride.pos * SEG
-    sc = Scene(c, x1, y1, x2, y2)
+    sc = Scene(c, x1, y1, x2, y2, ride)
     hy = sc.hy
 
     # --- Himmel und Boden ---
@@ -2222,7 +2322,7 @@ def draw_scene(ride, c, app, x1, y1, x2, y2):
     if kind == "tram":
         # Oberleitung: Draht und Masten
         wire_y = 5.6
-        c.create_line(*sc.p(0, wire_y, Z_NEAR), *sc.p(0, wire_y, Z_FAR), fill="#2E2E2E", width=max(1, 2 * s))
+        sc.line(0, wire_y, Z_NEAR, Z_FAR, fill="#2E2E2E", width=max(1, 2 * s))
         mast_x = 2.9
         for k, z in periodic(30.0, 7.0):
             def mast(z=z):
@@ -2302,7 +2402,7 @@ def draw_water_scene(ride, c, app, x1, y1, x2, y2):
     st = app.data["stations"]
     stops = ride.stops
     cam = ride.pos * SEG
-    sc = Scene(c, x1, y1, x2, y2)
+    sc = Scene(c, x1, y1, x2, y2, ride)
     hy = sc.hy
     W, H = x2 - x1, y2 - y1
 
@@ -2463,7 +2563,7 @@ def draw_country_scene(ride, c, app, x1, y1, x2, y2):
     st = app.data["stations"]
     stops = ride.stops
     cam = ride.pos * SEG
-    sc = Scene(c, x1, y1, x2, y2)
+    sc = Scene(c, x1, y1, x2, y2, ride)
     hy = sc.hy
     W, H = x2 - x1, y2 - y1
 
@@ -2634,7 +2734,7 @@ def draw_rail_scene(ride, c, app, x1, y1, x2, y2):
     n = len(stops)
     levels = ride.levels
     cam = ride.pos * SEG
-    sc = Scene(c, x1, y1, x2, y2)
+    sc = Scene(c, x1, y1, x2, y2, ride)
     hy = sc.hy
 
     def level(k):
@@ -2768,7 +2868,7 @@ def draw_rail_region(ride, c, app, sc, k, za, zb, lv, st, stops, after_ground=No
     # --- Dinge am Rand ---
     items = []
     if kind in ("regio", "ice") and not tunnel:
-        c.create_line(*sc.p(0, 5.6, za), *sc.p(0, 5.6, zb), fill="#2E2E2E", width=max(1, 2 * s))
+        sc.line(0, 5.6, za, zb, fill="#2E2E2E", width=max(1, 2 * s))
         for j, z in periodic(30.0, 7.0):
             items.append((z, lambda z=z: (sc.front(-2.92, -2.68, 0, 6.3, z, "#5A5F66"),
                                           sc.front(-2.8, 0.2, 5.75, 5.95, z, "#5A5F66"))))

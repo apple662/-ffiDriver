@@ -1353,6 +1353,16 @@ class RideScreen extends Screen {
     this.riders = rng.shuffle(SLOTS.map((_, i) => i)).slice(0, 3).map(slot => ({ look: randomLook(rng), slot }));
   }
 
+  /** Fahrtrichtung an jeder Station in der aktuellen Richtung (für die Kurven im Cockpit). */
+  get headings() {
+    const key = this.direction + "/" + this.stops.length + "/" + this.stops[0];
+    if (this.headingsKey !== key) {
+      this.headingsCache = trackHeadings(this.app.data.coords || {}, this.stops);
+      this.headingsKey = key;
+    }
+    return this.headingsCache;
+  }
+
   /** Höhenlage jedes Bahnhofs in der aktuellen Richtung (für die Cockpit-Ansicht). */
   get levels() {
     const key = this.direction + "/" + this.stops.length;
@@ -2002,6 +2012,62 @@ const COCKPIT_SPEED = 0.7;    // höchstes Tempo in Stationen pro Sekunde – ca
 const LED = "#FFA31A";        // Farbe der Leuchtschrift
 
 /** Gleichbleibende Zufallszahl 0…1 für Bäume, Häuser usw. (gleiche Stelle = gleiches Objekt). */
+// Kurven: Die Fahrtrichtung kommt aus den echten Koordinaten der Haltestellen. Zwischen zwei Stationen liegen in
+// der Szene nur 60 m, deshalb werden die Winkel gedämpft und begrenzt, sonst wäre jede Kurve eine Haarnadel.
+const BEND_SCALE = 0.6;                    // so viel vom echten Richtungswechsel an einer Station kommt in die Szene
+const BEND_MAX = 35 * Math.PI / 180;       // höchstens so viel Richtungswechsel je Station
+const BEND_STEP = 2.0;                     // Auflösung der Kurventabelle in Metern
+const BEND_CUTS = [3, 5, 8, 12, 17, 23, 30, 38, 47, 57, 68, 80, 93, 107, 122, 140, 170, 210, 250];  // Teilstücke langer Flächen
+
+/** Relative Fahrtrichtung (Bogenmaß, rechts +) an jeder Station: Mittel aus ein- und ausfahrender Richtung. */
+function trackHeadings(coords, stops) {
+  const bearings = [];
+  for (let i = 0; i + 1 < stops.length; i++) {
+    const pa = coords[stops[i]], pb = coords[stops[i + 1]];
+    if (pa && pb && (pa[0] !== pb[0] || pa[1] !== pb[1])) {
+      const dn = (pb[0] - pa[0]) * 110540, de = (pb[1] - pa[1]) * 111320 * Math.cos(pa[0] * Math.PI / 180);
+      bearings.push(Math.atan2(de, dn));
+    } else bearings.push(null);                       // ohne Koordinaten: geradeaus
+  }
+  const wrap = a => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  const seg = [];
+  let h = 0;
+  bearings.forEach((b, i) => {
+    if (i && b !== null) {
+      // an die letzte bekannte Richtung anschließen (auch über Lücken in den Koordinaten)
+      let prev = null;
+      for (let j = i - 1; j >= 0 && prev === null; j--) prev = bearings[j];
+      if (prev !== null) h += Math.max(-BEND_MAX, Math.min(BEND_MAX, wrap(b - prev) * BEND_SCALE));
+    }
+    seg.push(h);
+  });
+  if (!seg.length) return stops.map(() => 0);
+  return [seg[0], ...seg.slice(1).map((v, i) => (seg[i] + v) / 2), seg[seg.length - 1]];
+}
+
+/** Seitlicher Versatz der Strecke (m) alle BEND_STEP Meter vor dem Fahrzeug, von der Kamera aus gesehen. */
+function trackBend(headings, pos) {
+  const n = headings.length;
+  if (n < 2 || Math.max(...headings) - Math.min(...headings) < 1e-3) return null;
+  const heading = t => {
+    t = Math.max(0, Math.min(n - 1, t));
+    const i = Math.min(Math.floor(t), n - 2);
+    let f = t - i;
+    f = f * f * (3 - 2 * f);                          // weich in die Kurve hinein und wieder heraus
+    return headings[i] + (headings[i + 1] - headings[i]) * f;
+  };
+  const h0 = heading(pos), out = [0];
+  let x = 0, big = false;
+  const steps = Math.floor((Z_FAR + 120) / BEND_STEP) + 1;
+  for (let k = 1; k < steps; k++) {
+    const d = Math.max(-1.3, Math.min(1.3, heading(pos + (k - 0.5) * BEND_STEP / SEG) - h0));   // nicht weiter als bis zur Seite
+    x += Math.sin(d) * BEND_STEP;
+    if (Math.abs(x) > 0.05) big = true;
+    out.push(x);
+  }
+  return big ? out : null;
+}
+
 function rnd(i, salt = 0) {
   const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
   return x - Math.floor(x);
@@ -2009,30 +2075,53 @@ function rnd(i, salt = 0) {
 
 /** Einfache Zentralperspektive: X quer (rechts +), Y Höhe, Z Entfernung nach vorn (Meter). */
 class Scene {
-  constructor(c, x1, y1, x2, y2) {
+  constructor(c, x1, y1, x2, y2, ride = null) {
     this.c = c;
     this.cx = (x1 + x2) / 2;
     this.hy = y1 + (y2 - y1) * 0.42;
     this.f = (x2 - x1) * 0.75;
+    // Kurve: seitlicher Versatz der Strecke je Entfernung (null = geradeaus)
+    this.bend = ride ? trackBend(ride.headings, ride.pos) : null;
+  }
+  /** Wie weit die Strecke in Entfernung Z seitlich verschoben ist (Kurve). */
+  off(Z) {
+    const b = this.bend;
+    if (!b || Z <= 0) return 0;
+    const t = Z / BEND_STEP, i = Math.floor(t);
+    if (i >= b.length - 1) return b[b.length - 1];
+    return b[i] + (b[i + 1] - b[i]) * (t - i);
   }
   p(X, Y, Z) {
     Z = Math.max(Z, Z_NEAR);
-    return [this.cx + X * this.f / Z, this.hy + (CAM_H - Y) * this.f / Z];
+    return [this.cx + (X + this.off(Z)) * this.f / Z, this.hy + (CAM_H - Y) * this.f / Z];
   }
   poly(pts, fill, outline) {
     this.c.polygon(pts.map(([X, Y, Z]) => this.p(X, Y, Z)), { fill, outline, width: 2 });
+  }
+  /** Lange Flächen in der Kurve in Stücke teilen, damit sie sich mitbiegen (leicht überlappend, ohne Fugen). */
+  cuts(za, zb) {
+    if (!this.bend || zb - za < 3) return [[za, zb]];
+    const zs = [za, ...BEND_CUTS.filter(z => z > za && z < zb), zb];
+    return zs.slice(1).map((b, i) => [zs[i], Math.min(zb, b + (b - zs[i]) * 0.02)]);
   }
   /** Fläche auf dem Boden (oder in Höhe y), z. B. Schwelle, Fahrbahn, Bahnsteig. */
   ground(xa, xb, za, zb, fill, y = 0) {
     if (zb < Z_NEAR || za > Z_FAR) return;
     za = Math.max(za, Z_NEAR); zb = Math.min(zb, Z_FAR);
-    this.poly([[xa, y, za], [xb, y, za], [xb, y, zb], [xa, y, zb]], fill);
+    for (const [a, b] of this.cuts(za, zb)) this.poly([[xa, y, a], [xb, y, a], [xb, y, b], [xa, y, b]], fill);
   }
   /** Senkrechte Wand längs der Strecke, z. B. Tunnelwand, Hauswand. */
   wall(x, ya, yb, za, zb, fill) {
     if (zb < Z_NEAR || za > Z_FAR) return;
     za = Math.max(za, Z_NEAR); zb = Math.min(zb, Z_FAR);
-    this.poly([[x, ya, za], [x, yb, za], [x, yb, zb], [x, ya, zb]], fill);
+    for (const [a, b] of this.cuts(za, zb)) this.poly([[x, ya, a], [x, yb, a], [x, yb, b], [x, ya, b]], fill);
+  }
+  /** Linie längs der Strecke, z. B. Fahrdraht – folgt der Kurve. */
+  line(X, Y, za, zb, opts) {
+    za = Math.max(za, Z_NEAR); zb = Math.min(zb, Z_FAR);
+    if (zb <= za) return;
+    const zs = this.bend ? [za, ...BEND_CUTS.filter(z => z > za && z < zb), zb] : [za, zb];
+    this.c.line(zs.map(z => this.p(X, Y, z)), opts);
   }
   /** Fläche, die dem Fahrer zugewandt ist, z. B. Mast, Schild. */
   front(xa, xb, ya, yb, z, fill, outline) {
@@ -2151,7 +2240,7 @@ function drawRailScene(ride, c, app, x1, y1, x2, y2) {
   const kind = ride.kind, st = app.data.stations, stops = ride.stops, n = stops.length;
   const levels = ride.levels;
   const cam = ride.pos * SEG;
-  const sc = new Scene(c, x1, y1, x2, y2);
+  const sc = new Scene(c, x1, y1, x2, y2, ride);
   const hy = sc.hy;
   const level = k => levels[Math.max(0, Math.min(n - 1, k))];
 
@@ -2268,7 +2357,7 @@ function drawRailRegion(ride, c, app, sc, k, za, zb, lv, st, stops, afterGround)
   // --- Dinge am Rand ---
   const items = [];
   if ((kind === "regio" || kind === "ice") && !tunnel) {
-    c.line([sc.p(0, 5.6, za), sc.p(0, 5.6, zb)], { fill: "#2E2E2E", width: Math.max(1, 2 * s) });
+    sc.line(0, 5.6, za, zb, { fill: "#2E2E2E", width: Math.max(1, 2 * s) });
     for (const [, z] of periodic(30, 7)) {
       items.push([z, () => { sc.front(-2.92, -2.68, 0, 6.3, z, "#5A5F66"); sc.front(-2.8, 0.2, 5.75, 5.95, z, "#5A5F66"); }]);
     }
@@ -2332,7 +2421,7 @@ const PIER_SIDE = "#6E5236";
 function drawWaterScene(ride, c, app, x1, y1, x2, y2) {
   const s = app.s, st = app.data.stations, stops = ride.stops;
   const cam = ride.pos * SEG;
-  const sc = new Scene(c, x1, y1, x2, y2);
+  const sc = new Scene(c, x1, y1, x2, y2, ride);
   const hy = sc.hy, W = x2 - x1, H = y2 - y1;
   const blue = MODE.faehre[2];
   const mod3 = k => ((k % 3) + 3) % 3;
@@ -2478,7 +2567,7 @@ const FIELDS = ["#E8D44D", "#9CC17F", "#B39A6B", "#D9C27A", "#7FAE62", "#E8D44D"
 function drawCountryScene(ride, c, app, x1, y1, x2, y2) {
   const s = app.s, st = app.data.stations, stops = ride.stops;
   const cam = ride.pos * SEG;
-  const sc = new Scene(c, x1, y1, x2, y2);
+  const sc = new Scene(c, x1, y1, x2, y2, ride);
   const hy = sc.hy, W = x2 - x1, H = y2 - y1;
 
   // --- Himmel, Windräder und Wald am Horizont ---
@@ -2636,7 +2725,7 @@ function drawScene(ride, c, app, x1, y1, x2, y2) {
   // ab hier Straßenbahn und Bus: Straße zwischen Häusern
   const s = app.s, kind = ride.kind, st = app.data.stations, stops = ride.stops;
   const cam = ride.pos * SEG;
-  const sc = new Scene(c, x1, y1, x2, y2);
+  const sc = new Scene(c, x1, y1, x2, y2, ride);
   const hy = sc.hy;
 
   // --- Himmel und Boden ---
@@ -2686,7 +2775,7 @@ function drawScene(ride, c, app, x1, y1, x2, y2) {
 
   if (kind === "tram") {
     // Oberleitung: Draht und Masten
-    c.line([sc.p(0, 5.6, Z_NEAR), sc.p(0, 5.6, Z_FAR)], { fill: "#2E2E2E", width: Math.max(1, 2 * s) });
+    sc.line(0, 5.6, Z_NEAR, Z_FAR, { fill: "#2E2E2E", width: Math.max(1, 2 * s) });
     const mastX = 2.9;
     for (const [, z] of periodic(30, 7)) {
       items.push([z, () => {
