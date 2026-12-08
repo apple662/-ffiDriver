@@ -1,13 +1,138 @@
 {
-  "_hinweis": [
-    "Neue Linien, die in den VBB-Fahrplandaten (npm-Paket vbb-lines, Stand März 2026) noch fehlen.",
-    "Sie werden nur verwendet, solange der VBB-Datensatz die Linie nicht selbst enthält.",
-    "Stationsnamen genau wie in data/berlin_lines.json. Nach Änderungen: python3 tools/build_data.py",
-    "S15: seit 15. Juni 2026, Gesundbrunnen – Wedding – Hauptbahnhof (erster Abschnitt der S21).",
-    "Linienfarbe: Pink wie die S1."
-  ],
-  "lines": [
-    {"name": "S15", "product": "sbahn", "color": "#DC6BA6",
-     "stops": ["S+U Gesundbrunnen", "S+U Wedding", "S+U Berlin Hauptbahnhof"]}
-  ]
+ "_hinweis": [
+  "Neue Linien, die in den VBB-Fahrplandaten (npm-Paket vbb-lines, Stand März 2026) noch fehlen.",
+  "Sie werden nur verwendet, solange der VBB-Datensatz die Linie nicht selbst enthält.",
+  "Stationsnamen genau wie in data/berlin_lines.json. Nach Änderungen: python3 tools/build_data.py",
+  "S15: seit 15. Juni 2026, Gesundbrunnen – Wedding – Hauptbahnhof (erster Abschnitt der S21).",
+  "Linienfarbe: Pink wie die S1.",
+  "U11 (geplant, noch nicht gebaut): Hauptbahnhof – Torstraße – Mollstraße – Landsberger Allee – Marzahn – Glambecker Ring,",
+  "Trasse nach dem Flächennutzungsplan (ca. 15,8 km, 21 Bahnhöfe). Neue Bahnhöfe stehen mit Koordinaten da ({\"name\", \"coords\"}),",
+  "Fahrzeiten werden aus der Entfernung geschätzt. \"planned\": true – im Spiel als „geplant“ markiert und nicht für „Fahrt nach …“ verwendet.",
+  "Linienfarbe der U11: Türkis (offiziell gibt es noch keine)."
+ ],
+ "lines": [
+  {
+   "name": "S15",
+   "product": "sbahn",
+   "color": "#DC6BA6",
+   "stops": [
+    "S+U Gesundbrunnen",
+    "S+U Wedding",
+    "S+U Berlin Hauptbahnhof"
+   ]
+  },
+  {
+   "name": "U11",
+   "product": "ubahn",
+   "color": "#0097A7",
+   "planned": true,
+   "stops": [
+    "S+U Berlin Hauptbahnhof",
+    "U Naturkundemuseum",
+    "S Nordbahnhof",
+    "U Rosenthaler Platz",
+    "U Rosa-Luxemburg-Platz",
+    {
+     "name": "U Mollstraße",
+     "coords": [
+      52.5252,
+      13.4195
+     ]
+    },
+    {
+     "name": "U Platz der Vereinten Nationen",
+     "coords": [
+      52.5233,
+      13.4325
+     ]
+    },
+    {
+     "name": "U Langenbeckstraße",
+     "coords": [
+      52.525,
+      13.442
+     ]
+    },
+    "S Landsberger Allee",
+    {
+     "name": "U Franz-Jacob-Straße",
+     "coords": [
+      52.53,
+      13.465
+     ]
+    },
+    {
+     "name": "U Weißenseer Weg",
+     "coords": [
+      52.532,
+      13.4765
+     ]
+    },
+    {
+     "name": "U Vulkanstraße",
+     "coords": [
+      52.5335,
+      13.487
+     ]
+    },
+    {
+     "name": "U Genslerstraße",
+     "coords": [
+      52.5344,
+      13.496
+     ]
+    },
+    {
+     "name": "U Arendsweg",
+     "coords": [
+      52.535,
+      13.5055
+     ]
+    },
+    {
+     "name": "U Rhinstraße",
+     "coords": [
+      52.5357,
+      13.5175
+     ]
+    },
+    {
+     "name": "U Bürknersfelde",
+     "coords": [
+      52.5395,
+      13.528
+     ]
+    },
+    "S Marzahn",
+    {
+     "name": "U Marzahner Promenade",
+     "coords": [
+      52.5434,
+      13.5497
+     ]
+    },
+    {
+     "name": "U Allee der Kosmonauten",
+     "coords": [
+      52.545,
+      13.561
+     ]
+    },
+    {
+     "name": "U Ringenwalder Straße",
+     "coords": [
+      52.5505,
+      13.568
+     ]
+    },
+    {
+     "name": "U Glambecker Ring",
+     "coords": [
+      52.5551,
+      13.574
+     ]
+    }
+   ]
+  }
+ ]
 }

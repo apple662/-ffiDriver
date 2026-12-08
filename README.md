@@ -743,6 +743,25 @@ eintragen. **Neue Linien**, die im Fahrplan noch fehlen, kann man in
 `data/extra_lines.json` von Hand eintragen. Dort steht noch die **S15**. Sie
 ist inzwischen im Fahrplan, deshalb wird der Eintrag nicht mehr gebraucht.
 
+Ebenfalls dort steht die **U11**, die es noch gar nicht gibt. Sie ist eine
+geplante, aber nicht gebaute U-Bahn-Linie: vom **Hauptbahnhof** über
+Naturkundemuseum, Nordbahnhof, Rosenthaler Platz, Rosa-Luxemburg-Platz und
+Mollstraße, dann die Landsberger Allee entlang (S Landsberger Allee,
+Weißenseer Weg, Rhinstraße) bis **S Marzahn** und zum **Glambecker Ring**.
+Das sind 21 Bahnhöfe auf ca. 15,8 km, so wie die Trasse im
+Flächennutzungsplan freigehalten wird. Neue Bahnhöfe stehen mit eigenen
+Koordinaten in der Datei (`{"name": …, "coords": [lat, lon]}`). Mit
+`"planned": true` gilt eine Linie als geplant:
+
+- Die Fahrzeiten werden aus der Entfernung geschätzt (gut 2 Minuten je
+  Station, ca. 40 Minuten für die ganze Strecke).
+- In der Linienliste trägt sie das Schild **GEPLANT**, oben in der Fahrt steht
+  „(geplant)“, und beim Einsteigen heißt es „Diese Linie ist erst geplant.“
+- Im Netzplan ist sie gestrichelt.
+- Für „Fahrt nach …“ und „Nach Hause von …“ wird sie nicht verwendet.
+
+Eine offizielle Linienfarbe gibt es noch nicht; im Spiel ist die U11 türkis.
+
 Die **RE85** (Schwerin – Güstrow – Berlin) war nur ein Ersatzzug während der
 Sanierung der Strecke Hamburg–Berlin und ist deshalb nicht mehr dabei.
 

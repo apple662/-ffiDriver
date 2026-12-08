@@ -572,8 +572,12 @@ def ice_name(name):
     return name.replace("Bad Bf", "Badischer Bahnhof")
 
 
-def add_extra_lines(result, stations):
-    """Linien aus data/extra_lines.json, die im VBB-Datensatz (noch) fehlen. Gibt ihre Namen zurück."""
+def add_extra_lines(result, stations, coords):
+    """Linien aus data/extra_lines.json, die im VBB-Datensatz (noch) fehlen. Gibt ihre Namen zurück.
+
+    Eine Station ist entweder der Name einer vorhandenen Haltestelle oder – für noch nicht gebaute
+    Bahnhöfe – {"name": …, "coords": [lat, lon]}. Linien mit "planned": true sind nur geplant
+    (z. B. die U11); ihre Fahrzeiten werden aus der Entfernung geschätzt."""
     if not EXTRA_FILE.exists():
         return []
     by_name = {}
@@ -586,15 +590,34 @@ def add_extra_lines(result, stations):
             print(f"  {line['name']} ist jetzt im VBB-Datensatz – Eintrag in {EXTRA_FILE.name} wird ignoriert",
                   file=sys.stderr)
             continue
-        missing = [n for n in line["stops"] if n not in by_name]
-        if missing:
-            raise SystemExit(f"{line['name']}: Station unbekannt: {missing} (Schreibweise wie in berlin_lines.json?)")
-        stops = [by_name[n] for n in line["stops"]]
-        result[product].append({"name": line["name"], "color": line.get("color", DEFAULT_COLORS[product]),
-                                "directions": [stops, stops[::-1]]})
+        stops = []
+        for stop in line["stops"]:
+            if isinstance(stop, dict):                      # neuer (geplanter) Bahnhof mit eigenen Koordinaten
+                key = "plan:" + line["name"].lower() + ":" + re.sub(r"\W+", "-", stop["name"].lower()).strip("-")
+                stations[key] = stop["name"]
+                coords[key] = stop["coords"]
+                stops.append(key)
+            elif stop in by_name:
+                stops.append(by_name[stop])
+            else:
+                raise SystemExit(f"{line['name']}: Station unbekannt: {stop!r} (Schreibweise wie in berlin_lines.json?)")
+        entry = {"name": line["name"], "color": line.get("color", DEFAULT_COLORS[product]),
+                 "directions": [stops, stops[::-1]]}
+        if line.get("planned"):
+            entry["planned"] = True
+            mins = [planned_minutes(coords[a], coords[b], line.get("kmh", 32)) for a, b in zip(stops, stops[1:])]
+            entry["times"] = [mins, mins[::-1]]
+        result[product].append(entry)
         added.append(line["name"])
         print(f"  {line['name']} von Hand ergänzt aus {EXTRA_FILE.name}", file=sys.stderr)
     return added
+
+
+def planned_minutes(a, b, kmh):
+    """Geschätzte Fahrzeit in Minuten zwischen zwei Bahnhöfen einer geplanten Linie (inkl. Halt)."""
+    dy = (a[0] - b[0]) * 111.2
+    dx = (a[1] - b[1]) * 111.2 * math.cos(math.radians(a[0]))
+    return max(1, round(math.hypot(dx, dy) / kmh * 60 + 0.5))
 
 
 def add_ice_lines(result, stations, coords):
@@ -720,7 +743,7 @@ def build(lines, raw_names, raw_coords, source, extras=True):
             entry["region"] = region
         result[product].append(entry)
 
-    extra = add_extra_lines(result, stations) if extras else []
+    extra = add_extra_lines(result, stations, coords) if extras else []
     if extras:
         add_ice_lines(result, stations, coords)
 

@@ -169,7 +169,9 @@ class Painter {
     ctx.lineWidth = o.width || 1;
     ctx.lineCap = o.cap || "butt";
     ctx.lineJoin = o.join || "miter";
+    if (o.dash) ctx.setLineDash(o.dash);
     ctx.stroke();
+    if (o.dash) ctx.setLineDash([]);
   }
   /** Text wie Tk create_text: anchor center, w, e, nw. */
   text(x, y, text, font, fill, anchor = "center") {
@@ -604,6 +606,7 @@ class NetworkMap {
       const pts = line.directions[0].filter(k => coords[k]).map(k => coords[k]);
       if (pts.length >= 2) this.lines.push([line.name, line.color, pts]);
     }
+    this.planned = new Set(data.lines[kind].filter(l => l.planned).map(l => l.name));
     // Ringbahn als Orientierung („innerhalb/außerhalb des Rings“)
     this.ring = [];
     if (kind !== "sbahn") {
@@ -670,7 +673,9 @@ class NetworkMap {
       if (this.ring.length >= 2) polyline(this.ring, { fill: "#DDD5C2", width: Math.max(2, 5 * s) });
       for (const [name, color, pts] of this.lines) {
         if (name !== lineName) {
-          polyline(pts, { fill: tint(color, many ? 0.7 : 0.55), width: Math.max(1, (many ? 1.5 : 2.5) * s) });
+          const o = { fill: tint(color, many ? 0.7 : 0.55), width: Math.max(1, (many ? 1.5 : 2.5) * s) };
+          if (this.planned.has(name)) o.dash = [Math.max(2, Math.round(5 * s)), Math.max(2, Math.round(4 * s))];
+          polyline(pts, o);
         }
       }
       if (path.length >= 2) {
@@ -1081,6 +1086,14 @@ HomeScreen.SEARCH = MODES.length + 1; // … und des Such-Knopfs daneben
 HomeScreen.ROUTE = MODES.length + 2;  // … und von „Fahrt nach …“ dazwischen
 HomeScreen.HOMEWARD = MODES.length + 3;  // … und von „Nach Hause von …“ daneben
 
+/** Schildchen „geplant“ (rechts oben an x2/y1) für Linien, die es noch nicht gibt (z. B. U11). */
+function drawPlannedTag(c, app, x2, y1) {
+  const s = app.s, f = app.font(13, "bold");
+  const tw = f.measure("GEPLANT") + 20 * s;
+  c.roundRect(x2 - tw, y1, x2, y1 + 24 * s, 12 * s, { fill: "#FFF1C9", outline: "#C98A0B", width: Math.max(1, 2 * s) });
+  c.text(x2 - tw / 2, y1 + 12 * s, "GEPLANT", f, "#8A5A00");
+}
+
 class LinesScreen extends Screen {
   /** selected: Nummer der Linie in data.lines[kind]. Beim Bus in Brandenburg zeigt die Liste nur die Linien
    *  eines Landkreises (region, sonst der Landkreis der gewählten Linie). */
@@ -1144,6 +1157,7 @@ class LinesScreen extends Screen {
       const tx = x1 + 22 * s + bw + 22 * s;
       const tw = x2 - tx - 18 * s;
       this.cardText(c, i, line, tx, tw, y1, nameFont, smallFont);
+      if (line.planned) drawPlannedTag(c, app, x2 - 18 * s, y1 + 53 * s);
       this.cards.push([i, x1, Math.max(y1, top), x2, y2]);
       if (y2 > top) app.hit(x1, Math.max(y1, top), x2, y2, () => this.open(i));
     });
@@ -1336,7 +1350,7 @@ class RideScreen extends Screen {
     this.pos = 0;            // animierte Position des Fahrzeugs
     this.scroll = null;
     this.backwards = false;  // Fahrzeug schaut nach links, wenn man zurückfährt
-    this.message = ["Einsteigen, bitte!", now() + 2];
+    this.message = this.line.planned ? ["Einsteigen, bitte! Diese Linie ist erst geplant.", now() + 3] : ["Einsteigen, bitte!", now() + 2];
     this.lastWheel = 0;
     this.dragAcc = 0;
     this.v = 0;              // Tempo in der Cockpit-Ansicht (Stationen pro Sekunde)
@@ -1630,7 +1644,8 @@ class RideScreen extends Screen {
     const badgeFont = app.font(34, "bold");
     const bx = left + 30 * s;
     const bw = drawBadge(c, bx, hh / 2, line.name, color, kind, 64 * s, badgeFont, 5 * s);
-    const dest = this.ring ? "Ringfahrt ↻" : "nach " + st[stops[stops.length - 1]];
+    let dest = this.ring ? "Ringfahrt ↻" : "nach " + st[stops[stops.length - 1]];
+    if (line.planned) dest += "  (geplant)";
     const tf = app.font(28, "bold");
     c.text(bx + bw + 30 * s, hh / 2, fitText(tf, dest, w - (bx + bw + 60 * s)), tf, textColorFor(color), "w");
 
@@ -5578,7 +5593,7 @@ class Router {
     const keys = new Set();
     for (const kind of kinds) {
       (data.lines[kind] || []).forEach((line, li) => {
-        if (NIGHT_LINE.test(line.name)) return;
+        if (NIGHT_LINE.test(line.name) || line.planned) return;   // Nachtbusse fahren nur nachts, geplante Linien (U11) noch gar nicht
         line.directions.forEach((stops, d) => {
           stops.forEach((key, i) => {
             keys.add(key);

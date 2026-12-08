@@ -571,6 +571,7 @@ class NetworkMap:
             pts = [coords[k] for k in line["directions"][0] if k in coords]
             if len(pts) >= 2:
                 self.lines.append((line["name"], line["color"], pts))
+        self.planned = {line["name"] for line in data["lines"][kind] if line.get("planned")}
         # Ringbahn als Orientierung („innerhalb/außerhalb des Rings“)
         self.ring = []
         if kind != "sbahn":
@@ -641,7 +642,9 @@ class NetworkMap:
                 polyline(self.ring, fill="#DDD5C2", width=max(2, 5 * s))
             for name, color, pts in self.lines:
                 if name != line_name:
-                    polyline(pts, fill=tint(color, 0.7 if many else 0.55), width=max(1, (1.5 if many else 2.5) * s))
+                    dash = {"dash": (max(2, round(5 * s)), max(2, round(4 * s)))} if name in self.planned else {}
+                    polyline(pts, fill=tint(color, 0.7 if many else 0.55), width=max(1, (1.5 if many else 2.5) * s),
+                             **dash)
             if len(path) >= 2:
                 col = next((col for name, col, _ in self.lines if name == line_name), "#333333")
                 polyline(path, fill=readable(col), width=max(3, 5 * s), capstyle="round", joinstyle="round")
@@ -1109,6 +1112,14 @@ def header(app, c, w, color, back):
     return hh, bx + bw
 
 
+def draw_planned_tag(c, app, x2, y1):
+    """Schildchen „geplant“ (rechts oben an ``x2``/``y1``) für Linien, die es noch nicht gibt (z. B. U11)."""
+    s, f = app.s, app.font(13, "bold")
+    tw = f.measure("GEPLANT") + 20 * s
+    round_rect(c, x2 - tw, y1, x2, y1 + 24 * s, 12 * s, fill="#FFF1C9", outline="#C98A0B", width=max(1, 2 * s))
+    c.create_text(x2 - tw / 2, y1 + 12 * s, text="GEPLANT", font=f, fill="#8A5A00")
+
+
 class LinesScreen(Screen):
     def __init__(self, app, kind, selected=0, region=None):
         """``selected``: Nummer der Linie in data["lines"][kind]. Beim Bus in Brandenburg zeigt die Liste nur
@@ -1181,6 +1192,8 @@ class LinesScreen(Screen):
             tx = x1 + 22 * s + bw + 22 * s
             tw = x2 - tx - 18 * s
             self.card_text(c, i, line, tx, tw, y1, name_font, small_font)
+            if line.get("planned"):
+                draw_planned_tag(c, app, x2 - 18 * s, y1 + 53 * s)
             self.cards.append((i, x1, max(y1, top), x2, y2))
             if y2 > top:
                 app.hit(x1, max(y1, top), x2, y2, lambda i=i: self.open(i))
@@ -1387,7 +1400,8 @@ class RideScreen(Screen):
         self.pos = 0.0          # animierte Position des Fahrzeugs
         self.scroll = None
         self.backwards = False  # Fahrzeug schaut nach links, wenn man zurückfährt
-        self.message = ("Einsteigen, bitte!", time.monotonic() + 2.0)
+        self.message = (("Einsteigen, bitte! Diese Linie ist erst geplant." if self.line.get("planned")
+                         else "Einsteigen, bitte!"), time.monotonic() + (3.0 if self.line.get("planned") else 2.0))
         self.line_index = line_index
         self.last_wheel = 0.0
         self.v = 0.0            # Tempo in der Cockpit-Ansicht (Stationen pro Sekunde)
@@ -1545,6 +1559,8 @@ class RideScreen(Screen):
         bx = left + 30 * s
         bw = draw_badge(c, bx, hh / 2, line["name"], color, kind, 64 * s, badge_font, border=5 * s)
         dest = "Ringfahrt ↻" if stops[0] == stops[-1] else "nach " + st[stops[-1]]
+        if line.get("planned"):
+            dest += "  (geplant)"
         tf = app.font(28, "bold")
         c.create_text(bx + bw + 30 * s, hh / 2, text=fit_text(tf, dest, w - (bx + bw + 60 * s)), anchor="w",
                       font=tf, fill=text_color_for(color))
@@ -5965,8 +5981,8 @@ class Router:
         keys = set()
         for kind in kinds:
             for li, line in enumerate(data["lines"].get(kind, [])):
-                if NIGHT_LINE.match(line["name"]):
-                    continue                    # Nachtbusse fahren nur nachts – nicht einplanen
+                if NIGHT_LINE.match(line["name"]) or line.get("planned"):
+                    continue                    # Nachtbusse fahren nur nachts, geplante Linien (U11) noch gar nicht
                 for d, stops in enumerate(line["directions"]):
                     keys.update(stops)
                     for i, key in enumerate(stops[:-1]):
