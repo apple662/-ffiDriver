@@ -206,7 +206,8 @@ Alles andere ist ins Cockpit eingebaut:
   **Tacho** (bis zur Höchstgeschwindigkeit des Verkehrsmittels, beim ICE
   300 km/h), die **Stationsanzeige** mit Umsteigelinien (antippen springt zur
   Station) und **echte runde Knöpfe** für Zurück, Weiter, Umsteigen (leuchtet,
-  wenn man umsteigen kann), Türen, Ansage und Richtung.
+  wenn man umsteigen kann), Türen, Ansage und Richtung,
+- oben rechts im Fenster der **Wetter-Knopf** (Taste `G`).
 
 Alle Tasten funktionieren genauso wie in der normalen Ansicht. Die gewählte
 Ansicht bleibt beim Umsteigen erhalten.
@@ -223,6 +224,13 @@ Bei jeder Fahrt wird das **Wetter** ausgelost:
 
 Das Wetter passt zur Jahreszeit: Schnee nur von November bis März (im
 Winter oft), Gewitter vor allem im Sommer. Im Tunnel bleibt es trocken.
+
+**Wettertaste `G`:** Sie schaltet sofort auf ein zufälliges anderes
+Wetter: **Sonnenschein** (mit Sonne am Himmel), **Regen**, **Gewitter**,
+**Schnee** oder einen **Regenbogen**. Oben rechts im Fenster zeigt ein Knopf
+das aktuelle Wetter mit Symbol, z. B. „G Regen“. Antippen wechselt das Wetter
+ebenso. Die Anzeige an der Decke meldet „Wetter: Schnee“. In der normalen
+Ansicht geht die Taste auch; zu sehen ist das Wetter aber nur im Cockpit.
 
 **Vom 20. bis 27. Dezember** fliegt ab und zu der **Weihnachtsmann** mit
 seinem Rentierschlitten (Rudolph mit roter Nase vorneweg) über den Himmel,

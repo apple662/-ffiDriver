@@ -769,7 +769,8 @@ const HELP_SECTIONS = [
                               [["Ö"], "Türen auf und zu (auch O)"],
                               [["U"], "Umsteigen"],
                               [["R"], "Andere Richtung"],
-                              [["F"], "Cockpit an und aus"]]],
+                              [["F"], "Cockpit an und aus"],
+                              [["G"], "Wetter wechseln (Cockpit)"]]],
   ["Fahrt nach …", "#D9822B", [[["←", "→"], "Route wählen (auch 1–3)"],
                                [["Enter"], "Los geht's!"],
                                [["S", "Z"], "Start / Ziel ändern"],
@@ -2023,7 +2024,17 @@ class RideScreen extends Screen {
     else if (c === "w") this.wash();
     else if (c === "f") this.toggleCockpit();
     else if (c === "p" && this.app.journey) this.replan();
+    else if (c === "g") this.changeWeather();
     else if (k === PARENT_KEY) this.setHome();
+  }
+
+  /** Wettertaste G: ein zufälliges anderes Wetter (Sonne, Regen, Gewitter, Schnee, Regenbogen). */
+  changeWeather() {
+    const options = PHENOMENA.filter(w => w !== this.weather);
+    this.weather = options[Math.floor(Math.random() * options.length)];
+    this.say("Wetter: " + WEATHER_NAMES[this.weather] + (this.cockpit ? "" : " – zu sehen im Cockpit (F)"), 2.5);
+    this.app.redraw();
+    this.app.animate();
   }
 
   /** Elterntaste: aktuelle Haltestelle als Startbahnhof fürs Hauptmenü speichern (mit Rückfrage). */
@@ -3185,6 +3196,10 @@ const SKY = ["#6FB6EA", "#82C0EE", "#96CAF1", "#AAD4F4", "#BFDFF6", "#D4EAF9"];
 const DUSK_SKY = ["#121A3A", "#1C2650", "#2C3666", "#4A4676", "#7A587A", "#B8746A"];   // Abendhimmel für das Feuerwerk
 const WEATHERS = ["klar", "regen", "gewitter", "schnee"];
 const WEATHER_TINT = { regen: ["#8A939E", 0.6], gewitter: ["#4E5561", 0.75], schnee: ["#D5DAE0", 0.7] };
+const PHENOMENA = ["sonne", "regen", "gewitter", "schnee", "regenbogen"];   // Wettertaste G: eins davon zufällig
+const WEATHER_NAMES = { klar: "Klar", sonne: "Sonnenschein", regen: "Regen", gewitter: "Gewitter", schnee: "Schnee", regenbogen: "Regenbogen" };
+const PRECIPITATION = ["regen", "gewitter", "schnee"];
+const RAINBOW = ["#E8483B", "#F28C28", "#F7D117", "#4CAF50", "#2F80ED", "#4B3FA8", "#8E44AD"];
 const FIREWORK_COLORS = ["#FF4D4D", "#FFD84D", "#4DD2FF", "#7CFF6B", "#FF7AE6", "#FFFFFF", "#FF9A3C"];
 
 /** Wahrscheinlichkeiten für klar, Regen, Gewitter, Schnee je Monat (1–12; Schnee nur im Winter, Gewitter im Sommer). */
@@ -3231,7 +3246,7 @@ function outdoors(ride) {
 
 /** Muss das Cockpit dauernd neu gezeichnet werden (fallender Regen, Schlitten, Feuerwerk)? */
 function weatherActive(ride) {
-  return (ride.weather !== "klar" || ride.fireworks || holiday(ride.app.today) === "weihnachten") && outdoors(ride);
+  return (PRECIPITATION.includes(ride.weather) || ride.fireworks || holiday(ride.app.today) === "weihnachten") && outdoors(ride);
 }
 
 /** Was am Himmel passiert (gleich nach dem Himmel gezeichnet, also hinter Bäumen und Häusern):
@@ -3247,6 +3262,8 @@ function drawSkyExtras(ride, c, app, x1, y1, x2, hy, t = now()) {
     drawFireworks(c, s, x1, y1, x2, hy, t);
   }
   if (ride.weather === "gewitter") drawLightning(c, s, x1, y1, x2, hy, t);
+  else if (ride.weather === "sonne") drawSun(c, x1 + (x2 - x1) * 0.46, y1 + (hy - y1) * 0.2, (hy - y1) * 0.09);
+  else if (ride.weather === "regenbogen") drawRainbow(c, x1, y1, x2, hy);
   if (holiday(app.today) === "weihnachten") drawSleighFlight(c, s, x1, y1, x2, hy, t);
 }
 
@@ -3276,6 +3293,72 @@ function drawWeather(ride, c, app, x1, y1, x2, y2, t = now()) {
 }
 
 function pmod(a, b) { return ((a % b) + b) % b; }
+
+/** Sonne mit Strahlen. */
+function drawSun(c, cx, cy, r) {
+  for (let k = 0; k < 12; k++) {
+    const a = k * Math.PI / 6;
+    c.line([[cx + Math.cos(a) * r * 1.3, cy + Math.sin(a) * r * 1.3], [cx + Math.cos(a) * r * 1.75, cy + Math.sin(a) * r * 1.75]],
+      { fill: "#FFD84D", width: Math.max(1, r * 0.16), cap: "round" });
+  }
+  c.oval(cx - r * 1.12, cy - r * 1.12, cx + r * 1.12, cy + r * 1.12, { fill: "#FFE98A" });
+  c.oval(cx - r, cy - r, cx + r, cy + r, { fill: "#FFD23F" });
+}
+
+/** Punkte eines Halbkreises (oben) um (cx, cy). */
+function rainbowArc(cx, cy, r, steps = 40) {
+  const pts = [];
+  for (let k = 0; k <= steps; k++) pts.push([cx - Math.cos(Math.PI * k / steps) * r, cy - Math.sin(Math.PI * k / steps) * r]);
+  return pts;
+}
+
+/** Großer Regenbogen über der Landschaft (die Enden verschwinden hinter Bäumen und Häusern). */
+function drawRainbow(c, x1, y1, x2, hy) {
+  const W = x2 - x1, cx = x1 + W * 0.58, cy = hy + (hy - y1) * 0.25, width = (hy - y1) * 0.045, r0 = (hy - y1) * 1.05;
+  RAINBOW.forEach((col, j) => c.line(rainbowArc(cx, cy, r0 - j * width), { fill: col, width: width + 1 }));
+}
+
+/** Kleines Wettersymbol (Sonne, Wolke mit Tropfen, Blitz oder Flocken, Regenbogen). */
+function drawWeatherIcon(c, cx, cy, r, weather) {
+  if (weather === "klar" || weather === "sonne") return drawSun(c, cx, cy, r * 0.5);
+  if (weather === "regenbogen") {
+    RAINBOW.filter((_, i) => i % 2 === 0).forEach((col, j) =>
+      c.line(rainbowArc(cx, cy + r * 0.45, r * (0.95 - j * 0.2), 16), { fill: col, width: Math.max(2, r * 0.2) }));
+    return;
+  }
+  const cloud = weather === "gewitter" ? "#8A93A0" : "#D9DEE5";
+  if (weather === "regen" || weather === "gewitter") {
+    for (const k of [-1, 0, 1]) {
+      const x = cx + k * r * 0.4;
+      c.line([[x, cy + r * 0.35], [x - r * 0.15, cy + r * 0.8]], { fill: "#7DBBE2", width: Math.max(1, r * 0.12), cap: "round" });
+    }
+  }
+  if (weather === "gewitter") {
+    c.polygon([[cx + r * 0.05, cy + r * 0.1], [cx - r * 0.25, cy + r * 0.55], [cx, cy + r * 0.55], [cx - r * 0.15, cy + r * 0.95],
+      [cx + r * 0.3, cy + r * 0.4], [cx + r * 0.05, cy + r * 0.4]], { fill: "#FFD84D" });
+  }
+  if (weather === "schnee") {
+    for (const k of [-1, 0, 1]) {
+      const x = cx + k * r * 0.42, y = cy + r * (k ? 0.6 : 0.8);
+      c.oval(x - r * 0.1, y - r * 0.1, x + r * 0.1, y + r * 0.1, { fill: "white" });
+    }
+  }
+  for (const [ox, oy, rr] of [[-0.35, 0.05, 0.32], [0.05, -0.15, 0.42], [0.42, 0.05, 0.3]]) {
+    c.oval(cx + (ox - rr) * r, cy + (oy - rr) * r, cx + (ox + rr) * r, cy + (oy + rr) * r, { fill: cloud });
+  }
+  c.rect(cx - 0.35 * r, cy - 0.05 * r, cx + 0.42 * r, cy + 0.35 * r, cloud);
+}
+
+/** Knopf oben rechts im Fenster: zeigt das Wetter; antippen (oder Taste G) wechselt es. */
+function drawWeatherButton(ride, c, app, x2, y) {
+  const s = app.s, f = app.font(17, "bold");
+  const text = "G  " + (WEATHER_NAMES[ride.weather] || "Wetter");
+  const x1 = x2 - (f.measure(text) + 74 * s);
+  c.roundRect(x1, y, x2, y + 44 * s, 22 * s, { fill: "#1E2A38", outline: "#3E4C5E", width: Math.max(1, 2 * s) });
+  drawWeatherIcon(c, x1 + 30 * s, y + 21 * s, 20 * s, ride.weather);
+  c.text(x1 + 58 * s, y + 22 * s, text, f, LED, "w");
+  app.hit(x1, y, x2, y + 44 * s, () => ride.changeWeather());
+}
 
 /** Ab und zu ein Blitz am Himmel (kurz, zackig). */
 function drawLightning(c, s, x1, y1, x2, hy, t) {
@@ -3406,7 +3489,7 @@ function drawCockpit(ride, c, w, h) {
     const bx = wx1 + (wx2 - wx1) * 0.32, by = wy2 - 6 * s;
     const length = Math.hypot((wx2 - wx1) * 0.2, 64 * s), rest = Math.atan2(-64 * s, -(wx2 - wx1) * 0.2);
     let ang = rest;
-    if (ride.weather !== "klar" && outdoors(ride)) ang = rest + 1.9 * (0.5 - 0.5 * Math.cos(now() * (ride.weather === "gewitter" ? 3.2 : 2.2)));
+    if (PRECIPITATION.includes(ride.weather) && outdoors(ride)) ang = rest + 1.9 * (0.5 - 0.5 * Math.cos(now() * (ride.weather === "gewitter" ? 3.2 : 2.2)));
     c.line([[bx, by], [bx + length * Math.cos(ang), by + length * Math.sin(ang)]], { fill: "#1B1E23", width: Math.max(2, 5 * s), cap: "round" });
   }
 
@@ -3526,6 +3609,7 @@ function drawCockpit(ride, c, w, h) {
       enabled, cb, glow);
   });
   if (app.journey) drawRouteBar(app, c, wx1 + 12 * s, topH + 8 * s, wx2 - 12 * s, topH + 64 * s, ride);   // geplante Fahrt oben im Fenster
+  if (!ride.washing) drawWeatherButton(ride, c, app, wx2 - 18 * s, topH + (app.journey ? 76 : 18) * s);
 }
 
 /** In die Linie opt (aus Transfers.options) einsteigen, an der passenden Haltestelle. */

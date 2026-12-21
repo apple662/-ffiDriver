@@ -1016,7 +1016,8 @@ HELP_SECTIONS = [
                                 (["Ö"], "Türen auf und zu (auch O)"),
                                 (["U"], "Umsteigen"),
                                 (["R"], "Andere Richtung"),
-                                (["F"], "Cockpit an und aus")]),
+                                (["F"], "Cockpit an und aus"),
+                                (["G"], "Wetter wechseln (Cockpit)")]),
     ("Fahrt nach …", "#D9822B", [(["←", "→"], "Route wählen (auch 1–3)"),
                                    (["Enter"], "Los geht's!"),
                                    (["S", "Z"], "Start / Ziel ändern"),
@@ -2097,8 +2098,18 @@ class RideScreen(Screen):
             self.toggle_cockpit()
         elif char in ("p", "P") and self.app.journey:
             self.replan()
+        elif char in ("g", "G"):
+            self.change_weather()
         elif k == PARENT_KEY:
             self.set_home()
+
+    def change_weather(self):
+        """Wettertaste G: ein zufälliges anderes Wetter (Sonne, Regen, Gewitter, Schnee, Regenbogen)."""
+        self.weather = random.choice([w for w in PHENOMENA if w != self.weather])
+        hint = "" if self.cockpit else " – zu sehen im Cockpit (F)"
+        self.say("Wetter: " + WEATHER_NAMES[self.weather] + hint, 2.5)
+        self.app.redraw()
+        self.app.animate()
 
     def set_home(self):
         """Elterntaste: aktuelle Haltestelle als Startbahnhof fürs Hauptmenü speichern (mit Rückfrage)."""
@@ -3364,6 +3375,11 @@ SKY = ["#6FB6EA", "#82C0EE", "#96CAF1", "#AAD4F4", "#BFDFF6", "#D4EAF9"]
 DUSK_SKY = ["#121A3A", "#1C2650", "#2C3666", "#4A4676", "#7A587A", "#B8746A"]   # Abendhimmel für das Feuerwerk
 WEATHERS = ["klar", "regen", "gewitter", "schnee"]
 WEATHER_TINT = {"regen": ("#8A939E", 0.6), "gewitter": ("#4E5561", 0.75), "schnee": ("#D5DAE0", 0.7)}
+PHENOMENA = ["sonne", "regen", "gewitter", "schnee", "regenbogen"]   # Wettertaste G: eins davon zufällig
+WEATHER_NAMES = {"klar": "Klar", "sonne": "Sonnenschein", "regen": "Regen", "gewitter": "Gewitter",
+                 "schnee": "Schnee", "regenbogen": "Regenbogen"}
+PRECIPITATION = ("regen", "gewitter", "schnee")
+RAINBOW = ["#E8483B", "#F28C28", "#F7D117", "#4CAF50", "#2F80ED", "#4B3FA8", "#8E44AD"]
 FIREWORK_COLORS = ["#FF4D4D", "#FFD84D", "#4DD2FF", "#7CFF6B", "#FF7AE6", "#FFFFFF", "#FF9A3C"]
 
 
@@ -3418,7 +3434,7 @@ def outdoors(ride):
 
 def weather_active(ride):
     """Muss das Cockpit dauernd neu gezeichnet werden (fallender Regen, Schlitten, Feuerwerk)?"""
-    return (ride.weather != "klar" or ride.fireworks or holiday(ride.app.today) == "weihnachten") and outdoors(ride)
+    return (ride.weather in PRECIPITATION or ride.fireworks or holiday(ride.app.today) == "weihnachten") and outdoors(ride)
 
 
 def draw_sky_extras(ride, c, app, x1, y1, x2, hy, now=None):
@@ -3436,6 +3452,10 @@ def draw_sky_extras(ride, c, app, x1, y1, x2, hy, now=None):
         draw_fireworks(c, s, x1, y1, x2, hy, now)
     if ride.weather == "gewitter":
         draw_lightning(c, s, x1, y1, x2, hy, now)
+    elif ride.weather == "sonne":
+        draw_sun(c, x1 + (x2 - x1) * 0.46, y1 + (hy - y1) * 0.2, (hy - y1) * 0.09, s)
+    elif ride.weather == "regenbogen":
+        draw_rainbow(c, s, x1, y1, x2, hy)
     if holiday(app.today) == "weihnachten":
         draw_sleigh_flight(c, s, x1, y1, x2, hy, now)
 
@@ -3464,6 +3484,74 @@ def draw_weather(ride, c, app, x1, y1, x2, y2, now=None):
             y = y1 + (rnd(i, 313) * (H + 2 * r) + now * fall) % (H + 2 * r) - r
             x = x1 + (rnd(i, 314) * W + 18 * s * math.sin(now * (0.8 + rnd(i, 315)) + i)) % W
             c.create_oval(x - r, y - r, x + r, y + r, fill="white", outline="")
+
+
+def draw_sun(c, cx, cy, r, s, rays=True):
+    """Sonne mit Strahlen."""
+    if rays:
+        for k in range(12):
+            a = k * math.pi / 6
+            c.create_line(cx + math.cos(a) * r * 1.3, cy + math.sin(a) * r * 1.3, cx + math.cos(a) * r * 1.75,
+                          cy + math.sin(a) * r * 1.75, fill="#FFD84D", width=max(1, r * 0.16), capstyle="round")
+    c.create_oval(cx - r * 1.12, cy - r * 1.12, cx + r * 1.12, cy + r * 1.12, fill="#FFE98A", outline="")
+    c.create_oval(cx - r, cy - r, cx + r, cy + r, fill="#FFD23F", outline="")
+
+
+def rainbow_arc(cx, cy, r, steps=40):
+    """Punkte eines Halbkreises (oben) um (cx, cy)."""
+    return [v for k in range(steps + 1) for v in (cx - math.cos(math.pi * k / steps) * r,
+                                                    cy - math.sin(math.pi * k / steps) * r)]
+
+
+def draw_rainbow(c, s, x1, y1, x2, hy):
+    """Großer Regenbogen über der Landschaft (die Enden verschwinden hinter Bäumen und Häusern)."""
+    W = x2 - x1
+    cx, cy = x1 + W * 0.58, hy + (hy - y1) * 0.25
+    width = (hy - y1) * 0.045
+    r0 = (hy - y1) * 1.05
+    for j, col in enumerate(RAINBOW):
+        c.create_line(rainbow_arc(cx, cy, r0 - j * width), fill=col, width=width + 1)
+
+
+def draw_weather_icon(c, cx, cy, r, weather, s):
+    """Kleines Wettersymbol (Sonne, Wolke mit Tropfen, Blitz oder Flocken, Regenbogen)."""
+    if weather in ("klar", "sonne"):
+        return draw_sun(c, cx, cy, r * 0.5, s)
+    if weather == "regenbogen":
+        for j, col in enumerate(RAINBOW[::2]):
+            c.create_line(rainbow_arc(cx, cy + r * 0.45, r * (0.95 - j * 0.2), 16), fill=col, width=max(2, r * 0.2))
+        return
+    cloud = "#8A93A0" if weather == "gewitter" else "#D9DEE5"
+    if weather in ("regen", "gewitter"):
+        for k in (-1, 0, 1):
+            x = cx + k * r * 0.4
+            c.create_line(x, cy + r * 0.35, x - r * 0.15, cy + r * 0.8, fill="#7DBBE2", width=max(1, r * 0.12),
+                          capstyle="round")
+    if weather == "gewitter":
+        c.create_polygon(cx + r * 0.05, cy + r * 0.1, cx - r * 0.25, cy + r * 0.55, cx, cy + r * 0.55,
+                         cx - r * 0.15, cy + r * 0.95, cx + r * 0.3, cy + r * 0.4, cx + r * 0.05, cy + r * 0.4,
+                         fill="#FFD84D", outline="")
+    if weather == "schnee":
+        for k in (-1, 0, 1):
+            x, y = cx + k * r * 0.42, cy + r * (0.6 if k else 0.8)
+            c.create_oval(x - r * 0.1, y - r * 0.1, x + r * 0.1, y + r * 0.1, fill="white", outline="")
+    for ox, oy, rr in ((-0.35, 0.05, 0.32), (0.05, -0.15, 0.42), (0.42, 0.05, 0.3)):
+        c.create_oval(cx + (ox - rr) * r, cy + (oy - rr) * r, cx + (ox + rr) * r, cy + (oy + rr) * r, fill=cloud,
+                      outline="")
+    c.create_rectangle(cx - 0.35 * r, cy - 0.05 * r, cx + 0.42 * r, cy + 0.35 * r, fill=cloud, outline="")
+
+
+def draw_weather_button(ride, c, app, x2, y):
+    """Knopf oben rechts im Fenster: zeigt das Wetter; antippen (oder Taste G) wechselt es."""
+    s = app.s
+    f = app.font(17, "bold")
+    text = "G  " + WEATHER_NAMES.get(ride.weather, "Wetter")
+    tw = f.measure(text) + 74 * s
+    x1 = x2 - tw
+    round_rect(c, x1, y, x2, y + 44 * s, 22 * s, fill="#1E2A38", outline="#3E4C5E", width=max(1, 2 * s))
+    draw_weather_icon(c, x1 + 30 * s, y + 21 * s, 20 * s, ride.weather, s)
+    c.create_text(x1 + 58 * s, y + 22 * s, text=text, anchor="w", font=f, fill=LED)
+    app.hit(x1, y, x2, y + 44 * s, ride.change_weather)
 
 
 def draw_lightning(c, s, x1, y1, x2, hy, now):
@@ -3629,7 +3717,7 @@ def draw_cockpit(ride, c, w, h):
         bx, by = wx1 + (wx2 - wx1) * 0.32, wy2 - 6 * s
         length, rest = math.hypot((wx2 - wx1) * 0.2, 64 * s), math.atan2(-64 * s, -(wx2 - wx1) * 0.2)
         ang = rest
-        if ride.weather != "klar" and outdoors(ride):
+        if ride.weather in PRECIPITATION and outdoors(ride):
             ang = rest + 1.9 * (0.5 - 0.5 * math.cos(time.monotonic() * (3.2 if ride.weather == "gewitter" else 2.2)))
         c.create_line(bx, by, bx + length * math.cos(ang), by + length * math.sin(ang), fill="#1B1E23",
                       width=max(2, 5 * s), capstyle="round")
@@ -3769,6 +3857,8 @@ def draw_cockpit(ride, c, w, h):
         round_button(app, c, bx, by, r, color, sym, label, enabled, cb, glow=glow)
     if app.journey:                                      # geplante Fahrt oben im Fenster
         draw_route_bar(app, c, wx1 + 12 * s, top_h + 8 * s, wx2 - 12 * s, top_h + 64 * s, ride)
+    if not ride.washing:
+        draw_weather_button(ride, c, app, wx2 - 18 * s, top_h + (76 if app.journey else 18) * s)
 
 
 def board(app, opt, message):
