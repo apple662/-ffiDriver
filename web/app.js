@@ -1361,6 +1361,9 @@ class RideScreen extends Screen {
     this.fullLine = this.line;   // Taste E kürzt die Linie nur für diese Fahrt (this.line), nicht dauerhaft
     this.door = null;        // offene Türen mit Blick in den Innenraum (Taste Ö)
     this.doorCount = 0;
+    [this.weather, this.fireworks] = rollWeather(app.today);   // Wetter im Cockpit, je Fahrt neu
+    const greet = { weihnachten: "Frohe Weihnachten!", silvester: app.today.getMonth() === 0 ? "Frohes neues Jahr!" : "Guten Rutsch!" }[holiday(app.today)];
+    if (greet && !this.line.planned) this.message = ["Einsteigen, bitte! " + greet, now() + 3];
     const rng = seededRandom(this.line.name);
     this.riders = rng.shuffle(SLOTS.map((_, i) => i)).slice(0, 3).map(slot => ({ look: randomLook(rng), slot }));
   }
@@ -1816,6 +1819,7 @@ class RideScreen extends Screen {
       moving = true;
     }
     if (this.kind === "faehre" && this.app.cockpit && !this.depot && this.sea() > 0.05) moving = true;   // Wellen laufen weiter
+    if (this.app.cockpit && weatherActive(this)) moving = true;   // Regen, Schnee, Schlitten und Feuerwerk bewegen sich
     return moving || now() < this.message[1];
   }
 
@@ -2328,9 +2332,10 @@ function drawRailScene(ride, c, app, x1, y1, x2, y2) {
   const level = k => levels[Math.max(0, Math.min(n - 1, k))];
 
   // Himmel, Wiese und Hügel – im Tunnel verdecken Wände und Decke alles davon
-  const sky = ["#6FB6EA", "#82C0EE", "#96CAF1", "#AAD4F4", "#BFDFF6", "#D4EAF9"];
+  const sky = skyColors(ride);
   const band = (hy - y1) / sky.length;
   sky.forEach((col, i) => c.rect(x1, y1 + i * band, x2, y1 + (i + 1) * band + 1, col));
+  drawSkyExtras(ride, c, app, x1, y1, x2, hy);
   c.rect(x1, hy, x2, y2, "#86B86A");
   const pts = [[x1, hy]];
   for (let k = 0; k < 13; k++) pts.push([x1 + (x2 - x1) * k / 12, hy - (0.02 + 0.05 * rnd(k, 5)) * (y2 - y1)]);
@@ -2553,9 +2558,10 @@ function drawWaterScene(ride, c, app, x1, y1, x2, y2) {
   const mod3 = k => ((k % 3) + 3) % 3;
 
   // --- Himmel, Wald am anderen Ende des Sees, Wasser ---
-  const sky = ["#6FB6EA", "#82C0EE", "#96CAF1", "#AAD4F4", "#BFDFF6", "#D4EAF9"];
+  const sky = skyColors(ride);
   const band = (hy - y1) / sky.length;
   sky.forEach((col, i) => c.rect(x1, y1 + i * band, x2, y1 + (i + 1) * band + 1, col));
+  drawSkyExtras(ride, c, app, x1, y1, x2, hy);
   const pts = [[x1, hy + 1]];
   for (let k = 0; k < 25; k++) pts.push([x1 + W * k / 24, hy - (0.025 + 0.03 * rnd(k, 15)) * H]);
   pts.push([x2, hy + 1]);
@@ -2720,9 +2726,10 @@ function drawCountryScene(ride, c, app, x1, y1, x2, y2) {
   const hy = sc.hy, W = x2 - x1, H = y2 - y1;
 
   // --- Himmel, Windräder und Wald am Horizont ---
-  const sky = ["#6FB6EA", "#82C0EE", "#96CAF1", "#AAD4F4", "#BFDFF6", "#D4EAF9"];
+  const sky = skyColors(ride);
   const band = (hy - y1) / sky.length;
   sky.forEach((col, i) => c.rect(x1, y1 + i * band, x2, y1 + (i + 1) * band + 1, col));
+  drawSkyExtras(ride, c, app, x1, y1, x2, hy);
   const turn = now() * 1.5;
   for (let k = 0; k < 6; k++) {
     const fx = ((((0.1 + 0.19 * k + 0.05 * rnd(k, 200) - cam * 0.0004) % 1.2) + 1.2) % 1.2) - 0.1;
@@ -2878,9 +2885,10 @@ function drawScene(ride, c, app, x1, y1, x2, y2) {
   const hy = sc.hy;
 
   // --- Himmel und Boden ---
-  const sky = ["#6FB6EA", "#82C0EE", "#96CAF1", "#AAD4F4", "#BFDFF6", "#D4EAF9"];
+  const sky = skyColors(ride);
   const band = (hy - y1) / sky.length;
   sky.forEach((col, i) => c.rect(x1, y1 + i * band, x2, y1 + (i + 1) * band + 1, col));
+  drawSkyExtras(ride, c, app, x1, y1, x2, hy);
   c.rect(x1, hy, x2, y2, "#B3AEA4");
   for (let k = 0; k < 14; k++) {                                           // Häuser am Horizont
     const bx = x1 + (x2 - x1) * k / 14, bh = (0.04 + 0.08 * rnd(k, 3)) * (y2 - y1);
@@ -3145,6 +3153,210 @@ function drawWash(ride, c, app, x1, y1, x2, y2, t) {
   }
 }
 
+// --------------------------------------------------------------------------
+// Wetter und Feiertage im Cockpit: Regen, Gewitter, Schnee; Weihnachtsschlitten (20.–27.12.) und Feuerwerk
+// (30.12.–1.1.). Das Wetter wird je Fahrt ausgelost.
+// --------------------------------------------------------------------------
+
+const SKY = ["#6FB6EA", "#82C0EE", "#96CAF1", "#AAD4F4", "#BFDFF6", "#D4EAF9"];
+const DUSK_SKY = ["#121A3A", "#1C2650", "#2C3666", "#4A4676", "#7A587A", "#B8746A"];   // Abendhimmel für das Feuerwerk
+const WEATHERS = ["klar", "regen", "gewitter", "schnee"];
+const WEATHER_TINT = { regen: ["#8A939E", 0.6], gewitter: ["#4E5561", 0.75], schnee: ["#D5DAE0", 0.7] };
+const FIREWORK_COLORS = ["#FF4D4D", "#FFD84D", "#4DD2FF", "#7CFF6B", "#FF7AE6", "#FFFFFF", "#FF9A3C"];
+
+/** Wahrscheinlichkeiten für klar, Regen, Gewitter, Schnee je Monat (1–12; Schnee nur im Winter, Gewitter im Sommer). */
+function weatherWeights(month) {
+  if ([12, 1, 2].includes(month)) return [4.0, 1.6, 0.2, 2.6];
+  if ([3, 11].includes(month)) return [4.5, 2.2, 0.3, 0.9];
+  if ([6, 7, 8].includes(month)) return [5.0, 1.6, 1.5, 0.0];
+  return [5.0, 2.0, 0.7, 0.0];
+}
+
+/** "weihnachten" vom 20. bis 27.12., "silvester" vom 30.12. bis 1.1., sonst null. */
+function holiday(today) {
+  const m = today.getMonth() + 1, d = today.getDate();
+  if (m === 12 && d >= 20 && d <= 27) return "weihnachten";
+  if ((m === 12 && d >= 30) || (m === 1 && d === 1)) return "silvester";
+  return null;
+}
+
+/** Wetter und Feuerwerk für eine Fahrt auslosen: [Wetter, Feuerwerk ja/nein]. */
+function rollWeather(today) {
+  let weather = WEATHERS[rollSea(weatherWeights(today.getMonth() + 1))];
+  const fireworks = holiday(today) === "silvester" && Math.random() < 0.6;
+  if (fireworks && (weather === "regen" || weather === "gewitter")) weather = "klar";   // Feuerwerk nur bei trockenem Wetter
+  return [weather, fireworks];
+}
+
+/** Himmelsfarben (oben → Horizont) je nach Wetter; beim Silvester-Feuerwerk Abendhimmel. */
+function skyColors(ride) {
+  if (ride.fireworks) return DUSK_SKY;
+  const t = WEATHER_TINT[ride.weather];
+  return t ? SKY.map(col => mix(col, t[0], t[1])) : SKY;
+}
+
+/** Sieht man gerade den Himmel? (nicht im Tunnel und nicht in der Waschanlage) */
+function outdoors(ride) {
+  if (ride.washing) return false;
+  if (["sbahn", "ubahn", "regio", "ice"].includes(ride.kind)) {
+    const lv = ride.levels;
+    const k = ride.depot ? lv.length - 1 : Math.max(0, Math.min(lv.length - 1, Math.floor(ride.pos + 0.5)));
+    return lv[k] !== "tunnel";
+  }
+  return true;
+}
+
+/** Muss das Cockpit dauernd neu gezeichnet werden (fallender Regen, Schlitten, Feuerwerk)? */
+function weatherActive(ride) {
+  return (ride.weather !== "klar" || ride.fireworks || holiday(ride.app.today) === "weihnachten") && outdoors(ride);
+}
+
+/** Was am Himmel passiert (gleich nach dem Himmel gezeichnet, also hinter Bäumen und Häusern):
+ *  Blitze, Weihnachtsschlitten, Sterne und Feuerwerk. */
+function drawSkyExtras(ride, c, app, x1, y1, x2, hy, t = now()) {
+  if (!ride.cockpit || ride.weather === undefined) return;
+  const s = app.s;
+  if (ride.fireworks) {
+    for (let k = 0; k < 40; k++) {                              // Sterne am Abendhimmel
+      const sx = x1 + (x2 - x1) * rnd(k, 350), sy = y1 + (hy - y1) * 0.55 * rnd(k, 351), r = (0.8 + 1.2 * rnd(k, 352)) * s;
+      c.oval(sx - r, sy - r, sx + r, sy + r, { fill: "#FFF6D0" });
+    }
+    drawFireworks(c, s, x1, y1, x2, hy, t);
+  }
+  if (ride.weather === "gewitter") drawLightning(c, s, x1, y1, x2, hy, t);
+  if (holiday(app.today) === "weihnachten") drawSleighFlight(c, s, x1, y1, x2, hy, t);
+}
+
+/** Regen oder Schnee vor der Scheibe (über der ganzen Landschaft im Fenster). */
+function drawWeather(ride, c, app, x1, y1, x2, y2, t = now()) {
+  if (!outdoors(ride)) return;
+  const s = app.s, W = x2 - x1, H = y2 - y1, w = ride.weather;
+  if (w === "regen" || w === "gewitter") {
+    const storm = w === "gewitter";
+    const n = storm ? 130 : 80, L = H * (storm ? 0.06 : 0.045);
+    const slant = (0.15 + 0.35 * ride.speed) * (storm ? 1.5 : 1.0);
+    for (let i = 0; i < n; i++) {
+      const fall = H * (1.3 + 0.7 * rnd(i, 301));
+      const y = y1 + pmod(rnd(i, 302) * (H + L) + t * fall, H + L);
+      const x = x1 + pmod(rnd(i, 303) * W + t * W * 0.04 * slant, W);
+      c.line([[x, y - L], [x - slant * L, y]], { fill: i % 3 ? "#DCE6F0" : "#B9C8D8", width: Math.max(1, 1.4 * s) });
+    }
+  } else if (w === "schnee") {
+    for (let i = 0; i < 120; i++) {
+      const r = (1.6 + 2.6 * rnd(i, 311)) * s;
+      const fall = H * (0.12 + 0.14 * rnd(i, 312)) * (1 + 0.8 * ride.speed);
+      const y = y1 + pmod(rnd(i, 313) * (H + 2 * r) + t * fall, H + 2 * r) - r;
+      const x = x1 + pmod(rnd(i, 314) * W + 18 * s * Math.sin(t * (0.8 + rnd(i, 315)) + i), W);
+      c.oval(x - r, y - r, x + r, y + r, { fill: "white" });
+    }
+  }
+}
+
+function pmod(a, b) { return ((a % b) + b) % b; }
+
+/** Ab und zu ein Blitz am Himmel (kurz, zackig). */
+function drawLightning(c, s, x1, y1, x2, hy, t) {
+  const period = 5.3, k = Math.floor(t / period), dt = t - k * period;
+  if (rnd(k, 320) > 0.75 || !(dt >= 0 && dt < 0.32) || (dt > 0.1 && dt < 0.16)) return;   // flackert kurz
+  const W = x2 - x1;
+  let x = x1 + W * (0.15 + 0.7 * rnd(k, 321)), y = y1;
+  const pts = [[x, y]];
+  for (let j = 1; j <= 7; j++) {
+    y = y1 + (hy - y1) * 0.95 * j / 7;
+    x += (rnd(k * 10 + j, 322) - 0.5) * W * 0.07;
+    pts.push([x, y]);
+  }
+  c.line(pts, { fill: "#FFF3A8", width: Math.max(3, 9 * s), cap: "round", join: "round" });
+  c.line(pts, { fill: "white", width: Math.max(1, 3 * s), cap: "round", join: "round" });
+}
+
+/** Silvester: Raketen steigen auf und zerplatzen in bunte Sterne. */
+function drawFireworks(c, s, x1, y1, x2, hy, t) {
+  const W = x2 - x1, slot = 0.55, cur = Math.floor(t / slot), rise = 0.7;
+  for (let j = cur - 5; j <= cur; j++) {
+    if (rnd(j, 330) > 0.7) continue;
+    const age = t - (j * slot + rnd(j, 331) * 0.4);
+    const bx = x1 + W * (0.1 + 0.8 * rnd(j, 332)), by = y1 + (hy - y1) * (0.2 + 0.3 * rnd(j, 333));
+    const color = FIREWORK_COLORS[Math.floor(rnd(j, 334) * FIREWORK_COLORS.length)];
+    if (age >= 0 && age < rise) {                                       // Rakete mit Funkenschweif
+      const f = age / rise, ry = hy + (by - hy) * (1 - (1 - f) ** 2);
+      c.line([[bx, ry], [bx, ry + 22 * s]], { fill: "#FFD27A", width: Math.max(1, 2 * s) });
+      c.oval(bx - 2.5 * s, ry - 2.5 * s, bx + 2.5 * s, ry + 2.5 * s, { fill: "white" });
+    } else if (age >= rise && age < rise + 1.8) {                       // Explosion: Sterne fliegen auseinander und sinken
+      const a = age - rise, fade = a / 1.8;
+      const R = (hy - y1) * (0.2 + 0.14 * rnd(j, 335)) * (1 - Math.exp(-3.5 * a));
+      const col = mix(color, "#1C2650", fade ** 1.5), n = 26, size = Math.max(1, (3.6 - 2.4 * fade) * s);
+      const drop = (hy - y1) * 0.12 * a * a;
+      for (let q = 0; q < n; q++) {
+        const ang = 2 * Math.PI * q / n + rnd(j, 336);
+        const px = bx + Math.cos(ang) * R, py = by + Math.sin(ang) * R + drop;
+        c.oval(px - size, py - size, px + size, py + size, { fill: col });
+        if (a < 0.6) c.line([[px, py], [bx + Math.cos(ang) * R * 0.75, by + Math.sin(ang) * R * 0.75 + drop]], { fill: col, width: Math.max(1, 1.2 * s) });
+      }
+    }
+  }
+}
+
+/** 20.–27.12.: Ab und zu fliegt der Weihnachtsmann mit seinem Rentierschlitten über den Himmel. */
+function drawSleighFlight(c, s, x1, y1, x2, hy, tNow) {
+  const period = 24, dur = 8, k = Math.floor(tNow / period), t = tNow - k * period - 2;
+  if (rnd(k, 340) > 0.8 || !(t >= 0 && t < dur)) return;
+  const W = x2 - x1, d = rnd(k, 341) < 0.5 ? 1 : -1, m = 0.75 * s, span = 330 * m, f = t / dur;
+  const x = (d > 0 ? x1 - span : x2 + span) + d * (W + 2 * span) * f;
+  const y = y1 + (hy - y1) * (0.22 + 0.25 * rnd(k, 342)) + 14 * s * Math.sin(t * 2.2) - (hy - y1) * 0.12 * f;
+  const gallop = t * 9;
+  for (let q = 0; q < 14; q++) {                                        // Sternenstaub hinter dem Schlitten
+    const tx = x - d * (40 + q * 16) * m, ty = y + 10 * m + Math.sin(q * 1.7 + t * 4) * 6 * m, r = (2.6 - q * 0.15) * m;
+    if (r > 0.3) c.oval(tx - r, ty - r, tx + r, ty + r, { fill: q % 2 ? "#FFE27A" : "white" });
+  }
+  const deer = [[70, 0], [140, -6], [210, -12], [280, -18]];             // Rudolph mit roter Nase vorne
+  const sx = x + d * 30 * m;
+  deer.forEach(([ox, oy], n) => {
+    const rx = x + d * ox * m, ry = y + oy * m + 4 * m * Math.sin(gallop + n);
+    c.line([[sx, y - 4 * m], [rx - d * 10 * m, ry]], { fill: "#7A4A1E", width: Math.max(1, 1.2 * s) });   // Zügel
+    drawReindeer(c, rx, ry, d, m, gallop + n * 0.8, n === deer.length - 1);
+  });
+  drawSleigh(c, x, y, d, m);
+}
+
+function drawReindeer(c, x, y, d, m, phase, rudolph) {
+  const body = "#8B5A2B";
+  [-9, -5, 6, 10].forEach((off, j) => {                                 // Beine im Galopp
+    const sw = Math.sin(phase + j * 1.6) * 7 * m;
+    c.line([[x + d * off * m, y + 4 * m], [x + d * off * m + d * sw, y + 15 * m]], { fill: "#5E3A17", width: Math.max(1, 2.2 * m) });
+  });
+  c.oval(x - 14 * m, y - 6 * m, x + 14 * m, y + 7 * m, { fill: body });
+  const hx = x + d * 16 * m, hy = y - 9 * m;
+  c.line([[x + d * 10 * m, y - 2 * m], [hx, hy]], { fill: body, width: Math.max(1, 6 * m) });   // Hals
+  c.oval(hx - 6 * m, hy - 5 * m, hx + 6 * m, hy + 4 * m, { fill: body });
+  for (const a of [-1, 1]) {                                            // Geweih
+    const bx = hx - d * 2 * m + a * 2 * m;
+    c.line([[bx, hy - 4 * m], [bx - d * 4 * m, hy - 14 * m]], { fill: "#C9A26B", width: Math.max(1, 1.6 * m) });
+    c.line([[bx - d * 2 * m, hy - 9 * m], [bx + d * 3 * m, hy - 13 * m]], { fill: "#C9A26B", width: Math.max(1, 1.4 * m) });
+  }
+  const nx = hx + d * 6 * m;
+  if (rudolph) c.oval(nx - 3.5 * m, hy - 2 * m, nx + 3.5 * m, hy + 5 * m, { fill: "#FF2A2A", outline: "#FFB0B0" });
+  else c.oval(nx - 2 * m, hy, nx + 2 * m, hy + 3 * m, { fill: "#2A1A0A" });
+}
+
+function drawSleigh(c, x, y, d, m) {
+  c.line([[x - d * 34 * m, y + 16 * m], [x + d * 30 * m, y + 16 * m], [x + d * 38 * m, y + 8 * m]],   // Kufen
+    { fill: "#E8B830", width: Math.max(1, 3 * m), cap: "round" });
+  // Sack mit Geschenken, Weihnachtsmann, Schlitten
+  c.oval(x - d * 34 * m - 13 * m, y - 22 * m, x - d * 34 * m + 13 * m, y + 2 * m, { fill: "#8A5A2E" });
+  c.rect(x - d * 30 * m - 4 * m, y - 26 * m, x - d * 30 * m + 6 * m, y - 18 * m, "#3BAA5C");
+  c.oval(x - d * 6 * m - 9 * m, y - 24 * m, x - d * 6 * m + 9 * m, y - 2 * m, { fill: "#D62828" });
+  const hx = x - d * 4 * m, hy = y - 30 * m;
+  c.oval(hx - 6 * m, hy - 6 * m, hx + 6 * m, hy + 6 * m, { fill: "#F6CBA8" });
+  c.oval(hx - 6 * m + d * 2 * m, hy, hx + 6 * m + d * 2 * m, hy + 9 * m, { fill: "white" });
+  c.polygon([[hx - 7 * m, hy - 3 * m], [hx + 7 * m, hy - 3 * m], [hx - d * 9 * m, hy - 15 * m]], { fill: "#D62828" });
+  c.oval(hx - d * 9 * m - 3 * m, hy - 18 * m, hx - d * 9 * m + 3 * m, hy - 12 * m, { fill: "white" });
+  c.polygon([[x - d * 30 * m, y - 8 * m], [x + d * 24 * m, y - 8 * m], [x + d * 32 * m, y - 18 * m],
+    [x + d * 28 * m, y + 12 * m], [x - d * 26 * m, y + 12 * m]], { fill: "#B3121F" });
+  c.line([[x - d * 28 * m, y - 2 * m], [x + d * 26 * m, y - 2 * m]], { fill: "#E8B830", width: Math.max(1, 2 * m) });
+}
+
+
 function drawCockpit(ride, c, w, h) {
   const app = ride.app, s = app.s, st = app.data.stations;
   const line = ride.line, kind = ride.kind, stops = ride.stops;
@@ -3156,6 +3368,7 @@ function drawCockpit(ride, c, w, h) {
   if (ride.washing) drawWash(ride, c, app, wx1, wy1, wx2, wy2, ride.washTime);
   else {
     drawScene(ride, c, app, wx1, wy1, wx2, wy2);
+    drawWeather(ride, c, app, wx1, wy1, wx2, wy2);
     if (kind === "faehre" && !ride.depot) drawSeaBadge(c, app, wx1 + 30 * s, wy1 + 26 * s, ride.sea());
   }
 
@@ -3165,8 +3378,14 @@ function drawCockpit(ride, c, w, h) {
   c.rect(wx2, 0, w, h, frame);
   c.roundRect(wx1 - 10 * s, wy1 - 10 * s, wx2 + 10 * s, wy2 + 10 * s, 30 * s, { outline: frame, width: 22 * s });
   c.rect(0, topH - 8 * s, w, topH - 2 * s, accent);
-  // Scheibenwischer (beim Trocknen in der Waschanlage bewegt er sich)
-  if (!(ride.washing && washPhase(ride.washTime) === "Trocknen")) c.line([[wx1 + (wx2 - wx1) * 0.32, wy2 - 6 * s], [wx1 + (wx2 - wx1) * 0.12, wy2 - 70 * s]], { fill: "#1B1E23", width: Math.max(2, 5 * s), cap: "round" });
+  // Scheibenwischer (beim Trocknen in der Waschanlage bewegt er sich, bei Regen und Schnee wischt er hin und her)
+  if (!(ride.washing && washPhase(ride.washTime) === "Trocknen")) {
+    const bx = wx1 + (wx2 - wx1) * 0.32, by = wy2 - 6 * s;
+    const length = Math.hypot((wx2 - wx1) * 0.2, 64 * s), rest = Math.atan2(-64 * s, -(wx2 - wx1) * 0.2);
+    let ang = rest;
+    if (ride.weather !== "klar" && outdoors(ride)) ang = rest + 1.9 * (0.5 - 0.5 * Math.cos(now() * (ride.weather === "gewitter" ? 3.2 : 2.2)));
+    c.line([[bx, by], [bx + length * Math.cos(ang), by + length * Math.sin(ang)]], { fill: "#1B1E23", width: Math.max(2, 5 * s), cap: "round" });
+  }
 
   // --- Zielanzeige an der Decke ---
   const dx1 = 220 * s, dx2 = w - 220 * s, dy1 = 12 * s, dy2 = topH - 20 * s;
@@ -6481,6 +6700,7 @@ class App {
     this.maps = {};
     this.timeCache = new Map();
     this.settings = this.loadSettings();
+    this.today = new Date();   // für Weihnachtsschlitten und Silvester-Feuerwerk im Cockpit
     this.cockpit = false;    // Cockpit-Ansicht beim Fahren (Taste F), bleibt beim Umsteigen erhalten
     this.journey = null;     // geplante Fahrt („Fahrt nach …“), die gerade abgefahren wird
     this.sound = new SoundPlayer();

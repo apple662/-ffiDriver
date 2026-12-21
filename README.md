@@ -211,6 +211,26 @@ Alles andere ist ins Cockpit eingebaut:
 Alle Tasten funktionieren genauso wie in der normalen Ansicht. Die gewählte
 Ansicht bleibt beim Umsteigen erhalten.
 
+### Wetter, Weihnachten und Silvester
+
+Bei jeder Fahrt wird das **Wetter** ausgelost:
+- meist ist es klar,
+- manchmal **regnet** es: grauer Himmel, Regenstreifen vor der Scheibe, und
+  der **Scheibenwischer** wischt hin und her,
+- bei **Gewitter** ist der Himmel dunkel, es regnet stärker, und ab und zu
+  zuckt ein **Blitz**,
+- bei **Schnee** fallen Flocken, im Fahren schneller.
+
+Das Wetter passt zur Jahreszeit: Schnee nur von November bis März (im
+Winter oft), Gewitter vor allem im Sommer. Im Tunnel bleibt es trocken.
+
+**Vom 20. bis 27. Dezember** fliegt ab und zu der **Weihnachtsmann** mit
+seinem Rentierschlitten (Rudolph mit roter Nase vorneweg) über den Himmel,
+und beim Einsteigen heißt es „Frohe Weihnachten!“. **Vom 30. Dezember bis
+1. Januar** gibt es bei vielen Fahrten einen Abendhimmel mit Sternen und
+**Feuerwerk**: Raketen steigen auf und zerplatzen in bunte Sterne. Dazu
+heißt es „Guten Rutsch!“ bzw. „Frohes neues Jahr!“.
+
 ## Bus Brandenburg
 
 Eine eigene Kategorie, getrennt von den Berliner Bussen: alle Buslinien in

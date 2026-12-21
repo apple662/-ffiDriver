@@ -9,6 +9,7 @@ python.org). Die Fahrplandaten liegen offline in ``data/berlin_lines.json``.
 """
 
 import collections
+import datetime
 import heapq
 import json
 import math
@@ -1412,6 +1413,11 @@ class RideScreen(Screen):
         self.speed = 0.0        # 0…1 für den Tacho
         self.door = None        # offene Türen mit Blick in den Innenraum (Taste Ö)
         self.door_count = 0
+        self.weather, self.fireworks = roll_weather(app.today)   # Wetter im Cockpit, je Fahrt neu
+        greet = {"weihnachten": "Frohe Weihnachten!",
+                 "silvester": "Frohes neues Jahr!" if app.today.month == 1 else "Guten Rutsch!"}.get(holiday(app.today))
+        if greet and not self.line.get("planned"):
+            self.message = ("Einsteigen, bitte! " + greet, time.monotonic() + 3.0)
         rng = random.Random(self.line["name"])
         self.riders = [{"look": random_look(rng), "slot": i} for i in rng.sample(range(len(SLOTS)), 3)]
 
@@ -1741,6 +1747,8 @@ class RideScreen(Screen):
             moving = True
         if self.kind == "faehre" and self.cockpit and not self.depot and self.sea() > 0.05:
             moving = True                               # Wellen und Schaukeln laufen weiter, auch im Stand
+        if self.cockpit and weather_active(self):
+            moving = True                               # Regen, Schnee, Schlitten und Feuerwerk bewegen sich
         return moving or time.monotonic() < self.message[1]
 
     def say(self, text, seconds=1.6):
@@ -2394,10 +2402,11 @@ def draw_scene(ride, c, app, x1, y1, x2, y2):
     hy = sc.hy
 
     # --- Himmel und Boden ---
-    sky = ["#6FB6EA", "#82C0EE", "#96CAF1", "#AAD4F4", "#BFDFF6", "#D4EAF9"]
+    sky = sky_colors(ride)
     band = (hy - y1) / len(sky)
     for i, col in enumerate(sky):
         c.create_rectangle(x1, y1 + i * band, x2, y1 + (i + 1) * band + 1, fill=col, outline="")
+    draw_sky_extras(ride, c, app, x1, y1, x2, hy)
     c.create_rectangle(x1, hy, x2, y2, fill="#B3AEA4", outline="")
     for k in range(14):                                         # Häuser am Horizont
         bx = x1 + (x2 - x1) * k / 14
@@ -2555,10 +2564,11 @@ def draw_water_scene(ride, c, app, x1, y1, x2, y2):
         return sea * (0.32 * (1 + math.sin(zz * 0.55 + X * 0.18)) + 0.12 * (1 + math.sin(zz * 1.3 - X * 0.5 + 2.0)))
 
     # --- Himmel, Wald am anderen Ende des Sees, Wasser ---
-    sky = ["#6FB6EA", "#82C0EE", "#96CAF1", "#AAD4F4", "#BFDFF6", "#D4EAF9"]
+    sky = sky_colors(ride)
     band = (hy - y1) / len(sky)
     for i, col in enumerate(sky):
         c.create_rectangle(x1, y1 + i * band, x2, y1 + (i + 1) * band + 1, fill=col, outline="")
+    draw_sky_extras(ride, c, app, x1, y1, x2, hy)
     pts = [(x1, hy + 1)]
     for k in range(25):
         pts.append((x1 + W * k / 24, hy - (0.025 + 0.03 * rnd(k, 15)) * H))
@@ -2740,10 +2750,11 @@ def draw_country_scene(ride, c, app, x1, y1, x2, y2):
     W, H = x2 - x1, y2 - y1
 
     # --- Himmel, Windräder und Wald am Horizont ---
-    sky = ["#6FB6EA", "#82C0EE", "#96CAF1", "#AAD4F4", "#BFDFF6", "#D4EAF9"]
+    sky = sky_colors(ride)
     band = (hy - y1) / len(sky)
     for i, col in enumerate(sky):
         c.create_rectangle(x1, y1 + i * band, x2, y1 + (i + 1) * band + 1, fill=col, outline="")
+    draw_sky_extras(ride, c, app, x1, y1, x2, hy)
     turn = time.monotonic() * 1.5
     for k in range(6):
         fx = (0.1 + 0.19 * k + 0.05 * rnd(k, 200) - cam * 0.0004) % 1.2 - 0.1
@@ -2913,10 +2924,11 @@ def draw_rail_scene(ride, c, app, x1, y1, x2, y2):
         return levels[max(0, min(n - 1, k))]
 
     # Himmel, Wiese und Hügel – im Tunnel verdecken Wände und Decke alles davon
-    sky = ["#6FB6EA", "#82C0EE", "#96CAF1", "#AAD4F4", "#BFDFF6", "#D4EAF9"]
+    sky = sky_colors(ride)
     band = (hy - y1) / len(sky)
     for i, col in enumerate(sky):
         c.create_rectangle(x1, y1 + i * band, x2, y1 + (i + 1) * band + 1, fill=col, outline="")
+    draw_sky_extras(ride, c, app, x1, y1, x2, hy)
     c.create_rectangle(x1, hy, x2, y2, fill="#86B86A", outline="")
     pts = [(x1, hy)]
     for k in range(13):
@@ -3343,6 +3355,246 @@ def draw_sea_badge(c, app, x, y, amp):
     c.create_text(x + 56 * s, y + 20 * s, text=text, anchor="w", font=f, fill=LED)
 
 
+# --------------------------------------------------------------------------
+# Wetter und Feiertage im Cockpit: Regen, Gewitter, Schnee; Weihnachtsschlitten (20.–27.12.) und Feuerwerk
+# (30.12.–1.1.). Das Wetter wird je Fahrt ausgelost.
+# --------------------------------------------------------------------------
+
+SKY = ["#6FB6EA", "#82C0EE", "#96CAF1", "#AAD4F4", "#BFDFF6", "#D4EAF9"]
+DUSK_SKY = ["#121A3A", "#1C2650", "#2C3666", "#4A4676", "#7A587A", "#B8746A"]   # Abendhimmel für das Feuerwerk
+WEATHERS = ["klar", "regen", "gewitter", "schnee"]
+WEATHER_TINT = {"regen": ("#8A939E", 0.6), "gewitter": ("#4E5561", 0.75), "schnee": ("#D5DAE0", 0.7)}
+FIREWORK_COLORS = ["#FF4D4D", "#FFD84D", "#4DD2FF", "#7CFF6B", "#FF7AE6", "#FFFFFF", "#FF9A3C"]
+
+
+def weather_weights(month):
+    """Wahrscheinlichkeiten für klar, Regen, Gewitter, Schnee je Monat (Schnee nur im Winter, Gewitter im Sommer)."""
+    if month in (12, 1, 2):
+        return [4.0, 1.6, 0.2, 2.6]
+    if month in (3, 11):
+        return [4.5, 2.2, 0.3, 0.9]
+    if month in (6, 7, 8):
+        return [5.0, 1.6, 1.5, 0.0]
+    return [5.0, 2.0, 0.7, 0.0]
+
+
+def holiday(today):
+    """'weihnachten' vom 20. bis 27.12., 'silvester' vom 30.12. bis 1.1., sonst None."""
+    md = (today.month, today.day)
+    if (12, 20) <= md <= (12, 27):
+        return "weihnachten"
+    if md >= (12, 30) or md == (1, 1):
+        return "silvester"
+    return None
+
+
+def roll_weather(today, rng=random):
+    """Wetter und Feuerwerk für eine Fahrt auslosen: (Wetter, Feuerwerk ja/nein)."""
+    weather = rng.choices(WEATHERS, weights=weather_weights(today.month))[0]
+    fireworks = holiday(today) == "silvester" and rng.random() < 0.6
+    if fireworks and weather in ("regen", "gewitter"):
+        weather = "klar"                                # Silvester-Feuerwerk nur bei trockenem Wetter
+    return weather, fireworks
+
+
+def sky_colors(ride):
+    """Himmelsfarben (oben → Horizont) je nach Wetter; beim Silvester-Feuerwerk Abendhimmel."""
+    if getattr(ride, "fireworks", False):
+        return DUSK_SKY
+    tint_ = WEATHER_TINT.get(getattr(ride, "weather", "klar"))
+    return [mix(col, tint_[0], tint_[1]) for col in SKY] if tint_ else SKY
+
+
+def outdoors(ride):
+    """Sieht man gerade den Himmel? (nicht im Tunnel und nicht in der Waschanlage)"""
+    if ride.washing:
+        return False
+    if ride.kind in ("sbahn", "ubahn", "regio", "ice"):
+        lv = ride.levels
+        k = len(lv) - 1 if ride.depot else max(0, min(len(lv) - 1, math.floor(ride.pos + 0.5)))
+        return lv[k] != "tunnel"
+    return True
+
+
+def weather_active(ride):
+    """Muss das Cockpit dauernd neu gezeichnet werden (fallender Regen, Schlitten, Feuerwerk)?"""
+    return (ride.weather != "klar" or ride.fireworks or holiday(ride.app.today) == "weihnachten") and outdoors(ride)
+
+
+def draw_sky_extras(ride, c, app, x1, y1, x2, hy, now=None):
+    """Was am Himmel passiert (gleich nach dem Himmel gezeichnet, also hinter Bäumen und Häusern):
+    Blitze, Weihnachtsschlitten, Sterne und Feuerwerk."""
+    if not getattr(ride, "cockpit", False) or not hasattr(ride, "weather"):
+        return
+    s = app.s
+    now = time.monotonic() if now is None else now
+    if ride.fireworks:
+        for k in range(40):                                  # Sterne am Abendhimmel
+            sx, sy = x1 + (x2 - x1) * rnd(k, 350), y1 + (hy - y1) * 0.55 * rnd(k, 351)
+            r = (0.8 + 1.2 * rnd(k, 352)) * s
+            c.create_oval(sx - r, sy - r, sx + r, sy + r, fill="#FFF6D0", outline="")
+        draw_fireworks(c, s, x1, y1, x2, hy, now)
+    if ride.weather == "gewitter":
+        draw_lightning(c, s, x1, y1, x2, hy, now)
+    if holiday(app.today) == "weihnachten":
+        draw_sleigh_flight(c, s, x1, y1, x2, hy, now)
+
+
+def draw_weather(ride, c, app, x1, y1, x2, y2, now=None):
+    """Regen oder Schnee vor der Scheibe (über der ganzen Landschaft im Fenster)."""
+    if not outdoors(ride):
+        return
+    s = app.s
+    now = time.monotonic() if now is None else now
+    W, H = x2 - x1, y2 - y1
+    w = ride.weather
+    if w in ("regen", "gewitter"):
+        storm = w == "gewitter"
+        n, L = (130 if storm else 80), H * (0.06 if storm else 0.045)
+        slant = (0.15 + 0.35 * ride.speed) * (1.5 if storm else 1.0)
+        for i in range(n):
+            fall = H * (1.3 + 0.7 * rnd(i, 301))
+            y = y1 + (rnd(i, 302) * (H + L) + now * fall) % (H + L)
+            x = x1 + (rnd(i, 303) * W + now * W * 0.04 * slant) % W
+            c.create_line(x, y - L, x - slant * L, y, fill="#DCE6F0" if i % 3 else "#B9C8D8", width=max(1, 1.4 * s))
+    elif w == "schnee":
+        for i in range(120):
+            r = (1.6 + 2.6 * rnd(i, 311)) * s
+            fall = H * (0.12 + 0.14 * rnd(i, 312)) * (1 + 0.8 * ride.speed)
+            y = y1 + (rnd(i, 313) * (H + 2 * r) + now * fall) % (H + 2 * r) - r
+            x = x1 + (rnd(i, 314) * W + 18 * s * math.sin(now * (0.8 + rnd(i, 315)) + i)) % W
+            c.create_oval(x - r, y - r, x + r, y + r, fill="white", outline="")
+
+
+def draw_lightning(c, s, x1, y1, x2, hy, now):
+    """Ab und zu ein Blitz am Himmel (kurz, zackig)."""
+    period = 5.3
+    k = math.floor(now / period)
+    t = now - k * period
+    if rnd(k, 320) > 0.75 or not (0.0 <= t < 0.32) or (0.1 < t < 0.16):   # flackert kurz
+        return
+    W = x2 - x1
+    x, y = x1 + W * (0.15 + 0.7 * rnd(k, 321)), y1
+    pts = [(x, y)]
+    steps = 7
+    for j in range(1, steps + 1):
+        y = y1 + (hy - y1) * 0.95 * j / steps
+        x += (rnd(k * 10 + j, 322) - 0.5) * W * 0.07
+        pts.append((x, y))
+    flat = [v for p in pts for v in p]
+    c.create_line(flat, fill="#FFF3A8", width=max(3, 9 * s), capstyle="round", joinstyle="round")
+    c.create_line(flat, fill="white", width=max(1, 3 * s), capstyle="round", joinstyle="round")
+
+
+def draw_fireworks(c, s, x1, y1, x2, hy, now):
+    """Silvester: Raketen steigen auf und zerplatzen in bunte Sterne."""
+    W = x2 - x1
+    slot = 0.55
+    cur = math.floor(now / slot)
+    for j in range(cur - 5, cur + 1):
+        if rnd(j, 330) > 0.7:
+            continue
+        t0 = j * slot + rnd(j, 331) * 0.4
+        age = now - t0
+        bx = x1 + W * (0.1 + 0.8 * rnd(j, 332))
+        by = y1 + (hy - y1) * (0.2 + 0.3 * rnd(j, 333))
+        color = FIREWORK_COLORS[int(rnd(j, 334) * len(FIREWORK_COLORS))]
+        rise = 0.7
+        if 0 <= age < rise:                                      # Rakete mit Funkenschweif
+            f = age / rise
+            ry = hy + (by - hy) * (1 - (1 - f) ** 2)
+            c.create_line(bx, ry, bx, ry + 22 * s, fill="#FFD27A", width=max(1, 2 * s))
+            c.create_oval(bx - 2.5 * s, ry - 2.5 * s, bx + 2.5 * s, ry + 2.5 * s, fill="white", outline="")
+        elif rise <= age < rise + 1.8:                           # Explosion: Sterne fliegen auseinander und sinken
+            a = age - rise
+            R = (hy - y1) * (0.2 + 0.14 * rnd(j, 335)) * (1 - math.exp(-3.5 * a))
+            fade = a / 1.8
+            col = mix(color, "#1C2650", fade ** 1.5)
+            n = 26
+            size = max(1.0, (3.6 - 2.4 * fade) * s)
+            for q in range(n):
+                ang = 2 * math.pi * q / n + rnd(j, 336)
+                px = bx + math.cos(ang) * R
+                py = by + math.sin(ang) * R + (hy - y1) * 0.12 * a * a
+                c.create_oval(px - size, py - size, px + size, py + size, fill=col, outline="")
+                if a < 0.6:                                      # kurze Leuchtspur zur Mitte
+                    c.create_line(px, py, bx + math.cos(ang) * R * 0.75, by + math.sin(ang) * R * 0.75
+                                  + (hy - y1) * 0.12 * a * a, fill=col, width=max(1, 1.2 * s))
+
+
+def draw_sleigh_flight(c, s, x1, y1, x2, hy, now):
+    """20.–27.12.: Ab und zu fliegt der Weihnachtsmann mit seinem Rentierschlitten über den Himmel."""
+    period, dur = 24.0, 8.0
+    k = math.floor(now / period)
+    t = now - k * period - 2.0
+    if rnd(k, 340) > 0.8 or not (0 <= t < dur):
+        return
+    W = x2 - x1
+    d = 1 if rnd(k, 341) < 0.5 else -1                         # von links nach rechts oder umgekehrt
+    m = 0.75 * s                                                # Größe
+    span = 330 * m
+    f = t / dur
+    x = (x1 - span if d > 0 else x2 + span) + d * (W + 2 * span) * f
+    y = y1 + (hy - y1) * (0.22 + 0.25 * rnd(k, 342)) + 14 * s * math.sin(t * 2.2) - (hy - y1) * 0.12 * f
+    gallop = t * 9
+    # Sternenstaub hinter dem Schlitten
+    for q in range(14):
+        tx = x - d * (40 + q * 16) * m
+        ty = y + 10 * m + math.sin(q * 1.7 + t * 4) * 6 * m
+        r = (2.6 - q * 0.15) * m
+        if r > 0.3:
+            c.create_oval(tx - r, ty - r, tx + r, ty + r, fill="#FFE27A" if q % 2 else "white", outline="")
+    # Rentiere: zwei Paare vor dem Schlitten, Rudolph mit roter Nase vorne
+    deer = [(70, 0), (140, -6), (210, -12), (280, -18)]
+    sx = x + d * 30 * m
+    for n, (ox, oy) in enumerate(deer):
+        rx, ry = x + d * ox * m, y + oy * m + 4 * m * math.sin(gallop + n)
+        c.create_line(sx, y - 4 * m, rx - d * 10 * m, ry, fill="#7A4A1E", width=max(1, 1.2 * s))   # Zügel
+        draw_reindeer(c, rx, ry, d, m, gallop + n * 0.8, n == len(deer) - 1)
+    draw_sleigh(c, x, y, d, m)
+
+
+def draw_reindeer(c, x, y, d, m, phase, rudolph):
+    body = "#8B5A2B"
+    for j, off in enumerate((-9, -5, 6, 10)):                   # Beine im Galopp
+        sw = math.sin(phase + j * 1.6) * 7 * m
+        c.create_line(x + d * off * m, y + 4 * m, x + d * off * m + d * sw, y + 15 * m, fill="#5E3A17",
+                      width=max(1, 2.2 * m))
+    c.create_oval(x - 14 * m, y - 6 * m, x + 14 * m, y + 7 * m, fill=body, outline="")
+    hx, hy_ = x + d * 16 * m, y - 9 * m
+    c.create_line(x + d * 10 * m, y - 2 * m, hx, hy_, fill=body, width=max(1, 6 * m))   # Hals
+    c.create_oval(hx - 6 * m, hy_ - 5 * m, hx + 6 * m, hy_ + 4 * m, fill=body, outline="")
+    for a in (-1, 1):                                              # Geweih
+        bx = hx - d * 2 * m + a * 2 * m
+        c.create_line(bx, hy_ - 4 * m, bx - d * 4 * m, hy_ - 14 * m, fill="#C9A26B", width=max(1, 1.6 * m))
+        c.create_line(bx - d * 2 * m, hy_ - 9 * m, bx + d * 3 * m, hy_ - 13 * m, fill="#C9A26B", width=max(1, 1.4 * m))
+    nx = hx + d * 6 * m
+    if rudolph:
+        c.create_oval(nx - 3.5 * m, hy_ - 2 * m, nx + 3.5 * m, hy_ + 5 * m, fill="#FF2A2A", outline="#FFB0B0")
+    else:
+        c.create_oval(nx - 2 * m, hy_, nx + 2 * m, hy_ + 3 * m, fill="#2A1A0A", outline="")
+
+
+def draw_sleigh(c, x, y, d, m):
+    # Kufen
+    c.create_line(x - d * 34 * m, y + 16 * m, x + d * 30 * m, y + 16 * m, x + d * 38 * m, y + 8 * m,
+                  fill="#E8B830", width=max(1, 3 * m), capstyle="round")
+    # Sack mit Geschenken, Weihnachtsmann, Schlitten
+    c.create_oval(x - d * 34 * m - 13 * m, y - 22 * m, x - d * 34 * m + 13 * m, y + 2 * m, fill="#8A5A2E", outline="")
+    c.create_rectangle(x - d * 30 * m - 4 * m, y - 26 * m, x - d * 30 * m + 6 * m, y - 18 * m, fill="#3BAA5C",
+                       outline="")
+    c.create_oval(x - d * 6 * m - 9 * m, y - 24 * m, x - d * 6 * m + 9 * m, y - 2 * m, fill="#D62828", outline="")
+    hx, hyy = x - d * 4 * m, y - 30 * m
+    c.create_oval(hx - 6 * m, hyy - 6 * m, hx + 6 * m, hyy + 6 * m, fill="#F6CBA8", outline="")
+    c.create_oval(hx - 6 * m + d * 2 * m, hyy, hx + 6 * m + d * 2 * m, hyy + 9 * m, fill="white", outline="")
+    c.create_polygon(hx - 7 * m, hyy - 3 * m, hx + 7 * m, hyy - 3 * m, hx - d * 9 * m, hyy - 15 * m,
+                     fill="#D62828", outline="")
+    c.create_oval(hx - d * 9 * m - 3 * m, hyy - 18 * m, hx - d * 9 * m + 3 * m, hyy - 12 * m, fill="white", outline="")
+    c.create_polygon(x - d * 30 * m, y - 8 * m, x + d * 24 * m, y - 8 * m, x + d * 32 * m, y - 18 * m,
+                     x + d * 28 * m, y + 12 * m, x - d * 26 * m, y + 12 * m, fill="#B3121F", outline="")
+    c.create_line(x - d * 28 * m, y - 2 * m, x + d * 26 * m, y - 2 * m, fill="#E8B830", width=max(1, 2 * m))
+
+
 def draw_cockpit(ride, c, w, h):
     """Führerstand: Fenster mit Strecke, Zielanzeige oben, Armaturenbrett mit Knöpfen unten."""
     app, s = ride.app, ride.app.s
@@ -3361,6 +3613,7 @@ def draw_cockpit(ride, c, w, h):
         draw_wash(ride, c, app, wx1, wy1, wx2, wy2, ride.wash_time)
     else:
         draw_scene(ride, c, app, wx1, wy1, wx2, wy2)
+        draw_weather(ride, c, app, wx1, wy1, wx2, wy2)
         if ride.kind == "faehre" and not ride.depot:
             draw_sea_badge(c, app, wx1 + 30 * s, wy1 + 26 * s, ride.sea())
 
@@ -3371,8 +3624,14 @@ def draw_cockpit(ride, c, w, h):
     round_rect(c, wx1 - 10 * s, wy1 - 10 * s, wx2 + 10 * s, wy2 + 10 * s, 30 * s, fill="", outline=frame, width=22 * s)
     c.create_rectangle(0, top_h - 8 * s, w, top_h - 2 * s, fill=accent, outline="")
     # Scheibenwischer (beim Trocknen in der Waschanlage bewegt er sich)
+    # und bei Regen und Schnee wischt er hin und her
     if not (ride.washing and wash_phase(ride.wash_time) == "Trocknen"):
-        c.create_line(wx1 + (wx2 - wx1) * 0.32, wy2 - 6 * s, wx1 + (wx2 - wx1) * 0.12, wy2 - 70 * s, fill="#1B1E23",
+        bx, by = wx1 + (wx2 - wx1) * 0.32, wy2 - 6 * s
+        length, rest = math.hypot((wx2 - wx1) * 0.2, 64 * s), math.atan2(-64 * s, -(wx2 - wx1) * 0.2)
+        ang = rest
+        if ride.weather != "klar" and outdoors(ride):
+            ang = rest + 1.9 * (0.5 - 0.5 * math.cos(time.monotonic() * (3.2 if ride.weather == "gewitter" else 2.2)))
+        c.create_line(bx, by, bx + length * math.cos(ang), by + length * math.sin(ang), fill="#1B1E23",
                       width=max(2, 5 * s), capstyle="round")
 
     # --- Zielanzeige an der Decke ---
@@ -6948,6 +7207,7 @@ class App:
         self.maps = {}
         self.time_cache = {}
         self.settings = self.load_settings()
+        self.today = datetime.date.today()   # für Weihnachtsschlitten und Silvester-Feuerwerk im Cockpit
         self.cockpit = False    # Cockpit-Ansicht beim Fahren (Taste F), bleibt beim Umsteigen erhalten
         self.journey = None     # geplante Fahrt („Fahrt nach …“), die gerade abgefahren wird
         self.sound = SoundPlayer()
