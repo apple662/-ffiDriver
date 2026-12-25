@@ -1436,6 +1436,20 @@ class RideScreen extends Screen {
   /** Bei „Fahrzeit wie in echt“ unterwegs: [Abschnitt, vorwärts?, Zeitanteil 0…1, Dauer in s], sonst null.
    *  Die Position folgt einer weichen Kurve (anfahren, fahren, bremsen); der Zeitanteil wird aus der Position
    *  zurückgerechnet, so braucht es keinen eigenen Zustand. */
+  /** Lage der Stationen in der Cockpit-Szene (bei „Fahrzeit wie in echt“ so lang wie in echt). */
+  get track() {
+    const rt = this.app.realTime();
+    const key = [this.direction, this.stops.length, this.stops[0], rt, this.line.name].join("|");
+    if (this.trackKey !== key) {
+      const n = this.stops.length, lengths = [];
+      const v = VMAX[this.kind] / 3.6 * RT_CRUISE;          // m/s im Mittel, passend zum Tacho
+      for (let i = 0; i < n - 1; i++) lengths.push(rt ? Math.max(SEG, v * this.segmentSeconds(i)) : SEG);
+      this.trackCache = new Track(lengths);
+      this.trackKey = key;
+    }
+    return this.trackCache;
+  }
+
   rtState() {
     if (!this.app.realTime() || this.depot || this.washing) return null;
     const n = this.stops.length, d = this.target - this.pos;
@@ -2125,6 +2139,40 @@ class RideScreen extends Screen {
 const SEG = 60;               // so viele Meter liegen in der Szene zwischen zwei Stationen
 const CAM_H = 2.4;            // Augenhöhe des Fahrers über den Schienen bzw. der Straße
 const Z_NEAR = 1.2, Z_FAR = 140;
+const RT_CRUISE = 0.92 * 2 / 3;   // mittleres Tempo eines Abschnitts bei „Fahrzeit wie in echt“, als Anteil der Höchstgeschw.
+
+/** Wo die Stationen in der Szene liegen (Meter vom ersten Bahnhof). Normal alle SEG Meter; bei „Fahrzeit wie in
+ *  echt“ so weit auseinander, wie das Fahrzeug in der Fahrzeit mit dem Tempo am Tacho kommt – dann zieht die
+ *  Landschaft so schnell vorbei, wie der Tacho anzeigt. */
+class Track {
+  constructor(lengths) {
+    this.z = [0];
+    for (const length of lengths) this.z.push(this.z[this.z.length - 1] + length);
+  }
+  /** Lage von Station k; vor der ersten und hinter der letzten (Betriebshof) im Abstand SEG. */
+  station(k) {
+    const n = this.z.length - 1;
+    if (k <= 0) return k * SEG;
+    if (k >= n) return this.z[n] + (k - n) * SEG;
+    return this.z[k];
+  }
+  /** Lage einer Position zwischen den Stationen (pos in Stationen). */
+  at(pos) {
+    const i = Math.floor(pos), a = this.station(i);
+    return a + (pos - i) * (this.station(i + 1) - a);
+  }
+  /** Umkehrung von at: Position (in Stationen) an der Stelle z. */
+  posOf(z) {
+    const n = this.z.length - 1;
+    if (z <= 0) return z / SEG;
+    if (z >= this.z[n]) return n + (z - this.z[n]) / SEG;
+    let lo = 0, hi = n;                                   // letzte Station mit z[i] <= z
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (this.z[m] <= z) lo = m; else hi = m; }
+    return lo + (z - this.z[lo]) / (this.z[lo + 1] - this.z[lo]);
+  }
+  /** Grenze zwischen dem Abschnitt von Station k − 1 und dem von Station k (in der Mitte dazwischen). */
+  mid(k) { return (this.station(k - 1) + this.station(k)) / 2; }
+}
 const SOUND_OF = { bbus: "bus" };   // Verkehrsmittel ohne eigenen Türton
 const VMAX = { sbahn: 100, ubahn: 70, tram: 60, bus: 50, regio: 160, ice: 300, faehre: 25, bbus: 80 };   // km/h am Tacho
 const COCKPIT_SPEED = 0.7;    // höchstes Tempo in Stationen pro Sekunde – ca. 1,5 s von Station zu Station
@@ -2165,15 +2213,17 @@ function trackHeadings(coords, stops) {
 }
 
 /** Seitlicher Versatz der Strecke (m) alle BEND_STEP Meter vor dem Fahrzeug, von der Kamera aus gesehen. */
-function trackBend(headings, pos) {
+function trackBend(headings, pos, track = null) {
   const n = headings.length;
   if (n < 2 || Math.max(...headings) - Math.min(...headings) < 1e-3) return null;
   const heading = t => smoothAt(headings, t);        // weich in die Kurve hinein und wieder heraus
+  const z0 = track ? track.at(pos) : pos * SEG;
+  const ahead = track ? z => track.posOf(z0 + z) : z => pos + z / SEG;
   const h0 = heading(pos), out = [0];
   let x = 0, big = false;
   const steps = Math.floor((Z_FAR + 120) / BEND_STEP) + 1;
   for (let k = 1; k < steps; k++) {
-    const d = Math.max(-1.3, Math.min(1.3, heading(pos + (k - 0.5) * BEND_STEP / SEG) - h0));   // nicht weiter als bis zur Seite
+    const d = Math.max(-1.3, Math.min(1.3, heading(ahead((k - 0.5) * BEND_STEP)) - h0));   // nicht weiter als bis zur Seite
     x += Math.sin(d) * BEND_STEP;
     if (Math.abs(x) > 0.05) big = true;
     out.push(x);
@@ -2212,14 +2262,16 @@ function smoothAt(values, t) {
 
 /** Höhe der Strecke (m) alle BEND_STEP Meter vor dem Fahrzeug, von der Kamera aus gesehen. Die Kamera neigt sich
  *  mit der Steigung, auf der das Fahrzeug gerade steht – deshalb sieht man Kuppen und Senken, keine schiefe Welt. */
-function trackRise(heights, pos) {
+function trackRise(heights, pos, track = null) {
   if (heights.length < 2 || Math.max(...heights) - Math.min(...heights) < 1e-3) return null;
+  const z0 = track ? track.at(pos) : pos * SEG;
+  const ahead = track ? z => track.posOf(z0 + z) : z => pos + z / SEG;
   const h0 = smoothAt(heights, pos);
-  const slope = smoothAt(heights, pos + 0.5 / SEG) - smoothAt(heights, pos - 0.5 / SEG);
+  const slope = smoothAt(heights, ahead(0.5)) - smoothAt(heights, ahead(-0.5));
   const out = [];
   let big = false;
   for (let k = 0; k <= Math.floor((Z_FAR + 120) / BEND_STEP); k++) {
-    const z = k * BEND_STEP, v = smoothAt(heights, pos + z / SEG) - h0 - slope * z;
+    const z = k * BEND_STEP, v = smoothAt(heights, ahead(z)) - h0 - slope * z;
     if (Math.abs(v) > 0.05) big = true;
     out.push(v);
   }
@@ -2239,9 +2291,9 @@ class Scene {
     this.hy = y1 + (y2 - y1) * 0.42;
     this.f = (x2 - x1) * 0.75;
     // Kurve: seitlicher Versatz der Strecke je Entfernung (null = geradeaus)
-    this.bend = ride ? trackBend(ride.headings, ride.pos) : null;
+    this.bend = ride ? trackBend(ride.headings, ride.pos, ride.track) : null;
     // Hügel: Höhe der Strecke je Entfernung (null = eben)
-    this.rise = ride ? trackRise(ride.heights, ride.pos) : null;
+    this.rise = ride ? trackRise(ride.heights, ride.pos, ride.track) : null;
     this.camH = CAM_H;              // Augenhöhe; auf der Fähre hebt und senkt sie sich mit den Wellen
   }
   static table(b, Z) {
@@ -2403,7 +2455,7 @@ const ELEV = -7;    // so tief liegt die Straße unter einem Viadukt (das Gleis 
 function drawRailScene(ride, c, app, x1, y1, x2, y2) {
   const kind = ride.kind, st = app.data.stations, stops = ride.stops, n = stops.length;
   const levels = ride.levels;
-  const cam = ride.pos * SEG;
+  const cam = ride.track.at(ride.pos);
   const sc = new Scene(c, x1, y1, x2, y2, ride);
   const hy = sc.hy;
   const level = k => levels[Math.max(0, Math.min(n - 1, k))];
@@ -2419,15 +2471,16 @@ function drawRailScene(ride, c, app, x1, y1, x2, y2) {
   pts.push([x2, hy]);
   c.polygon(pts, { fill: "#6FA35C" });
 
-  const zd = n * SEG - cam;
+  const zd = ride.track.station(n) - cam;
   const zEnd = ride.depot ? zd + 30 : Z_FAR + 100;   // dahinter verdecken Prellbock und Erdwall bzw. Tunnelende alles
 
   // Abschnitte von hinten nach vorn
   const regions = [];
-  for (let k = Math.floor((cam + Z_NEAR + SEG / 2) / SEG); ; k++) {
-    const za = k * SEG - SEG / 2 - cam;
+  const tr = ride.track;
+  for (let k = Math.floor(tr.posOf(cam + Z_NEAR) + 0.5); ; k++) {
+    const za = tr.mid(k) - cam;
     if (za > Math.min(Z_FAR, zEnd)) break;
-    regions.push([k, za, Math.min(za + SEG, Z_FAR, zEnd), level(k)]);
+    regions.push([k, za, Math.min(tr.mid(k + 1) - cam, Z_FAR, zEnd), level(k)]);
   }
   for (let idx = regions.length - 1; idx >= 0; idx--) {
     const [k, za, zb, lv] = regions[idx];
@@ -2458,7 +2511,7 @@ function drawTransition(sc, z, far, near) {
 }
 
 function drawRailRegion(ride, c, app, sc, k, za, zb, lv, st, stops, afterGround) {
-  const s = app.s, kind = ride.kind, n = stops.length, cam = ride.pos * SEG;
+  const s = app.s, kind = ride.kind, n = stops.length, cam = ride.track.at(ride.pos);
   const tunnel = lv === "tunnel";
 
   /** Positionen [Index, Entfernung] von Dingen alle spacing Meter, nur in diesem Abschnitt. */
@@ -2527,7 +2580,7 @@ function drawRailRegion(ride, c, app, sc, k, za, zb, lv, st, stops, afterGround)
       items.push([z, () => { sc.front(-2.92, -2.68, 0, 6.3, z, "#5A5F66"); sc.front(-2.8, 0.2, 5.75, 5.95, z, "#5A5F66"); }]);
     }
   }
-  const zs = k * SEG - cam, inStation = k >= 0 && k < n;
+  const zs = ride.track.station(k) - cam, inStation = k >= 0 && k < n;
   if (tunnel) {
     for (const [, z] of periodic(8)) {
       if (inStation && Math.abs(z - zs) < 40) continue;          // in der Bahnhofshalle ist es ohnehin hell
@@ -2618,7 +2671,7 @@ const PIER_SIDE = "#6E5236";
  *  ein Anleger (Holzsteg) rechts, hinter der Endstation das Bootshaus. */
 function drawWaterScene(ride, c, app, x1, y1, x2, y2) {
   const s = app.s, st = app.data.stations, stops = ride.stops;
-  const cam = ride.pos * SEG;
+  const cam = ride.track.at(ride.pos);
   const sc = new Scene(c, x1, y1, x2, y2, ride);
   const W = x2 - x1, H = y2 - y1;
   // Seegang: das Boot nickt (der Horizont wandert auf und ab) und hebt und senkt sich
@@ -2680,7 +2733,7 @@ function drawWaterScene(ride, c, app, x1, y1, x2, y2) {
   // --- Bootshaus hinter der Endstation ---
   let zEnd = Z_FAR + 100;
   if (ride.depot) {
-    zEnd = stops.length * SEG - cam + 34;
+    zEnd = ride.track.station(stops.length) - cam + 34;
     drawBoathouse(c, app, sc, zEnd, blue);
   }
 
@@ -2737,7 +2790,7 @@ function drawWaterScene(ride, c, app, x1, y1, x2, y2) {
   // --- Anleger ---
   for (let i = Math.floor(ride.pos) - 1; i < Math.floor(ride.pos) + 3; i++) {
     if (i < 0 || i >= stops.length) continue;
-    const zs = i * SEG - cam, name = st[stops[i]];
+    const zs = ride.track.station(i) - cam, name = st[stops[i]];
     const za = zs - 12, zb = zs + 16;
     if (zb < Z_NEAR || za > Z_FAR) continue;
     items.push([zb, () => {
@@ -2798,7 +2851,7 @@ const FIELDS = ["#E8D44D", "#9CC17F", "#B39A6B", "#D9C27A", "#7FAE62", "#E8D44D"
  *  ein Dorf mit Häusern, manchmal einer Feldsteinkirche, und ein Wartehäuschen. */
 function drawCountryScene(ride, c, app, x1, y1, x2, y2) {
   const s = app.s, st = app.data.stations, stops = ride.stops;
-  const cam = ride.pos * SEG;
+  const cam = ride.track.at(ride.pos);
   const sc = new Scene(c, x1, y1, x2, y2, ride);
   const hy = sc.hy, W = x2 - x1, H = y2 - y1;
 
@@ -2854,7 +2907,7 @@ function drawCountryScene(ride, c, app, x1, y1, x2, y2) {
 
   let zEnd = Z_FAR + 100;
   if (ride.depot) {
-    zEnd = stops.length * SEG - cam + 34;
+    zEnd = ride.track.station(stops.length) - cam + 34;
     drawDepotHall(c, app, sc, zEnd, MODE.bbus[2], "bbus");
   }
 
@@ -2896,7 +2949,7 @@ function drawCountryScene(ride, c, app, x1, y1, x2, y2) {
   const colors = ["#F2EEE6", "#E8C9A0", "#D9A68C", "#E6DDB8", "#C7D3DD"];
   for (let i = Math.floor(ride.pos) - 1; i < Math.floor(ride.pos) + 3; i++) {
     if (i < 0 || i >= stops.length) continue;
-    const zs = i * SEG - cam;
+    const zs = ride.track.station(i) - cam;
     if (zs + 50 < Z_NEAR || zs - 40 > Z_FAR) continue;
     const name = st[stops[i]];
     // in der Stadt (kurze Fahrzeiten) eine ganze Häuserzeile, auf dem Land nur ein kleines Dorf
@@ -2957,7 +3010,7 @@ function drawScene(ride, c, app, x1, y1, x2, y2) {
   if (ride.kind !== "tram" && ride.kind !== "bus") return drawRailScene(ride, c, app, x1, y1, x2, y2);
   // ab hier Straßenbahn und Bus: Straße zwischen Häusern
   const s = app.s, kind = ride.kind, st = app.data.stations, stops = ride.stops;
-  const cam = ride.pos * SEG;
+  const cam = ride.track.at(ride.pos);
   const sc = new Scene(c, x1, y1, x2, y2, ride);
   const hy = sc.hy;
 
@@ -2999,7 +3052,7 @@ function drawScene(ride, c, app, x1, y1, x2, y2) {
   // Was dahinter liegt, ist verdeckt: Häuser, Bäume und Masten werden dort nicht mehr gezeichnet.
   let zEnd = Z_FAR + 100;
   if (ride.depot) {
-    zEnd = stops.length * SEG - cam + 34;
+    zEnd = ride.track.station(stops.length) - cam + 34;
     drawDepotHall(c, app, sc, zEnd, MODE[kind][2], kind);
   }
 
@@ -3047,7 +3100,7 @@ function drawScene(ride, c, app, x1, y1, x2, y2) {
   // --- Haltestellen ---
   for (let i = Math.floor(ride.pos) - 1; i < Math.floor(ride.pos) + 3; i++) {
     if (i < 0 || i >= stops.length) continue;
-    const zs = i * SEG - cam, name = st[stops[i]];
+    const zs = ride.track.station(i) - cam, name = st[stops[i]];
     const za = zs - 12, zb = zs + 28;        // 40 m Haltestelle, dazwischen freie Strecke
     if (zb < Z_NEAR || za > Z_FAR) continue;
     items.push([zb, () => {

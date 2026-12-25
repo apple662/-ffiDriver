@@ -8,6 +8,7 @@ Benötigt nur Python 3 mit Tkinter (auf macOS z. B. der Installer von
 python.org). Die Fahrplandaten liegen offline in ``data/berlin_lines.json``.
 """
 
+import bisect
 import collections
 import datetime
 import heapq
@@ -1858,6 +1859,21 @@ class RideScreen(Screen):
             minutes = {"ice": 30, "regio": 6}.get(self.kind, 2)
         return max(30.0, minutes * 60.0)                 # „< 1 Min.“ dauert eine halbe Minute
 
+    @property
+    def track(self):
+        """Lage der Stationen in der Cockpit-Szene (bei „Fahrzeit wie in echt“ so lang wie in echt)."""
+        rt = self.app.real_time()
+        key = (self.direction, len(self.stops), self.stops[0] if self.stops else None, rt, self.line["name"])
+        if getattr(self, "_track_key", None) != key:
+            n = len(self.stops)
+            if rt:
+                v = VMAX[self.kind] / 3.6 * RT_CRUISE          # m/s im Mittel, passend zum Tacho
+                self._track = Track([max(SEG, v * self.segment_seconds(i)) for i in range(n - 1)])
+            else:
+                self._track = Track([SEG] * (n - 1))
+            self._track_key = key
+        return self._track
+
     def rt_state(self):
         """Bei „Fahrzeit wie in echt“ unterwegs: (Abschnitt, vorwärts?, Zeitanteil 0…1, Dauer in s), sonst None.
 
@@ -2223,6 +2239,47 @@ class RideScreen(Screen):
 SEG = 60.0              # so viele Meter liegen in der Szene zwischen zwei Stationen
 CAM_H = 2.4             # Augenhöhe des Fahrers über den Schienen bzw. der Straße
 Z_NEAR, Z_FAR = 1.2, 140.0
+RT_CRUISE = 0.92 * 2 / 3   # mittleres Tempo eines Abschnitts bei „Fahrzeit wie in echt“, als Anteil der Höchstgeschw.
+
+
+class Track:
+    """Wo die Stationen in der Szene liegen (Meter vom ersten Bahnhof). Normal alle SEG Meter; bei „Fahrzeit wie in
+    echt“ so weit auseinander, wie das Fahrzeug in der Fahrzeit mit dem Tempo am Tacho kommt – dann zieht die
+    Landschaft so schnell vorbei, wie der Tacho anzeigt."""
+
+    def __init__(self, lengths):
+        self.z = [0.0]
+        for length in lengths:
+            self.z.append(self.z[-1] + length)
+
+    def station(self, k):
+        """Lage von Station k; vor der ersten und hinter der letzten (Betriebshof) im Abstand SEG."""
+        n = len(self.z) - 1
+        if k <= 0:
+            return k * SEG
+        if k >= n:
+            return self.z[n] + (k - n) * SEG
+        return self.z[k]
+
+    def at(self, pos):
+        """Lage einer Position zwischen den Stationen (pos in Stationen)."""
+        i = math.floor(pos)
+        a = self.station(i)
+        return a + (pos - i) * (self.station(i + 1) - a)
+
+    def pos_of(self, z):
+        """Umkehrung von at: Position (in Stationen) an der Stelle z."""
+        n = len(self.z) - 1
+        if z <= 0:
+            return z / SEG
+        if z >= self.z[n]:
+            return n + (z - self.z[n]) / SEG
+        i = bisect.bisect_right(self.z, z) - 1
+        return i + (z - self.z[i]) / (self.z[i + 1] - self.z[i])
+
+    def mid(self, k):
+        """Grenze zwischen dem Abschnitt von Station k − 1 und dem von Station k (in der Mitte dazwischen)."""
+        return (self.station(k - 1) + self.station(k)) / 2
 VMAX = {"sbahn": 100, "ubahn": 70, "tram": 60, "bus": 50, "regio": 160, "ice": 300, "faehre": 25, "bbus": 80}   # km/h am Tacho
 COCKPIT_SPEED = 0.7     # höchstes Tempo in Stationen pro Sekunde – ca. 1,5 s von Station zu Station
 LED = "#FFA31A"         # Farbe der Leuchtschrift
@@ -2265,7 +2322,7 @@ def track_headings(coords, stops):
     return [seg[0]] + [(seg[i - 1] + seg[i]) / 2 for i in range(1, len(seg))] + [seg[-1]]
 
 
-def track_bend(headings, pos):
+def track_bend(headings, pos, track=None):
     """Seitlicher Versatz der Strecke (m) alle BEND_STEP Meter vor dem Fahrzeug, von der Kamera aus gesehen."""
     n = len(headings)
     if n < 2 or max(headings) - min(headings) < 1e-3:
@@ -2274,11 +2331,13 @@ def track_bend(headings, pos):
     def heading(t):
         return smooth_at(headings, t)                   # weich in die Kurve hinein und wieder heraus
 
+    z0 = track.at(pos) if track else pos * SEG
+    ahead = (lambda z: track.pos_of(z0 + z)) if track else (lambda z: pos + z / SEG)
     h0 = heading(pos)
     out, x = [0.0], 0.0
     steps = int((Z_FAR + 120) / BEND_STEP) + 1
     for k in range(1, steps):
-        d = heading(pos + (k - 0.5) * BEND_STEP / SEG) - h0
+        d = heading(ahead((k - 0.5) * BEND_STEP)) - h0
         d = max(-1.3, min(1.3, d))                       # nicht weiter als bis zur Seite
         x += math.sin(d) * BEND_STEP
         out.append(x)
@@ -2317,17 +2376,19 @@ def smooth_at(values, t):
     return values[i] + (values[i + 1] - values[i]) * f
 
 
-def track_rise(heights, pos):
+def track_rise(heights, pos, track=None):
     """Höhe der Strecke (m) alle BEND_STEP Meter vor dem Fahrzeug, von der Kamera aus gesehen. Die Kamera neigt sich
     mit der Steigung, auf der das Fahrzeug gerade steht – deshalb sieht man Kuppen und Senken, keine schiefe Welt."""
     if len(heights) < 2 or max(heights) - min(heights) < 1e-3:
         return None
+    z0 = track.at(pos) if track else pos * SEG
+    ahead = (lambda z: track.pos_of(z0 + z)) if track else (lambda z: pos + z / SEG)
     h0 = smooth_at(heights, pos)
-    slope = (smooth_at(heights, pos + 0.5 / SEG) - smooth_at(heights, pos - 0.5 / SEG))
+    slope = smooth_at(heights, ahead(0.5)) - smooth_at(heights, ahead(-0.5))
     out = []
     for k in range(int((Z_FAR + 120) / BEND_STEP) + 1):
         z = k * BEND_STEP
-        out.append(smooth_at(heights, pos + z / SEG) - h0 - slope * z)
+        out.append(smooth_at(heights, ahead(z)) - h0 - slope * z)
     return out if max(abs(v) for v in out) > 0.05 else None
 
 
@@ -2398,9 +2459,9 @@ class Scene:
         self.hy = y1 + (y2 - y1) * 0.42
         self.f = (x2 - x1) * 0.75
         # Kurve: seitlicher Versatz der Strecke je Entfernung (None = geradeaus)
-        self.bend = track_bend(ride.headings, ride.pos) if ride is not None else None
+        self.bend = track_bend(ride.headings, ride.pos, ride.track) if ride is not None else None
         # Hügel: Höhe der Strecke je Entfernung (None = eben)
-        self.rise = track_rise(ride.heights, ride.pos) if ride is not None else None
+        self.rise = track_rise(ride.heights, ride.pos, ride.track) if ride is not None else None
         self.cam_h = CAM_H              # Augenhöhe; auf der Fähre hebt und senkt sie sich mit den Wellen
 
     @staticmethod
@@ -2483,7 +2544,7 @@ def draw_scene(ride, c, app, x1, y1, x2, y2):
     kind = ride.kind
     st = app.data["stations"]
     stops = ride.stops
-    cam = ride.pos * SEG
+    cam = ride.track.at(ride.pos)
     sc = Scene(c, x1, y1, x2, y2, ride)
     hy = sc.hy
 
@@ -2530,7 +2591,7 @@ def draw_scene(ride, c, app, x1, y1, x2, y2):
     # Was dahinter liegt, ist verdeckt: Häuser, Bäume und Masten werden dort nicht mehr gezeichnet.
     z_end = Z_FAR + 100
     if ride.depot:
-        z_end = len(stops) * SEG - cam + 34
+        z_end = ride.track.station(len(stops)) - cam + 34
         draw_depot_hall(c, app, sc, z_end, MODE[kind][2], kind)
 
     # --- Dinge am Rand, von hinten nach vorn gezeichnet ---
@@ -2580,7 +2641,7 @@ def draw_scene(ride, c, app, x1, y1, x2, y2):
     for i in range(math.floor(ride.pos) - 1, math.floor(ride.pos) + 3):
         if not 0 <= i < len(stops):
             continue
-        zs = i * SEG - cam
+        zs = ride.track.station(i) - cam
         name = st[stops[i]]
         za, zb = zs - 12, zs + 28        # 40 m Bahnsteig, dazwischen freie Strecke
         if zb < Z_NEAR or za > Z_FAR:
@@ -2634,7 +2695,7 @@ def draw_water_scene(ride, c, app, x1, y1, x2, y2):
     s = app.s
     st = app.data["stations"]
     stops = ride.stops
-    cam = ride.pos * SEG
+    cam = ride.track.at(ride.pos)
     sc = Scene(c, x1, y1, x2, y2, ride)
     W, H = x2 - x1, y2 - y1
     # Seegang: das Boot nickt (der Horizont wandert auf und ab) und hebt und senkt sich
@@ -2699,7 +2760,7 @@ def draw_water_scene(ride, c, app, x1, y1, x2, y2):
     # --- Bootshaus hinter der Endstation ---
     z_end = Z_FAR + 100
     if ride.depot:
-        z_end = len(stops) * SEG - cam + 34
+        z_end = ride.track.station(len(stops)) - cam + 34
         draw_boathouse(c, app, sc, z_end, MODE["faehre"][2])
 
     items = []
@@ -2756,7 +2817,7 @@ def draw_water_scene(ride, c, app, x1, y1, x2, y2):
     for i in range(math.floor(ride.pos) - 1, math.floor(ride.pos) + 3):
         if not 0 <= i < len(stops):
             continue
-        zs = i * SEG - cam
+        zs = ride.track.station(i) - cam
         za, zb = zs - 12, zs + 16
         if zb < Z_NEAR or za > Z_FAR:
             continue
@@ -2830,7 +2891,7 @@ def draw_country_scene(ride, c, app, x1, y1, x2, y2):
     s = app.s
     st = app.data["stations"]
     stops = ride.stops
-    cam = ride.pos * SEG
+    cam = ride.track.at(ride.pos)
     sc = Scene(c, x1, y1, x2, y2, ride)
     hy = sc.hy
     W, H = x2 - x1, y2 - y1
@@ -2892,7 +2953,7 @@ def draw_country_scene(ride, c, app, x1, y1, x2, y2):
 
     z_end = Z_FAR + 100
     if ride.depot:
-        z_end = len(stops) * SEG - cam + 34
+        z_end = ride.track.station(len(stops)) - cam + 34
         draw_depot_hall(c, app, sc, z_end, MODE["bbus"][2], "bbus")
 
     items = []
@@ -2935,7 +2996,7 @@ def draw_country_scene(ride, c, app, x1, y1, x2, y2):
     for i in range(math.floor(ride.pos) - 1, math.floor(ride.pos) + 3):
         if not 0 <= i < len(stops):
             continue
-        zs = i * SEG - cam
+        zs = ride.track.station(i) - cam
         if zs + 50 < Z_NEAR or zs - 40 > Z_FAR:
             continue
         name = st[stops[i]]
@@ -3002,7 +3063,7 @@ def draw_rail_scene(ride, c, app, x1, y1, x2, y2):
     stops = ride.stops
     n = len(stops)
     levels = ride.levels
-    cam = ride.pos * SEG
+    cam = ride.track.at(ride.pos)
     sc = Scene(c, x1, y1, x2, y2, ride)
     hy = sc.hy
 
@@ -3023,18 +3084,19 @@ def draw_rail_scene(ride, c, app, x1, y1, x2, y2):
     c.create_polygon([v for p in pts for v in p], fill="#6FA35C", outline="", smooth=True)
 
     z_end = Z_FAR + 100
-    zd = n * SEG - cam
+    zd = ride.track.station(n) - cam
     if ride.depot:
         z_end = zd + 30                    # dahinter verdecken Prellbock und Erdwall bzw. Tunnelende alles
 
     # Abschnitte von hinten nach vorn
     regions = []
-    k = math.floor((cam + Z_NEAR + SEG / 2) / SEG)
+    tr = ride.track
+    k = math.floor(tr.pos_of(cam + Z_NEAR) + 0.5)
     while True:
-        za = k * SEG - SEG / 2 - cam
+        za = tr.mid(k) - cam
         if za > min(Z_FAR, z_end):
             break
-        regions.append((k, za, min(za + SEG, Z_FAR, z_end), level(k)))
+        regions.append((k, za, min(tr.mid(k + 1) - cam, Z_FAR, z_end), level(k)))
         k += 1
     for idx in range(len(regions) - 1, -1, -1):
         k, za, zb, lv = regions[idx]
@@ -3070,7 +3132,7 @@ def draw_rail_region(ride, c, app, sc, k, za, zb, lv, st, stops, after_ground=No
     s = app.s
     kind = ride.kind
     n = len(stops)
-    cam = ride.pos * SEG
+    cam = ride.track.at(ride.pos)
     tunnel = lv == "tunnel"
 
     def periodic(spacing, offset=0.0):
@@ -3142,7 +3204,7 @@ def draw_rail_region(ride, c, app, sc, k, za, zb, lv, st, stops, after_ground=No
         for j, z in periodic(30.0, 7.0):
             items.append((z, lambda z=z: (sc.front(-2.92, -2.68, 0, 6.3, z, "#5A5F66"),
                                           sc.front(-2.8, 0.2, 5.75, 5.95, z, "#5A5F66"))))
-    zs = k * SEG - cam
+    zs = ride.track.station(k) - cam
     in_station = 0 <= k < n
     if tunnel:
         for j, z in periodic(8.0):

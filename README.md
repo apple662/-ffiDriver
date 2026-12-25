@@ -152,6 +152,12 @@ die Fahrzeit, wird sie geschätzt (2 Minuten, Regionalbahn 6, ICE 30).
 
 - Das Fahrzeug fährt an, rollt und bremst vor der nächsten Station. Fährt man
   mehrere Stationen weit, hält es an jeder.
+- Im Cockpit ist die **Strecke entsprechend lang**: Zwischen zwei Stationen
+  liegt so viel Strecke, wie das Fahrzeug in der Fahrzeit mit dem Tempo am
+  Tacho schafft, z. B. gut 2 km bei der S-Bahn mit 2 Minuten oder 25 km beim
+  ICE mit 8 Minuten. Die Landschaft zieht also genau so schnell vorbei, wie
+  der Tacho anzeigt, und der nächste Bahnsteig taucht erst kurz vor der
+  Ankunft auf.
 - In der Infotafel steht statt „Du bist hier“ **„Unterwegs nach …“** mit
   einem Countdown („noch 1:23“), im Cockpit oben „Nächster Halt: … · noch
   1:23“.
