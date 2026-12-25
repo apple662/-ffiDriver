@@ -140,6 +140,26 @@ echten Endstation fahren, in der Richtung, in der man gerade unterwegs ist.
 Das gilt nur für die aktuelle Fahrt und wird nicht gespeichert. Wählt man
 die Linie neu aus, fährt sie wieder ganz.
 
+## Fahrzeit wie in echt
+
+Normalerweise geht es schnell: Im Cockpit dauert eine Station gut
+1,5 Sekunden. Mit dem **Ankreuzfeld „Fahrzeit wie in echt“** unten im
+Hauptmenü (oder beim Fahren mit Taste **`Z`**) dauert jede Fahrt zwischen
+zwei Stationen **so lange wie im Fahrplan**: 2 Minuten bei der S-Bahn sind
+2 Minuten, und von Berlin nach Hamburg ist man mit dem ICE fast zwei Stunden
+unterwegs. Steht im Fahrplan „< 1 Min.“, dauert es eine halbe Minute. Fehlt
+die Fahrzeit, wird sie geschätzt (2 Minuten, Regionalbahn 6, ICE 30).
+
+- Das Fahrzeug fährt an, rollt und bremst vor der nächsten Station. Fährt man
+  mehrere Stationen weit, hält es an jeder.
+- In der Infotafel steht statt „Du bist hier“ **„Unterwegs nach …“** mit
+  einem Countdown („noch 1:23“), im Cockpit oben „Nächster Halt: … · noch
+  1:23“.
+- Die Einstellung wird gespeichert. Taste `Z` schaltet jederzeit zurück auf
+  schnell, auch mitten in der Fahrt.
+- Flugzeug und Kreuzfahrt haben ihren eigenen Ablauf und bleiben, wie sie
+  sind.
+
 ## Cockpit-Ansicht
 
 Beim Fahren schaltet `F` in den Führerstand (oder per Knopf „F Normale

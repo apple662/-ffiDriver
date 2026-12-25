@@ -382,6 +382,12 @@ function drawBadge(c, x, y, name, color, kind, h, font, border = 0) {
   return w;
 }
 
+/** Sekunden als Countdown, z. B. 83 → „1:23“. */
+function clockText(seconds) {
+  const t = Math.max(0, Math.ceil(seconds));
+  return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+}
+
 function minutesText(minutes) {
   return minutes < 1 ? "< 1 Min." : `${minutes} Min.`;
 }
@@ -770,7 +776,8 @@ const HELP_SECTIONS = [
                               [["U"], "Umsteigen"],
                               [["R"], "Andere Richtung"],
                               [["F"], "Cockpit an und aus"],
-                              [["G"], "Wetter wechseln (Cockpit)"]]],
+                              [["G"], "Wetter wechseln (Cockpit)"],
+                              [["Z"], "Fahrzeit wie in echt"]]],
   ["Fahrt nach …", "#D9822B", [[["←", "→"], "Route wählen (auch 1–3)"],
                                [["Enter"], "Los geht's!"],
                                [["S", "Z"], "Start / Ziel ändern"],
@@ -988,6 +995,8 @@ class HomeScreen extends Screen {
       app.separateModes(), () => this.toggle("separate_modes", app.separateModes()));
     checkbox(app, c, 24 * s, h - 22 * s, "Zeige ICE-Umstiege", app.showIce(),
       () => this.toggle("show_ice", app.showIce()));
+    checkbox(app, c, 24 * s + app.font(15).measure("Zeige ICE-Umstiege") + 80 * s, h - 22 * s,
+      "Fahrzeit wie in echt (Taste Z beim Fahren)", app.realTime(), () => this.toggle("real_time", app.realTime()));
 
     c.text(w - 24 * s, h - 22 * s, "Fahrplandaten: DELFI e.V. (gtfs.de), VBB – CC BY 4.0", app.font(11), MUTED, "e");
   }
@@ -1440,6 +1449,45 @@ class RideScreen extends Screen {
   /** Wohin das Fahrzeug fährt: die Station – oder eine Zeile weiter auf Betriebshof/Abstellgleis. */
   get target() { return this.index + (this.depot ? 1 : 0); }
 
+  /** Echte Fahrzeit in Sekunden von Station i zur nächsten (laut Fahrplan, sonst geschätzt). */
+  segmentSeconds(i) {
+    let minutes = this.travelTime(i);
+    if (minutes === null || minutes === undefined) minutes = { ice: 30, regio: 6 }[this.kind] || 2;
+    return Math.max(30, minutes * 60);                 // „< 1 Min.“ dauert eine halbe Minute
+  }
+
+  /** Bei „Fahrzeit wie in echt“ unterwegs: [Abschnitt, vorwärts?, Zeitanteil 0…1, Dauer in s], sonst null.
+   *  Die Position folgt einer weichen Kurve (anfahren, fahren, bremsen); der Zeitanteil wird aus der Position
+   *  zurückgerechnet, so braucht es keinen eigenen Zustand. */
+  rtState() {
+    if (!this.app.realTime() || this.depot || this.washing) return null;
+    const n = this.stops.length, d = this.target - this.pos;
+    if (Math.abs(d) <= 0.003 || !(this.pos >= 0 && this.pos <= n - 1) || n < 2) return null;
+    const fwd = d > 0;
+    let seg = fwd ? Math.floor(this.pos + 1e-9) : Math.ceil(this.pos - 1e-9) - 1;
+    seg = Math.max(0, Math.min(n - 2, seg));
+    const prog = Math.max(0, Math.min(1, fwd ? this.pos - seg : seg + 1 - this.pos));
+    const u = 0.5 - Math.sin(Math.asin(1 - 2 * prog) / 3);   // Umkehrung von u² (3 − 2u)
+    return [seg, fwd, u, this.segmentSeconds(seg)];
+  }
+
+  /** Bei echter Fahrzeit: [nächste Station, Sekunden bis dahin] während der Fahrt, sonst null. */
+  rtNext() {
+    const rt = this.rtState();
+    if (!rt) return null;
+    const [seg, fwd, u, T] = rt;
+    return [fwd ? seg + 1 : seg, (1 - u) * T];
+  }
+
+  toggleRealTime() {
+    const app = this.app;
+    app.settings.real_time = !app.realTime();
+    app.saveSettings();
+    this.say(app.realTime() ? "Fahrzeit wie in echt" : "Schnelle Fahrt (wie im Spiel)", 2.5);
+    app.redraw();
+    app.animate();
+  }
+
   atTerminus() { return !this.ring && (this.index === 0 || this.index === this.stops.length - 1); }
 
   depotHint() {
@@ -1693,10 +1741,14 @@ class RideScreen extends Screen {
       line.name, path, this.pos, MODE[kind][1], app.font(11, "bold"));
     let y = py + 16 * s + mapH + 24 * s;
 
-    c.text(ix, y, "DU BIST HIER", labelFont, "#F7D117", "w");
-    c.text(ix + pw, y, this.depot ? "Pause" : `Station ${this.index + 1} von ${stops.length}`, app.font(14), "#B8C4D0", "e");
+    const onWay = this.rtNext();                         // Fahrzeit wie in echt: gerade zwischen zwei Stationen
+    const hereLabel = onWay ? "UNTERWEGS NACH" : "DU BIST HIER";
+    const hereInfo = onWay ? "noch " + clockText(onWay[1]) : this.depot ? "Pause" : `Station ${this.index + 1} von ${stops.length}`;
+    const hereName = onWay ? st[stops[onWay[0]]] : this.depot ? depotName : st[stops[this.index]];
+    c.text(ix, y, hereLabel, labelFont, "#F7D117", "w");
+    c.text(ix + pw, y, hereInfo, app.font(14), "#B8C4D0", "e");
     y += 22 * s;
-    for (const ln of wrapText(bigFont, this.depot ? depotName : st[stops[this.index]], pw, 2)) {
+    for (const ln of wrapText(bigFont, hereName, pw, 2)) {
       c.text(ix, y, ln, bigFont, "white", "nw");
       y += bigFont.linespace();
     }
@@ -1815,7 +1867,20 @@ class RideScreen extends Screen {
     }
     let moving = false;
     const d = this.target - this.pos;
-    if (Math.abs(d) > 0.003) {
+    const rt = this.rtState();
+    if (rt) {
+      // Fahrzeit wie in echt: jeder Abschnitt dauert so lange wie im Fahrplan, an jeder Station wird gehalten
+      const [seg, fwd, u0, period] = rt;
+      const t = now(), dt = Math.min(0.1, Math.max(0.001, t - this.lastTick));
+      this.lastTick = t;
+      const u = Math.min(1, u0 + dt / period), prog = u * u * (3 - 2 * u);
+      let p = fwd ? seg + prog : seg + 1 - prog;
+      if (u >= 1) p = fwd ? seg + 1 : seg;
+      this.pos = fwd ? Math.min(p, this.target) : Math.max(p, this.target);
+      this.v = 0;
+      this.speed = 0.92 * 4 * u * (1 - u);
+      moving = true;
+    } else if (Math.abs(d) > 0.003) {
       let step;
       if (this.cockpit) {
         // Im Führerstand gemächlich: anfahren, rollen, vor der Station bremsen – nach echter Zeit
@@ -2025,6 +2090,7 @@ class RideScreen extends Screen {
     else if (c === "f") this.toggleCockpit();
     else if (c === "p" && this.app.journey) this.replan();
     else if (c === "g") this.changeWeather();
+    else if (c === "z") this.toggleRealTime();
     else if (k === PARENT_KEY) this.setHome();
   }
 
@@ -3507,6 +3573,10 @@ function drawCockpit(ride, c, w, h) {
   if (ride.washing) second = washPhase(ride.washTime);
   else if (text && now() < until) second = text;
   else if (ride.depot) second = `${depotName} – Pause. Zurück: Taste ${depotKey} · Waschen: W`;
+  else if (ride.rtNext()) {
+    const [nxt, secs] = ride.rtNext();
+    second = `Nächster Halt: ${st[stops[nxt]]} · noch ${clockText(secs)}`;
+  }
   else if (last) second = ride.ring ? "Einmal rund um die Stadt!" : "Endstation – bitte alle aussteigen";
   else {
     second = "Nächster Halt: " + st[stops[ride.index + 1]];
@@ -6851,6 +6921,9 @@ class App {
   }
 
   /** Ankreuzfeld „Zeige ICE-Umstiege“, standardmäßig an. */
+  /** Fahrten zwischen den Stationen dauern so lange wie laut Fahrplan (Minuten statt Sekunden). */
+  realTime() { return !!this.settings.real_time; }
+
   showIce() {
     return this.settings.show_ice !== undefined ? this.settings.show_ice : true;
   }

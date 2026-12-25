@@ -301,6 +301,12 @@ def draw_badge(c, x, y, name, color, kind, h, font, border=0):
     return w
 
 
+def clock_text(seconds):
+    """Sekunden als Uhrzeit-Countdown, z. B. 83 → „1:23“."""
+    m, sec = divmod(max(0, int(math.ceil(seconds))), 60)
+    return f"{m}:{sec:02d}"
+
+
 def minutes_text(minutes):
     return "< 1 Min." if minutes < 1 else f"{minutes} Min."
 
@@ -869,6 +875,9 @@ class HomeScreen(Screen):
                  app.separate_modes(), lambda: self.toggle("separate_modes", app.separate_modes()))
         checkbox(app, c, 24 * s, h - 22 * s, "Zeige ICE-Umstiege", app.show_ice(),
                  lambda: self.toggle("show_ice", app.show_ice()))
+        checkbox(app, c, 24 * s + app.font(15).measure("Zeige ICE-Umstiege") + 80 * s, h - 22 * s,
+                 "Fahrzeit wie in echt (Taste Z beim Fahren)", app.real_time(),
+                 lambda: self.toggle("real_time", app.real_time()))
 
         c.create_text(w - 24 * s, h - 22 * s, text="Fahrplandaten: DELFI e.V. (gtfs.de), VBB – CC BY 4.0", anchor="e",
                       font=app.font(11), fill=MUTED)
@@ -1017,7 +1026,8 @@ HELP_SECTIONS = [
                                 (["U"], "Umsteigen"),
                                 (["R"], "Andere Richtung"),
                                 (["F"], "Cockpit an und aus"),
-                                (["G"], "Wetter wechseln (Cockpit)")]),
+                                (["G"], "Wetter wechseln (Cockpit)"),
+                                (["Z"], "Fahrzeit wie in echt")]),
     ("Fahrt nach …", "#D9822B", [(["←", "→"], "Route wählen (auch 1–3)"),
                                    (["Enter"], "Los geht's!"),
                                    (["S", "Z"], "Start / Ziel ändern"),
@@ -1591,11 +1601,17 @@ class RideScreen(Screen):
                                    line["name"], path, self.pos, MODE[kind][1], app.font(11, "bold"))
         y = py + 16 * s + map_h + 24 * s
 
-        c.create_text(ix, y, text="DU BIST HIER", anchor="w", font=label_font, fill="#F7D117")
-        c.create_text(ix + pw, y, text=f"Station {self.index + 1} von {len(stops)}" if not self.depot else "Pause",
-                      anchor="e", font=app.font(14), fill="#B8C4D0")
+        on_way = self.rt_next()                          # Fahrzeit wie in echt: gerade zwischen zwei Stationen
+        if on_way:
+            here_label, here_info, here_name = "UNTERWEGS NACH", "noch " + clock_text(on_way[1]), st[stops[on_way[0]]]
+        else:
+            here_label = "DU BIST HIER"
+            here_info = f"Station {self.index + 1} von {len(stops)}" if not self.depot else "Pause"
+            here_name = depot_name if self.depot else st[stops[self.index]]
+        c.create_text(ix, y, text=here_label, anchor="w", font=label_font, fill="#F7D117")
+        c.create_text(ix + pw, y, text=here_info, anchor="e", font=app.font(14), fill="#B8C4D0")
         y += 22 * s
-        for ln in wrap_text(big_font, depot_name if self.depot else st[stops[self.index]], pw, 2):
+        for ln in wrap_text(big_font, here_name, pw, 2):
             c.create_text(ix, y, text=ln, anchor="nw", font=big_font, fill="white")
             y += big_font.metrics("linespace")
         y += 14 * s
@@ -1716,7 +1732,23 @@ class RideScreen(Screen):
             return True
         moving = False
         d = self.target - self.pos
-        if abs(d) > 0.003:
+        rt = self.rt_state()
+        if rt:
+            # Fahrzeit wie in echt: jeder Abschnitt dauert so lange wie im Fahrplan, an jeder Station wird gehalten
+            seg, fwd, u, period = rt
+            now = time.monotonic()
+            dt = min(0.1, max(0.001, now - self.last_tick))
+            self.last_tick = now
+            u = min(1.0, u + dt / period)
+            prog = u * u * (3 - 2 * u)
+            p = (seg + prog) if fwd else (seg + 1 - prog)
+            if u >= 1.0:
+                p = float(seg + 1 if fwd else seg)
+            self.pos = min(p, self.target) if fwd else max(p, self.target)
+            self.v = 0.0
+            self.speed = 0.92 * 4 * u * (1 - u)
+            moving = True
+        elif abs(d) > 0.003:
             if self.cockpit:
                 # Im Führerstand gemächlich: anfahren, rollen, vor der Station bremsen – nach echter Zeit,
                 # damit es auf langsamen Rechnern nicht langsamer fährt
@@ -1818,6 +1850,47 @@ class RideScreen(Screen):
     def target(self):
         """Wohin das Fahrzeug fährt: die Station – oder eine Zeile weiter auf Betriebshof/Abstellgleis."""
         return self.index + (1 if self.depot else 0)
+
+    def segment_seconds(self, i):
+        """Echte Fahrzeit in Sekunden von Station i zur nächsten (laut Fahrplan, sonst geschätzt)."""
+        minutes = self.travel_time(i)
+        if minutes is None:
+            minutes = {"ice": 30, "regio": 6}.get(self.kind, 2)
+        return max(30.0, minutes * 60.0)                 # „< 1 Min.“ dauert eine halbe Minute
+
+    def rt_state(self):
+        """Bei „Fahrzeit wie in echt“ unterwegs: (Abschnitt, vorwärts?, Zeitanteil 0…1, Dauer in s), sonst None.
+
+        Die Position folgt einer weichen Kurve (anfahren, fahren, bremsen); der Zeitanteil wird aus der Position
+        zurückgerechnet, so braucht es keinen eigenen Zustand."""
+        if not self.app.real_time() or self.depot or self.washing:
+            return None
+        n = len(self.stops)
+        d = self.target - self.pos
+        if abs(d) <= 0.003 or not (0 <= self.pos <= n - 1) or n < 2:
+            return None
+        fwd = d > 0
+        seg = math.floor(self.pos + 1e-9) if fwd else math.ceil(self.pos - 1e-9) - 1
+        seg = max(0, min(n - 2, seg))
+        prog = max(0.0, min(1.0, self.pos - seg if fwd else seg + 1 - self.pos))
+        u = 0.5 - math.sin(math.asin(1 - 2 * prog) / 3)  # Umkehrung von u² (3 − 2u)
+        return seg, fwd, u, self.segment_seconds(seg)
+
+    def rt_next(self):
+        """Bei echter Fahrzeit: (nächste Station, Sekunden bis dahin) während der Fahrt, sonst None."""
+        rt = self.rt_state()
+        if not rt:
+            return None
+        seg, fwd, u, T = rt
+        return (seg + 1 if fwd else seg), (1 - u) * T
+
+    def toggle_real_time(self):
+        app = self.app
+        app.settings["real_time"] = not app.real_time()
+        app.save_settings()
+        self.say("Fahrzeit wie in echt" if app.real_time() else "Schnelle Fahrt (wie im Spiel)", 2.5)
+        app.redraw()
+        app.animate()
 
     def at_terminus(self):
         return not self.ring and self.index in (0, len(self.stops) - 1)
@@ -2100,6 +2173,8 @@ class RideScreen(Screen):
             self.replan()
         elif char in ("g", "G"):
             self.change_weather()
+        elif char in ("z", "Z"):
+            self.toggle_real_time()
         elif k == PARENT_KEY:
             self.set_home()
 
@@ -3742,6 +3817,9 @@ def draw_cockpit(ride, c, w, h):
         second = text
     elif ride.depot:
         second = f"{depot_name} – Pause. Zurück: Taste {depot_key} · Waschen: W"
+    elif ride.rt_next():
+        nxt, secs = ride.rt_next()
+        second = f"Nächster Halt: {st[stops[nxt]]} · noch {clock_text(secs)}"
     elif last:
         second = "Einmal rund um die Stadt!" if ride.ring else "Endstation – bitte alle aussteigen"
     else:
@@ -7330,6 +7408,10 @@ class App:
     def separate_modes(self):
         """Ankreuzfeld im Hauptmenü, standardmäßig an."""
         return self.settings.get("separate_modes", True)
+
+    def real_time(self):
+        """Fahrten zwischen den Stationen dauern so lange wie laut Fahrplan (Minuten statt Sekunden)."""
+        return self.settings.get("real_time", False)
 
     def show_ice(self):
         """Ankreuzfeld „Zeige ICE-Umstiege“, standardmäßig an."""
