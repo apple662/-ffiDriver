@@ -5492,9 +5492,9 @@ def draw_ship(c, F, flame=0.0, t=0.0, door=0.0, legs=False):
           mix(STEEL_DARK, "#1E2630", door), "#7D8794", lw)
 
 
-def draw_stack(c, F, flame=0.0, t=0.0):
+def draw_stack(c, F, flame=0.0, t=0.0, door=0.0):
     draw_booster(c, F, flame, t)
-    draw_ship(c, Frame(*F.p(0, BOOSTER_H), F.u, math.degrees(math.atan2(F.sa, F.ca))), 0.0, t)
+    draw_ship(c, Frame(*F.p(0, BOOSTER_H), F.u, math.degrees(math.atan2(F.sa, F.ca))), 0.0, t, door)
 
 
 def draw_rocket_icon(c, cx, cy, length):
@@ -6238,7 +6238,7 @@ class RocketScreen(Screen):
             for f in feats:
                 self.draw_feature(c, f, body, V, D, gy, x1, full_x2, W, H, tt)
         # Fangturm, Rakete, Greifarme
-        if earthy and gy < y2 + 2 * H:
+        if earthy:                                                           # Turm steht auch, wenn der Boden aus dem Bild ist
             arm_h, arm_open = st["arm"]
             draw_tower(c, V, "back", arm_h, arm_open)
             draw_mount(c, V)
@@ -6255,7 +6255,7 @@ class RocketScreen(Screen):
             bx, by, ang, fl = st["booster"]
             F = V.frame(bx, by, ang)
             if st["stack"]:
-                draw_stack(c, F, fl, tt)
+                draw_stack(c, F, fl, tt, 1.0 if self.door else 0.0)
             else:
                 draw_booster(c, F, fl, tt)
         if st["ship"]:
@@ -6265,9 +6265,7 @@ class RocketScreen(Screen):
                 for k, col in ((1.0, "#FF6B3D"), (0.7, "#FFB36B"), (0.4, "#FFE2B8")):
                     L = (14 + 6 * math.sin(tt * 23)) * st["glow"] * k
                     fpoly(c, F.pts([(-4.5, -1), (-4.5 - L, 6), (-4.5 - L * 1.2, 25), (-4.5 - L, 46), (-4.5, 50)]), col)
-            door = 0.0
-            if self.door and self.door["mode"] in ("surface", "space"):
-                door = 1.0
+            door = 1.0 if self.door else 0.0
             draw_ship(c, F, fl, tt, door, legs)
             if self.door and self.door["mode"] == "surface":
                 self.draw_surface_crew(c, V, body)
@@ -6278,7 +6276,7 @@ class RocketScreen(Screen):
                 r = (3 + 5 * rnd(i, 552)) * V.u * st["dust"]
                 px, py = V.x(side * d), V.y(1.5 + 4 * rnd(i, 553))
                 c.create_oval(px - r, py - r * 0.6, px + r, py + r * 0.6, fill=mix(body["ground"], "#FFFFFF", 0.3), outline="")
-        if earthy and gy < y2 + 2 * H:
+        if earthy:                                                           # Turm steht auch, wenn der Boden aus dem Bild ist
             arm_h, arm_open = st["arm"]
             draw_tower(c, V, "front", arm_h, arm_open, st["crew_arm"])
             if self.door and self.door["mode"] == "tower":

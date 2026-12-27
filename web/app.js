@@ -5104,10 +5104,10 @@ function drawShip(c, F, flame = 0, t = 0, door = 0, legs = false) {
     mix(STEEL_DARK, "#1E2630", door), "#7D8794", lw);
 }
 
-function drawStack(c, F, flame = 0, t = 0) {
+function drawStack(c, F, flame = 0, t = 0, door = 0) {
   drawBooster(c, F, flame, t);
   const [x, y] = F.p(0, BOOSTER_H);
-  drawShip(c, new Frame(x, y, F.u, F.angle()), 0, t);
+  drawShip(c, new Frame(x, y, F.u, F.angle()), 0, t, door);
 }
 
 /** Starship auf Super Heavy, waagerecht nach rechts fliegend (für Kacheln). */
@@ -5764,7 +5764,7 @@ class RocketScreen extends Screen {
       for (const f of feats) this.drawFeature(c, f, body, V, D, gy, x1, fullX2, W, H, tt);
     }
     // Fangturm, Rakete, Greifarme
-    if (earthy && gy < y2 + 2 * H) {
+    if (earthy) {                                    // Turm steht auch, wenn der Boden aus dem Bild ist
       drawTower(c, V, "back", st.arm[0], st.arm[1]);
       drawMount(c, V);
     }
@@ -5778,7 +5778,7 @@ class RocketScreen extends Screen {
     }
     if (st.booster) {
       const [bx, by, ang, fl] = st.booster, F = V.frame(bx, by, ang);
-      if (st.stack) drawStack(c, F, fl, tt);
+      if (st.stack) drawStack(c, F, fl, tt, this.door ? 1 : 0);
       else drawBooster(c, F, fl, tt);
     }
     if (st.ship) {
@@ -5789,7 +5789,7 @@ class RocketScreen extends Screen {
           fpoly(c, F.pts([[-4.5, -1], [-4.5 - L, 6], [-4.5 - L * 1.2, 25], [-4.5 - L, 46], [-4.5, 50]]), col);
         }
       }
-      const door = this.door && (this.door.mode === "surface" || this.door.mode === "space") ? 1 : 0;
+      const door = this.door ? 1 : 0;
       drawShip(c, F, fl, tt, door, legs);
       if (this.door && this.door.mode === "surface") this.drawSurfaceCrew(c, V, body);
     }
@@ -5800,7 +5800,7 @@ class RocketScreen extends Screen {
         c.oval(px - r, py - r * 0.6, px + r, py + r * 0.6, { fill: mix(body.ground, "#FFFFFF", 0.3) });
       }
     }
-    if (earthy && gy < y2 + 2 * H) {
+    if (earthy) {                                    // Turm steht auch, wenn der Boden aus dem Bild ist
       drawTower(c, V, "front", st.arm[0], st.arm[1], st.crewArm);
       if (this.door && this.door.mode === "tower") this.drawTowerCrew(c, V, st.crewArm);
     }
