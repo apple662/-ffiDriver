@@ -51,7 +51,7 @@ python3 tools/build_web.py
 
 | Bildschirm | Bedienung |
 |---|---|
-| **1. Verkehrsmittel** – S-Bahn, U-Bahn, Straßenbahn, Bus, Bus Brandenburg, Regionalbahn, ICE, Fähre, Flugzeug oder Kreuzfahrt, darunter „Starte in …“, „Fahrt nach …“, „Nach Hause von …“ und „Suchen“ | Pfeiltasten + Enter, oder anklicken (Tasten 1–9 und 0 gehen auch). Einfach einen Buchstaben tippen öffnet die Suche, `?` zeigt die Tastenbelegung |
+| **1. Verkehrsmittel** – S-Bahn, U-Bahn, Straßenbahn, Bus, Bus Brandenburg, Regionalbahn, ICE, Fähre, Flugzeug, Kreuzfahrt oder Rakete, darunter „Starte in …“, „Fahrt nach …“, „Nach Hause von …“ und „Suchen“ | Pfeiltasten + Enter, oder anklicken (Tasten 1–9 und 0 gehen für die ersten zehn auch). Einfach einen Buchstaben tippen öffnet die Suche, `?` zeigt die Tastenbelegung |
 | **2. Linie** – Linienschild (z. B. U8, M77) mit Start- und Endhaltestelle | Pfeiltasten + Enter, oder anklicken. Liniennummer tippen (z. B. `100`) springt direkt dahin |
 | **3. Fahren** – Stationsliste mit allen Umsteigemöglichkeiten und Netzplan | ↓/→ nächste Station, ↑/← zurück, `T` oder Knopf „Türen“: Türgeräusch, `V` oder Knopf „Ansage“: Station ansagen, `U`: umsteigen, `R` oder Knopf: andere Richtung, `F`: Cockpit-Ansicht, `Ö`: Türen auf und zu (Blick in den Innenraum), an der Endhaltestelle `B`: Betriebshof (Bus, Tram) bzw. Bootshaus (Fähre) oder `A`: Abstellgleis (Bahnen), dort `W`: Waschanlage, `E`: Linie endet hier |
 
@@ -461,6 +461,53 @@ sieht Wellenkämme, die auf das Boot zulaufen, bei hohem Seegang mit
 Schaumkronen. Die Fahrwassertonnen tanzen auf den Wellen, und das Boot hebt
 und senkt sich und nickt mit dem Bug. Auch im Stand am Anleger schaukelt es
 weiter.
+
+## Rakete
+
+Mit der Rakete fliegt man vom Weltraumbahnhof zu den Planeten und Monden des
+Sonnensystems: Mond, Mars, Phobos, Venus, Merkur, Jupiter, Io, Europa,
+Ganymed, Saturn, Titan, Enceladus, Uranus, Neptun, Triton und Pluto.
+
+Die Rakete ist einem Starship auf einem Super-Heavy-Booster nachempfunden:
+
+- **Startrampe mit Fangturm:** Die Rakete steht auf dem Starttisch neben dem
+  Gitterturm mit seinen zwei Greifarmen. Mit `Ö` steigen die Astronauten über
+  den Zugangsarm ein.
+- **Countdown und Start:** `▼` startet den Countdown („Fünf, vier, drei, zwei,
+  eins – Zündung!“). Rauch quillt unter der Rampe hervor, die Rakete steigt
+  durch die Wolken, der Himmel wird schwarz. Oben links stehen Höhe und Tempo.
+- **Stufentrennung:** Hoch über der Erde zündet das Raumschiff (heiße
+  Stufentrennung), der Booster dreht um.
+- **Auffangen am Fangturm:** Der Booster fliegt mit brennenden Triebwerken
+  zurück, die Greifarme schließen sich und fangen ihn auf.
+- **Flug durchs All:** Die Erde wird kleiner, das Ziel größer, auf dem Weg zu
+  den äußeren Planeten fliegt man durch den Asteroidengürtel. `▼` macht
+  schneller.
+- **Landung:** Mit Atmosphäre (Mars, Venus, Titan, Erde) kommt das Raumschiff
+  glühend in Bauchlage herunter, richtet sich auf und landet auf den
+  Triebwerken. Auf der Erde wird es beim Rückflug ebenfalls vom Fangturm
+  aufgefangen. Gasplaneten haben keinen Boden: Dort schwenkt die Rakete in eine
+  Umlaufbahn ein.
+
+Am Ziel sieht jede Welt anders aus: Krater und die Erde am schwarzen Himmel
+auf dem Mond, roter Boden, der Olympus Mons und Staubteufel auf dem Mars,
+feuerspeiende Schwefelvulkane auf Io, Eis mit Rissen auf Europa,
+Methanseen und Nieselregen auf Titan, Eisfontänen auf Enceladus, Eisberge auf
+Pluto, der riesige Jupiter oder Saturn mit seinen Ringen am Himmel.
+
+- `Ö`: Die Astronauten fahren mit dem Aufzug hinunter und hüpfen herum – je
+  kleiner die Schwerkraft, desto höher. In der Umlaufbahn gibt es einen
+  Weltraumspaziergang an der Leine. Nochmal `Ö` holt alle zurück.
+- `V`: sagt nacheinander an, was das Ziel ausmacht (z. B. „Der Mars ist rot,
+  weil sein Boden voller Rost ist.“), dazu Schwerkraft und Temperatur.
+  Unterwegs gibt es die Entfernung zur Erde, die restliche Reisezeit und
+  „Wusstest du schon?“.
+- `R`: zurück zur Erde. Vom Mond, Mars usw. startet das Raumschiff allein
+  (ohne Booster).
+
+Rechts zeigt eine kleine Karte des Sonnensystems den Weg; darunter stehen
+Entfernung, Reisezeit mit heutigen Raketen, Schwerkraft und Temperatur. Die
+Ziele stehen in `data/space.json`.
 
 ## Kreuzfahrt
 

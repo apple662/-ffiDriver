@@ -67,6 +67,7 @@ MODES = [
     ("faehre", "Fähre", "#0080BA", ("#F7D117", "#FFFFFF")),     # gelber Rumpf, weißer Aufbau
     ("flug", "Flugzeug", "#1C6DD0", ("#FFFFFF", "#1C6DD0")),
     ("schiff", "Kreuzfahrt", "#1F3A68", ("#FFFFFF", "#1F3A68")),
+    ("rakete", "Rakete", "#3B2F7A", ("#C9CED6", "#2A2B30")),    # Edelstahl und schwarze Hitzeschutzkacheln
 ]
 MODE = {m[0]: m for m in MODES}
 
@@ -120,6 +121,8 @@ def draw_vehicle(c, kind, cx, cy, length, flip=False):
         return draw_plane(c, cx, cy + length * 0.02, length * 1.05, flip=flip)
     if kind == "faehre":
         return draw_ferry(c, cx, cy, length, flip=flip)
+    if kind == "rakete":
+        return draw_rocket_icon(c, cx, cy, length)
     if kind == "schiff":
         wy = cy + 0.12 * length
         draw_cruise_ship(c, cx, wy, length, flip=flip)
@@ -264,6 +267,18 @@ def draw_mode_sign(c, app, kind, cx, cy, size):
     elif kind == "schiff":
         round_rect(c, cx - r, cy - r, cx + r, cy + r, size * 0.22, fill=color, outline="")
         draw_anchor(c, cx, cy, r, "white", max(2, size * 0.07))
+    elif kind == "rakete":
+        # weiße Rakete mit Flamme, schräg nach oben, und ein paar Sterne
+        round_rect(c, cx - r, cy - r, cx + r, cy + r, size * 0.22, fill=color, outline="")
+        for sx, sy, sr in ((-0.55, -0.5, 0.06), (0.5, 0.45, 0.05), (-0.5, 0.35, 0.04), (0.2, -0.65, 0.04)):
+            c.create_oval(cx + (sx - sr) * r, cy + (sy - sr) * r, cx + (sx + sr) * r, cy + (sy + sr) * r, fill="#FFE27A", outline="")
+        F = Frame(cx - 0.32 * r, cy + 0.32 * r, r / 60, 45)
+        P = lambda pts: [v for p in F.pts(pts) for v in p]
+        c.create_polygon(P([(-4, -3), (4, -3), (0, -26)]), fill="#FFB52E", outline="")
+        c.create_polygon(P([(-6, 0), (6, 0), (6, 52), (nose_r(40) * 1.3, 62), (0, 72), (-nose_r(40) * 1.3, 62), (-6, 52)]),
+                         fill="white", outline="")
+        c.create_polygon(P([(-6, 2), (-13, 4), (-13, 16), (-6, 18)]), fill="white", outline="")
+        c.create_polygon(P([(6, 2), (13, 4), (13, 16), (6, 18)]), fill="white", outline="")
     elif kind == "faehre":
         # weißes Schiff auf blauen Wellen
         round_rect(c, cx - r, cy - r, cx + r, cy + r, size * 0.22, fill=color, outline="")
@@ -1044,6 +1059,10 @@ HELP_SECTIONS = [
                                         (["R"], "Rückflug, Reise noch einmal"),
                                         (["H"], "Hangar (Flugzeug)"),
                                         (["W"], "Im Hangar waschen")]),
+    ("Rakete", "#3B2F7A", [(["Enter"], "Countdown, im All schneller"),
+                           (["Ö"], "Astronauten raus und rein"),
+                           (["V"], "Wissenswertes zum Ziel"),
+                           (["R"], "Rückflug zur Erde")]),
     ("Überall", "#5A5A5A", [(["Esc"], "Einen Schritt zurück"),
                             (["F11"], "Vollbild"),
                             (["F10"], "Eltern: Startbahnhof")]),
@@ -1227,7 +1246,8 @@ class LinesScreen(Screen):
         label = MODE[self.kind][1]
         if self.kind == "bbus" and self.region:
             label = self.app.data["regions"][self.region]["name"]
-        question = {"flug": "Wohin fliegst du?", "schiff": "Welche Reise machst du?"}.get(self.kind,
+        question = {"flug": "Wohin fliegst du?", "schiff": "Welche Reise machst du?",
+                    "rakete": "Wohin fliegt die Rakete?"}.get(self.kind,
                                                                                          "Welche Linie nimmst du?")
         return f"{label}: {question}"
 
@@ -1237,7 +1257,14 @@ class LinesScreen(Screen):
         stations = app.data["stations"]
         first, last = line["directions"][0][0], line["directions"][0][-1]
         if True:
-            if self.kind == "schiff":
+            if self.kind == "rakete":
+                tg = app.data["space"]["targets"][self.indices[i]]
+                kind = tg["kind"][0].upper() + tg["kind"][1:]
+                c.create_text(tx, y1 + 40 * s, text=fit_text(name_font, tg["name"], tw), anchor="w", font=name_font, fill=TEXT)
+                c.create_text(tx, y1 + 66 * s, text=fit_text(small_font, kind, tw), anchor="w", font=small_font, fill=MUTED)
+                c.create_text(tx, y1 + 92 * s, text=fit_text(small_font, "Reise ca. " + travel_text(tg["days"]), tw),
+                              anchor="w", font=small_font, fill=TEXT)
+            elif self.kind == "schiff":
                 cr = app.data["cruises"]["cruises"][self.indices[i]]
                 pn = [app.data["cruises"]["ports"][p]["name"] for p in cr["ports"]]
                 via = ("↻  " + ", ".join(pn[1:-1])) if pn[0] == pn[-1] else "→  " + ", ".join(pn[1:])
@@ -1285,6 +1312,8 @@ class LinesScreen(Screen):
         gi = self.indices[i]
         if self.kind == "flug":
             self.app.show(FlightScreen(self.app, gi, 0, self))
+        elif self.kind == "rakete":
+            self.app.show(RocketScreen(self.app, gi, 0, self))
         elif self.kind == "schiff":
             self.app.show(CruiseScreen(self.app, gi, 0, self))
         else:
@@ -5257,6 +5286,1434 @@ class FlightScreen(Screen):
 
 
 # --------------------------------------------------------------------------
+# Rakete: mit Starship und Super Heavy zu den Planeten und Monden
+# --------------------------------------------------------------------------
+
+SPACE_FILE = BASE / "data" / "space.json"
+ROCKET_COUNT_T = (5.0, 3.0)   # Countdown auf der Erde / anderswo (Sekunden)
+ROCKET_LAUNCH_T = 10.0        # Start mit Booster bis zur Stufentrennung
+SHIP_LAUNCH_T = 7.0           # Start des Raumschiffs allein (vom Mond, Mars …)
+ORBIT_LEAVE_T = 4.5           # aus der Umlaufbahn um einen Gasplaneten heraus
+STAGING_T = 4.5               # Stufentrennung, Booster dreht um
+CATCH_T = 8.5                 # Booster fliegt zurück und wird am Fangturm aufgefangen
+CATCH_AT = 5.6                # … in diesem Moment greifen die Arme zu
+ROCKET_LAND_T = 9.0           # Landung (oder Auffangen) am Ziel
+TOUCH_T = 8.2                 # … hier steht das Raumschiff
+ORBIT_T = 7.0                 # Einschwenken in eine Umlaufbahn um einen Gasplaneten
+BOOSTER_H, SHIP_H = 71.5, 50.0   # Meter; Starship steht auf dem Booster
+MOUNT_H = 21.0                # Startrampe: so hoch steht der Booster
+CATCH_BASE = 25.0             # Unterkante des aufgefangenen Boosters bzw. Raumschiffs
+BOOSTER_PIN, SHIP_PIN = 64.0, 41.0   # hier greifen die Arme zu (von unten gemessen)
+TOWER_X = (11.0, 21.0)        # Fangturm neben der Rakete (Meter)
+TOWER_TOP = 146.0
+GROUND_SCALE = 0.62           # auf Mond, Mars … (ohne Fangturm) ist die Ansicht so viel näher dran
+LEG_DROP = 3.0                # Landebeine ragen so weit unter das Raumschiff
+HATCH_Y = 28.0                # Luke (von unten gemessen)
+STEEL, STEEL_LIGHT, STEEL_DARK = "#C9CED6", "#E9EDF1", "#A1A9B3"
+TILE = "#2A2B30"              # schwarze Hitzeschutzkacheln
+SPACE_SKY = ("#03040A", "#0B1026")
+CREW_T = 0.8                  # Abstand zwischen zwei Astronauten
+SURFACE_OUT_T = 5.2           # Aufzug hinunter und ein paar Schritte
+SOLAR_AU = {"merkur": 0.39, "venus": 0.72, "erde": 1.0, "mars": 1.52, "jupiter": 5.2, "saturn": 9.5,
+            "uranus": 19.2, "neptun": 30.0, "pluto": 39.5}
+SOLAR_ANGLE = {"merkur": 40, "venus": -35, "erde": 18, "mars": -12, "jupiter": 26, "saturn": -20, "uranus": 10,
+               "neptun": -6, "pluto": 16}
+BODY_COLORS = {"erde": "#2F74C8", "mond": "#B5B5B2", "mars": "#C1440E", "phobos": "#8A7666", "venus": "#E3BB76",
+               "merkur": "#9C948B", "jupiter": "#D8B48A", "io": "#E3C34B", "europa": "#E4DCCD", "ganymed": "#A89E92",
+               "saturn": "#E3C98A", "titan": "#D99A3D", "enceladus": "#F4F8FA", "uranus": "#9FE0E4",
+               "neptun": "#3F6FD8", "triton": "#DCCFC8", "pluto": "#D9BFA0", "charon": "#A9A39C", "sonne": "#FFD54A"}
+
+
+def add_space(data):
+    """Raketenflüge aus ``data/space.json``: von der Erde zu jedem Ziel und zurück."""
+    if "rakete" in data["lines"]:
+        return
+    try:
+        space = json.loads(SPACE_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        space = {"home": None, "targets": []}
+    data["space"] = space
+    stations = data["stations"]
+    lines = []
+    if space["home"]:
+        home = "SPACE:" + space["home"]["code"]
+        stations[home] = "Weltraumbahnhof Erde"
+        for tg in space["targets"]:
+            key = "SPACE:" + tg["code"]
+            stations[key] = tg["name"]
+            lines.append({"name": tg["name"], "color": tg["color"], "directions": [[home, key], [key, home]]})
+    data["lines"]["rakete"] = lines
+
+
+def travel_text(days, spoken=False):
+    if days < 21:
+        return f"{days} Tag{'e' if days != 1 else ''}"
+    if days < 700:
+        return f"{round(days / 30.4)} Monate"
+    return f"{round(days / 365)} Jahre"
+
+
+def km_text(km, spoken=False):
+    if km < 1e6:
+        return f"{int(round(km, -3)):,} Kilometer".replace(",", ".") if spoken else f"{int(round(km, -3)):,} km".replace(",", ".")
+    if km < 1e9:
+        n = int(round(km / 1e6))
+        return f"{n} Millionen Kilometer" if spoken else f"{n} Mio. km"
+    n = f"{km / 1e9:.1f}".replace(".", ",").replace(",0", "")
+    return f"{n} Milliarden Kilometer" if spoken else f"{n} Mrd. km"
+
+
+def gravity_text(g):
+    if g < 0.02:
+        return "fast null"
+    if g < 0.995:
+        return f"{round(g * 100)} % der Erde"
+    if g < 1.005:
+        return "wie auf der Erde"
+    return f"{g:.1f}-fach".replace(".", ",")
+
+
+def fpoly(c, pts, fill, outline="", width=1):
+    c.create_polygon([v for p in pts for v in p], fill=fill, outline=outline, width=width)
+
+
+def fline(c, pts, fill, width=1):
+    c.create_line([v for p in pts for v in p], fill=fill, width=max(1, width))
+
+
+class Frame:
+    """Fahrzeug-Koordinaten in Metern (Ursprung unten in der Mitte, y nach oben) → Bildschirm.
+    ``angle``: Neigung in Grad, positiv = Spitze nach rechts."""
+
+    def __init__(self, bx, by, u, angle=0.0):
+        a = math.radians(angle)
+        self.bx, self.by, self.u, self.ca, self.sa = bx, by, u, math.cos(a), math.sin(a)
+
+    def p(self, x, y):
+        return (self.bx + self.u * (x * self.ca + y * self.sa), self.by + self.u * (x * self.sa - y * self.ca))
+
+    def pts(self, pts):
+        return [self.p(x, y) for x, y in pts]
+
+
+class View:
+    """Welt in Metern (x nach rechts, y = Höhe über dem Boden) → Bildschirm; (fx, fy) liegt bei (ax, ay)."""
+
+    def __init__(self, ax, ay, u, fx=0.0, fy=0.0):
+        self.ax, self.ay, self.u, self.fx, self.fy = ax, ay, u, fx, fy
+
+    def x(self, x):
+        return self.ax + (x - self.fx) * self.u
+
+    def y(self, y):
+        return self.ay - (y - self.fy) * self.u
+
+    def p(self, x, y):
+        return (self.x(x), self.y(y))
+
+    def frame(self, x, y, angle=0.0):
+        return Frame(self.x(x), self.y(y), self.u, angle)
+
+
+def draw_flame(c, F, half, y0, length, t, seed=0.0):
+    """Feuerstrahl der Triebwerke unter ``y0`` (Fahrzeug-Koordinaten)."""
+    if length <= 0.3:
+        return
+    L = length * (1 + 0.08 * math.sin(t * 37 + seed) + 0.05 * math.sin(t * 61 + 2 * seed))
+    for k, col in ((1.0, "#FF7A1A"), (0.72, "#FFB52E"), (0.42, "#FFF1B8")):
+        w = half * (0.55 + 0.45 * k)
+        side = w * 1.25 * k + 0.5
+        fpoly(c, F.pts([(-w, y0), (w, y0), (side, y0 - L * k * 0.35), (0, y0 - L * k), (-side, y0 - L * k * 0.35)]), col)
+
+
+def draw_booster(c, F, flame=0.0, t=0.0):
+    """Super Heavy: Edelstahl, 33 Triebwerke, Gitterflossen oben, Ring für die heiße Stufentrennung."""
+    lw = max(1, 0.25 * F.u)
+    draw_flame(c, F, 4.0, -2.2, flame, t)
+    for k in range(-3, 4):
+        x = k * 1.25
+        fpoly(c, F.pts([(x - 0.45, 0), (x + 0.45, 0), (x + 0.6, -2.2), (x - 0.6, -2.2)]), "#4A4F57")
+    fpoly(c, F.pts([(-4.6, 0), (4.6, 0), (4.5, 69), (-4.5, 69)]), STEEL)
+    fpoly(c, F.pts([(-3.4, 0.5), (-2.2, 0.5), (-2.2, 68.5), (-3.4, 68.5)]), STEEL_LIGHT)
+    fpoly(c, F.pts([(3.0, 0), (4.6, 0), (4.5, 69), (2.9, 69)]), STEEL_DARK)
+    for y in range(8, 68, 6):
+        fline(c, F.pts([(-4.5, y), (4.5, y)]), "#B3BAC3", lw)
+    fpoly(c, F.pts([(-4.6, 0), (4.6, 0), (4.6, 5), (-4.6, 5)]), "#B4BBC4")
+    fpoly(c, F.pts([(-4.5, 69), (4.5, 69), (4.5, 71.5), (-4.5, 71.5)]), "#41464E")
+    for k in range(-3, 4):
+        fpoly(c, F.pts([(k * 1.2 - 0.3, 69.5), (k * 1.2 + 0.3, 69.5), (k * 1.2 + 0.3, 71), (k * 1.2 - 0.3, 71)]), "#8C949E")
+    for side in (-1, 1):
+        a, b = 4.5 * side, 7.2 * side
+        fpoly(c, F.pts([(a, 63), (b, 63.4), (b, 67.6), (a, 68)]), "#5A616B", "#3A3F46", lw)
+        for k in (1, 2):
+            fline(c, F.pts([(a + (b - a) * k / 3, 63.2), (a + (b - a) * k / 3, 67.8)]), "#2E3238", lw)
+        fline(c, F.pts([(a, 65.5), (b, 65.5)]), "#2E3238", lw)
+
+
+def nose_r(y):
+    """Halbe Breite der Raumschiffspitze in der Höhe y (34 … 50 m)."""
+    k = max(0.0, min(1.0, (y - 34) / 16))
+    return max(0.0, 4.5 * math.sqrt(max(0.0, 1 - k ** 2.4)))
+
+
+def draw_ship(c, F, flame=0.0, t=0.0, door=0.0, legs=False):
+    """Starship: Edelstahl mit schwarzem Hitzeschild, Klappen vorn und hinten, Fenster und Luke."""
+    lw = max(1, 0.25 * F.u)
+    draw_flame(c, F, 3.2, -2.4, flame, t, 1.7)
+    for x, w in ((-2.6, 0.9), (0, 0.6), (2.6, 0.9)):
+        fpoly(c, F.pts([(x - w * 0.6, 0), (x + w * 0.6, 0), (x + w, -2.4), (x - w, -2.4)]), "#4A4F57")
+    if legs:
+        for side in (-1, 1):
+            fline(c, F.pts([(side * 3.6, 6), (side * 6.6, -LEG_DROP)]), "#5A616B", 0.7 * F.u)
+            fline(c, F.pts([(side * 4.4, 1), (side * 6.6, -LEG_DROP)]), "#5A616B", 0.5 * F.u)
+            fpoly(c, F.pts([(side * 6.6 - 1.2, -LEG_DROP), (side * 6.6 + 1.2, -LEG_DROP),
+                            (side * 6.6 + 0.8, -LEG_DROP + 0.6), (side * 6.6 - 0.8, -LEG_DROP + 0.6)]), "#3A3F46")
+    for side in (-1, 1):                                                   # hintere Klappen
+        fpoly(c, F.pts([(side * 4.4, 2), (side * 7.6, 3.2), (side * 7.6, 12), (side * 4.4, 14)]), TILE)
+    fpoly(c, F.pts([(-4.5, 0), (4.5, 0), (4.5, 34), (-4.5, 34)]), STEEL)
+    fpoly(c, F.pts([(0.6, 0.5), (1.8, 0.5), (1.8, 33.5), (0.6, 33.5)]), STEEL_LIGHT)
+    fpoly(c, F.pts([(3.2, 0), (4.5, 0), (4.5, 34), (3.2, 34)]), STEEL_DARK)
+    for y in range(6, 34, 6):
+        fline(c, F.pts([(-1.0, y), (4.5, y)]), "#B3BAC3", lw)
+    fpoly(c, F.pts([(-4.5, 0), (-1.0, 0), (-1.0, 34), (-4.5, 34)]), TILE)     # Hitzeschild
+    ys = [34 + 16 * k / 14 for k in range(15)]
+    right = [(nose_r(y), y) for y in ys]
+    fpoly(c, F.pts(right + [(-x, y) for x, y in reversed(right)]), STEEL)
+    fpoly(c, F.pts([(x * 0.55, y) for x, y in right] + [(x * 0.95, y) for x, y in reversed(right)]), STEEL_DARK)
+    fpoly(c, F.pts([(-x, y) for x, y in right] + [(-x * 0.22, y) for x, y in reversed(right)]), TILE)
+    for side in (-1, 1):                                                   # vordere Klappen
+        r1, r2 = nose_r(39.5), nose_r(45.5)
+        fpoly(c, F.pts([(side * (r1 - 0.3), 39.5), (side * (r1 + 2.2), 40.6), (side * (r2 + 1.6), 44.6),
+                        (side * (r2 - 0.3), 45.5)]), TILE)
+    for k in range(3):                                                     # Fenster
+        x = -0.2 + k * 1.25
+        fpoly(c, F.pts([(x, 37.6), (x + 0.8, 37.6), (x + 0.8, 38.8), (x, 38.8)]), "#1C2D4A", "#E6EAEE", lw)
+    fpoly(c, F.pts([(2.6, HATCH_Y), (4.5, HATCH_Y), (4.5, HATCH_Y + 3.6), (2.6, HATCH_Y + 3.6)]),
+          mix(STEEL_DARK, "#1E2630", door), "#7D8794", lw)
+
+
+def draw_stack(c, F, flame=0.0, t=0.0):
+    draw_booster(c, F, flame, t)
+    draw_ship(c, Frame(*F.p(0, BOOSTER_H), F.u, math.degrees(math.atan2(F.sa, F.ca))), 0.0, t)
+
+
+def draw_rocket_icon(c, cx, cy, length):
+    """Starship auf Super Heavy, waagerecht nach rechts fliegend (für Kacheln)."""
+    u = length / 125
+    F = Frame(cx - 61 * u, cy, u, 90)
+    draw_flame(c, F, 4.0, -2.2, 22, 0.3)
+    draw_stack(c, F)
+
+
+def draw_mount(c, V):
+    """Startrampe: Tisch auf vier Beinen, darunter der Flammenschutz."""
+    for a, b in ((-9.5, -7.0), (7.0, 9.5)):
+        fpoly(c, [V.p(a, 0), V.p(b, 0), V.p(b, MOUNT_H - 3), V.p(a, MOUNT_H - 3)], "#4A5058")
+    fpoly(c, [V.p(-3, 0), V.p(3, 0), V.p(1.5, 4), V.p(-1.5, 4)], "#3A3F46")
+    fpoly(c, [V.p(-10.5, MOUNT_H - 4), V.p(10.5, MOUNT_H - 4), V.p(10.5, MOUNT_H), V.p(-10.5, MOUNT_H)], "#5A616B")
+    fpoly(c, [V.p(-5.5, MOUNT_H - 4), V.p(5.5, MOUNT_H - 4), V.p(5.5, MOUNT_H - 1), V.p(-5.5, MOUNT_H - 1)], "#2E3238")
+
+
+def draw_tower(c, V, part, arm_h, arm_open, crew_h=None):
+    """Fangturm mit den beiden Greifarmen (hinterer Arm hinter, vorderer vor der Rakete) und dem Zugangsarm."""
+    lw = max(1, 0.35 * V.u)
+    x0, x1 = TOWER_X
+
+    def arm(h, color, dark):
+        tip = x0 - 18.5 * math.cos(math.radians(arm_open))
+        fpoly(c, [V.p(x0, h), V.p(tip, h + 0.4), V.p(tip, h + 2.6), V.p(x0, h + 3.4)], color)
+        n = max(2, int((x0 - tip) / 3))
+        for k in range(n):
+            a, b = x0 - (x0 - tip) * k / n, x0 - (x0 - tip) * (k + 1) / n
+            fline(c, [V.p(a, h + 0.3), V.p(b, h + 2.8)], dark, lw)
+        fpoly(c, [V.p(tip - 0.6, h - 0.4), V.p(tip + 1.2, h - 0.4), V.p(tip + 1.2, h + 3.2), V.p(tip - 0.6, h + 3.2)], dark)
+
+    if part == "back":
+        fpoly(c, [V.p(x0, 0), V.p(x1, 0), V.p(x1, TOWER_TOP), V.p(x0, TOWER_TOP)], "#565D66")
+        for x in (x0, (x0 + x1) / 2, x1):
+            fline(c, [V.p(x, 0), V.p(x, TOWER_TOP)], "#2E3238", 0.9 * V.u)
+        y = 0.0
+        while y < TOWER_TOP - 1:
+            y2 = min(TOWER_TOP, y + 9)
+            fline(c, [V.p(x0, y), V.p(x1, y2)], "#3A3F46", lw)
+            fline(c, [V.p(x1, y), V.p(x0, y2)], "#3A3F46", lw)
+            fline(c, [V.p(x0, y), V.p(x1, y)], "#2E3238", lw)
+            y = y2
+        fline(c, [V.p(16, TOWER_TOP), V.p(16, TOWER_TOP + 14)], "#2E3238", 0.6 * V.u)
+        fpoly(c, [V.p(15, TOWER_TOP + 13), V.p(17, TOWER_TOP + 13), V.p(17, TOWER_TOP + 15), V.p(15, TOWER_TOP + 15)], "#E53E3E")
+        fpoly(c, [V.p(x0 - 1, arm_h - 1.5), V.p(x1 + 1, arm_h - 1.5), V.p(x1 + 1, arm_h + 6), V.p(x0 - 1, arm_h + 6)], "#3F454D")
+        arm(arm_h + 2.2, "#353A41", "#24282D")
+    else:
+        arm(arm_h, "#6B737D", "#3A3F46")
+        if crew_h is not None:                                               # Zugangsarm zur Luke
+            fpoly(c, [V.p(4.4, crew_h - 0.8), V.p(x0, crew_h - 0.8), V.p(x0, crew_h + 3.9), V.p(4.4, crew_h + 3.9)], "#4A5058")
+            fpoly(c, [V.p(4.6, crew_h - 0.2), V.p(x0, crew_h - 0.2), V.p(x0, crew_h + 3.6), V.p(4.6, crew_h + 3.6)], "#DCE1E7")
+            fpoly(c, [V.p(5.2, crew_h + 1.6), V.p(x0 - 0.6, crew_h + 1.6), V.p(x0 - 0.6, crew_h + 2.8), V.p(5.2, crew_h + 2.8)], "#8FB6DA")
+
+
+def disk_band(cx, cy, r, ya, yb, n=10):
+    """Fläche einer Kreisscheibe zwischen den Höhen ya und yb (−1 … 1, nach unten positiv)."""
+    ya, yb = max(-1.0, ya), min(1.0, yb)
+    if yb <= ya:
+        return []
+    ys = [ya + (yb - ya) * k / n for k in range(n + 1)]
+    right = [(cx + r * math.sqrt(max(0.0, 1 - y * y)), cy + r * y) for y in ys]
+    return right + [(2 * cx - x, y) for x, y in reversed(right)]
+
+
+def draw_body(c, look, cx, cy, r, shade=True, t=0.0):
+    """Planet, Mond oder Sonne als Kugel mit typischen Merkmalen."""
+    base = BODY_COLORS.get(look, "#AAAAAA")
+    lw = max(1, r * 0.04)
+
+    def oval(dx, dy, rx, ry, fill):
+        c.create_oval(cx + (dx - rx) * r, cy + (dy - ry) * r, cx + (dx + rx) * r, cy + (dy + ry) * r, fill=fill, outline="")
+
+    def band(ya, yb, fill):
+        pts = disk_band(cx, cy, r, ya, yb)
+        if pts:
+            fpoly(c, pts, fill)
+
+    if look == "sonne":
+        for k, col in ((1.8, "#FFF3B0"), (1.4, "#FFE680")):
+            oval(0, 0, k, k, mix(col, "#03040A", 0.35))
+        oval(0, 0, 1, 1, base)
+        oval(-0.25, -0.25, 0.45, 0.45, "#FFE680")
+        return
+    if look == "saturn":
+        ring = lambda a0, a1: [(cx + 2.1 * r * math.cos(math.radians(a)), cy + 0.42 * r * math.sin(math.radians(a)))
+                               for a in range(a0, a1 + 1, 10)] + \
+                              [(cx + 1.35 * r * math.cos(math.radians(a)), cy + 0.27 * r * math.sin(math.radians(a)))
+                               for a in range(a1, a0 - 1, -10)]
+        fpoly(c, ring(180, 360), "#CDB88E")
+    if look == "uranus":
+        c.create_oval(cx - 0.35 * r, cy - 1.6 * r, cx + 0.35 * r, cy + 1.6 * r, outline="#C8F0F2", width=lw)
+    oval(0, 0, 1, 1, base)
+    if look == "erde":
+        for dx, dy, rx, ry in ((-0.35, -0.25, 0.3, 0.22), (-0.2, 0.25, 0.18, 0.3), (0.35, -0.1, 0.25, 0.35),
+                               (0.45, 0.45, 0.15, 0.12)):
+            oval(dx, dy, rx, ry, "#4E9A4A")
+        band(-1, -0.86, "#F4F8FA")
+        band(0.88, 1, "#F4F8FA")
+        for dx, dy in ((-0.1, -0.5), (0.2, 0.15), (-0.45, 0.5)):
+            oval(dx, dy, 0.32, 0.06, "#F4F8FA")
+    elif look == "mars":
+        for dx, dy, rx, ry in ((-0.3, 0.1, 0.35, 0.15), (0.3, -0.25, 0.22, 0.12), (0.1, 0.45, 0.3, 0.1)):
+            oval(dx, dy, rx, ry, "#8E2F0A")
+        band(-1, -0.82, "#F4F0EA")
+    elif look == "venus":
+        for k, ya in enumerate((-0.7, -0.3, 0.1, 0.5)):
+            band(ya, ya + 0.18, "#F0D49A" if k % 2 == 0 else "#D9A85E")
+    elif look == "jupiter":
+        cols = ("#E9D3B0", "#B07850", "#E9D3B0", "#C08A5A", "#F0DEC0", "#B07850", "#E9D3B0", "#C08A5A")
+        for k, col in enumerate(cols):
+            band(-0.9 + k * 0.23, -0.9 + k * 0.23 + 0.12, col)
+        sx = 0.3 - 0.6 * ((t * 0.02) % 1)
+        oval(sx, 0.3, 0.2, 0.11, "#C0502E")
+    elif look == "saturn":
+        for k, col in enumerate(("#F0DCA8", "#CDAE6E", "#F0DCA8", "#D8BC7C", "#F0DCA8")):
+            band(-0.8 + k * 0.34, -0.8 + k * 0.34 + 0.16, col)
+    elif look == "neptun":
+        band(-0.5, -0.35, "#5A8AE8")
+        band(0.3, 0.42, "#2E57B8")
+        oval(-0.25, 0.1, 0.22, 0.12, "#27449A")
+        oval(0.3, -0.15, 0.12, 0.04, "#DDE8FF")
+    elif look == "uranus":
+        band(-0.2, 0.2, "#B4E9EC")
+    elif look == "io":
+        for i in range(9):
+            oval(-0.6 + 1.2 * rnd(i, 801), -0.6 + 1.2 * rnd(i, 802), 0.06 + 0.08 * rnd(i, 803), 0.05 + 0.06 * rnd(i, 804),
+                 ("#C96A1E", "#4A3A2A", "#F2E6A0", "#A0331E")[i % 4])
+    elif look == "europa":
+        for i in range(7):
+            y = -0.8 + 0.25 * i
+            w = math.sqrt(max(0.0, 1 - y * y)) * 0.9
+            c.create_line(cx - w * r, cy + (y + 0.1 * rnd(i, 811)) * r, cx + w * r, cy + (y - 0.1 * rnd(i, 812)) * r,
+                          fill="#A0764F", width=lw)
+    elif look == "enceladus":
+        for i in range(4):
+            c.create_line(cx + (-0.4 + 0.2 * i) * r, cy + 0.55 * r, cx + (-0.25 + 0.2 * i) * r, cy + 0.85 * r,
+                          fill="#6FA9C9", width=lw * 1.5)
+    elif look == "titan":
+        band(-1, -0.6, "#E8B868")
+    elif look == "pluto":
+        oval(0.12, 0.12, 0.24, 0.22, "#F4EEE6")
+        oval(0.38, 0.16, 0.16, 0.16, "#F4EEE6")
+        fpoly(c, [(cx - 0.08 * r, cy + 0.2 * r), (cx + 0.5 * r, cy + 0.22 * r), (cx + 0.25 * r, cy + 0.62 * r)], "#F4EEE6")
+        oval(-0.5, 0.25, 0.25, 0.18, "#7A4A32")
+    else:                                                                    # Krater
+        for i in range(8):
+            rr = 0.08 + 0.12 * rnd(i, 821)
+            d = (0.85 - rr) * math.sqrt(rnd(i, 822))
+            a = 2 * math.pi * rnd(i, 823)
+            oval(d * math.cos(a), d * math.sin(a), rr, rr, darker(base, 0.82))
+    if look == "saturn":
+        fpoly(c, [(cx + 2.1 * r * math.cos(math.radians(a)), cy + 0.42 * r * math.sin(math.radians(a))) for a in range(0, 181, 10)] +
+              [(cx + 1.35 * r * math.cos(math.radians(a)), cy + 0.27 * r * math.sin(math.radians(a))) for a in range(180, -1, -10)],
+              "#D9C49A")
+    if shade:                                                                # Nachtseite
+        pts = [(cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a))) for a in range(-90, 91, 10)]
+        pts += [(cx + 0.45 * r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a))) for a in range(90, -91, -10)]
+        fpoly(c, pts, darker(base, 0.55))
+
+
+SATURN_RINGS = ((1.55, "#CDB88E", 0.1), (1.4, "#D9C49A", 0.12), (1.27, "#B8A27A", 0.05))
+GIANT_BANDS = {"jupiter": ("#E9D3B0", "#B07850", "#F0DEC0", "#C08A5A", "#E9D3B0", "#A86E48"),
+               "saturn": ("#F0DCA8", "#CDAE6E", "#F4E4B8", "#D8BC7C", "#F0DCA8", "#C9A866"),
+               "uranus": ("#A8E4E8", "#94D8DD", "#B4E9EC", "#9FE0E4", "#A8E4E8", "#8FD3D8"),
+               "neptun": ("#4A7BE0", "#3560C8", "#5A8AE8", "#2E57B8", "#4A7BE0", "#3F6FD8")}
+
+
+def draw_giant(c, look, cx, cy, R, tt):
+    """Gasplanet aus der Nähe (Umlaufbahn): Wolkenbänder laufen parallel zum Rand, darüber ein heller Dunstsaum."""
+    bands = GIANT_BANDS.get(look, GIANT_BANDS["jupiter"])
+    if look == "saturn":                                                  # Ringe hinter dem Planeten
+        for rr, col, w in SATURN_RINGS:
+            c.create_oval(cx - rr * R, cy - rr * R * 0.8, cx + rr * R, cy + rr * R * 0.8, outline=col, width=w * R * 0.3)
+    c.create_oval(cx - 1.012 * R, cy - 1.012 * R, cx + 1.012 * R, cy + 1.012 * R, fill=mix(bands[0], "#FFFFFF", 0.5), outline="")
+    k = 0
+    r = R
+    while r > R * 0.55:
+        c.create_oval(cx - r, cy - r, cx + r, cy + r, fill=bands[k % len(bands)], outline="")
+        r -= R * (0.018 + 0.012 * rnd(k, 611))
+        k += 1
+    if look == "jupiter":                                                 # Großer Roter Fleck zieht vorbei
+        a = math.radians(-90 + 40 * math.sin(tt * 0.05))
+        rx, ry = cx + math.cos(a) * R * 0.93, cy + math.sin(a) * R * 0.93
+        c.create_oval(rx - 0.09 * R, ry - 0.025 * R, rx + 0.09 * R, ry + 0.025 * R, fill="#C0502E", outline="#E9D3B0",
+                      width=max(1, 0.004 * R))
+    elif look == "neptun":
+        a = math.radians(-90 + 30 * math.sin(tt * 0.07 + 1))
+        rx, ry = cx + math.cos(a) * R * 0.95, cy + math.sin(a) * R * 0.95
+        c.create_oval(rx - 0.07 * R, ry - 0.016 * R, rx + 0.07 * R, ry + 0.016 * R, fill="#22388A", outline="")
+    if look == "saturn":                                                  # vorderer Teil der Ringe
+        for rr, col, w in SATURN_RINGS:
+            c.create_arc(cx - rr * R, cy - rr * R * 0.8, cx + rr * R, cy + rr * R * 0.8, start=180, extent=180,
+                         style="arc", outline=col, width=w * R * 0.3)
+
+
+def draw_astronaut(c, x, yf, h, phase=0.0, walking=False, flip=False):
+    """Astronaut im weißen Raumanzug mit goldenem Visier; ``yf`` = Füße, ``h`` = Größe in Pixeln."""
+    m = -1 if flip else 1
+    lw = max(1, h * 0.13)
+    swing = math.sin(phase) * 0.12 * h if walking else 0.0
+    hip, top = yf - 0.42 * h, yf - 0.78 * h
+    c.create_rectangle(x - m * 0.24 * h, top + 0.02 * h, x - m * 0.08 * h, hip - 0.02 * h, fill="#B9C1CA", outline="")
+    for dx, sw in ((-0.07, swing), (0.07, -swing)):
+        c.create_line(x + dx * h, hip, x + dx * h + sw, yf - 0.04 * h, fill="#E9ECEF", width=lw, capstyle="round")
+        c.create_oval(x + dx * h + sw - 0.07 * h, yf - 0.07 * h, x + dx * h + sw + 0.07 * h, yf, fill="#7D8794", outline="")
+    for dx, sw in ((-0.17, -swing * 0.8), (0.17, swing * 0.8)):
+        c.create_line(x + dx * h, top + 0.08 * h, x + dx * h * 1.15 + sw, top + 0.34 * h, fill="#E9ECEF", width=lw,
+                      capstyle="round")
+    round_rect(c, x - 0.16 * h, top, x + 0.16 * h, hip + 0.04 * h, 0.06 * h, fill="#F4F6F8", outline="#9AA4AD")
+    c.create_rectangle(x - 0.06 * h, top + 0.1 * h, x + 0.06 * h, top + 0.18 * h, fill="#3D8BD4", outline="")
+    hy = top - 0.1 * h
+    c.create_oval(x - 0.14 * h, hy - 0.13 * h, x + 0.14 * h, hy + 0.12 * h, fill="#F4F6F8", outline="#9AA4AD")
+    c.create_oval(x + m * 0.0 * h - 0.1 * h + m * 0.02 * h, hy - 0.08 * h, x + 0.1 * h + m * 0.02 * h, hy + 0.06 * h,
+                  fill="#D9A21B", outline="")
+    c.create_oval(x - 0.05 * h + m * 0.02 * h, hy - 0.06 * h, x - 0.01 * h + m * 0.02 * h, hy - 0.02 * h, fill="#FFF3C4",
+                  outline="")
+
+
+class RocketScreen(Screen):
+    """Raketenflug: Startrampe mit Fangturm, Countdown, Start, Stufentrennung, Booster wird aufgefangen,
+    Flug durchs All und Landung (bzw. Umlaufbahn um einen Gasplaneten)."""
+
+    def __init__(self, app, index, direction=0, lines_screen=None):
+        super().__init__(app)
+        self.kind = "rakete"
+        self.index = index
+        self.lines_screen = lines_screen
+        self.line = app.data["lines"]["rakete"][index]
+        self.dest = app.data["space"]["targets"][index]
+        self.home = app.data["space"]["home"]
+        self.direction = direction
+        self.start_pad()
+
+    def start_pad(self):
+        self.phase = "pad"
+        self.t0 = time.monotonic()
+        self.boost = 0.0
+        self.burn = 0.0            # bis dahin feuern die Triebwerke im All (nach ▶▶)
+        self.door = None           # Luke offen: Astronauten steigen ein/aus, gehen hinaus oder schweben
+        self.zoom_f = 0.0
+        self.fact = 0
+        self.crew_out = False      # Astronauten draußen (auf dem Boden bzw. beim Weltraumspaziergang)
+        self.caught = False
+        what = "Triebwerke" if self.in_orbit() else "Countdown"
+        self.message = (f"Starship fliegt {self.target['to']}! Ö: Astronauten · ▼: {what}", time.monotonic() + 4)
+
+    # --- Zustand ---
+    @property
+    def origin(self):
+        return self.home if self.direction == 0 else self.dest
+
+    @property
+    def target(self):
+        return self.dest if self.direction == 0 else self.home
+
+    def target_is_dest(self):
+        return self.direction == 0
+
+    def stack(self):
+        """Startet die ganze Rakete (mit Booster)? Nur auf der Erde."""
+        return self.direction == 0
+
+    def in_orbit(self):
+        """Steht das Raumschiff gerade in einer Umlaufbahn um einen Gasplaneten?"""
+        body = self.origin if self.phase in ("pad", "countdown", "launch") else self.target
+        return not body["land"] and self.phase in ("pad", "countdown", "launch", "landing", "arrived")
+
+    @property
+    def t(self):
+        return time.monotonic() - self.t0 + (self.boost if self.phase == "cruise" else 0.0)
+
+    def count_len(self):
+        return ROCKET_COUNT_T[0 if self.stack() else 1]
+
+    def launch_len(self):
+        if self.stack():
+            return ROCKET_LAUNCH_T
+        return ORBIT_LEAVE_T if not self.origin["land"] else SHIP_LAUNCH_T
+
+    def cruise_len(self):
+        return max(6.0, min(18.0, 6 + 2.4 * math.log10(max(1, self.dest["days"]))))
+
+    def land_len(self):
+        return ROCKET_LAND_T if self.target["land"] else ORBIT_T
+
+    def progress(self):
+        t = self.t
+        if self.phase in ("launch", "staging", "catch"):
+            return 0.03
+        if self.phase == "cruise":
+            return 0.03 + 0.94 * min(1.0, t / self.cruise_len())
+        if self.phase == "landing":
+            return 0.97 + 0.03 * min(1.0, t / self.land_len())
+        return 1.0 if self.phase == "arrived" else 0.0
+
+    def say(self, text, seconds=2.5):
+        self.message = (text, time.monotonic() + seconds)
+
+    def set_phase(self, phase):
+        self.phase = phase
+        self.t0 = time.monotonic()
+        self.boost = 0.0
+
+    def on_ground(self):
+        return self.phase in ("pad", "arrived")
+
+    def at_earth(self):
+        return (self.phase == "pad" and self.direction == 0) or (self.phase == "arrived" and self.direction == 1)
+
+    # --- Aktionen ---
+    def go(self):
+        """▼ / Leertaste: Countdown starten; im All schneller fliegen."""
+        app = self.app
+        if self.door:
+            self.say("Erst die Luke schließen: Taste Ö", 2)
+        elif self.phase == "pad":
+            if self.crew_out:
+                self.say("Erst müssen alle Astronauten zurück an Bord: Taste Ö", 2.5)
+            else:
+                self.set_phase("countdown")
+                n = int(self.count_len())
+                words = ["eins", "zwei", "drei", "vier", "fünf"][:n][::-1]
+                self.say("Countdown!", 1.5)
+                app.sound.speak(", ".join(words).capitalize() + " – Zündung!")
+        elif self.phase == "cruise":
+            self.boost += 0.15 * self.cruise_len()
+            self.burn = time.monotonic() + 0.8
+            self.say("Triebwerke an – schneller!", 1.5)
+        elif self.phase == "arrived":
+            self.say(f"Rückflug zur Erde? Drücke R." if self.direction == 0 else
+                     f"Nochmal {self.dest['to']}? Drücke R.", 2.5)
+        app.animate()
+
+    def door_mode(self):
+        if self.in_orbit():
+            return "space"
+        if self.at_earth():
+            return "tower"
+        return "surface"
+
+    def toggle_open(self):
+        """Taste Ö: Luke auf – Astronauten steigen ein und aus, gehen auf dem Boden spazieren oder ins All."""
+        app, now = self.app, time.monotonic()
+        if not self.on_ground():
+            self.say("Während des Flugs bleibt die Luke zu!", 2)
+        elif self.door:
+            d = self.door
+            if d["closing"] is not None:
+                return
+            if now < d["done"]:
+                self.say("Moment – die Astronauten sind noch unterwegs!", 2)
+            else:
+                d["closing"] = now
+                if d["mode"] == "tower":
+                    d["done_close"] = now + 0.6
+                else:
+                    d["done_close"] = now + d["span"]
+                    self.say("Alle wieder an Bord!", 2.5)
+        else:
+            mode = self.door_mode()
+            if mode == "tower":
+                way = "in" if self.phase == "pad" else "out"
+                span = 0.6 + CREW_T * 3 + 2.2
+                self.say("Die Astronauten steigen über den Zugangsarm ein." if way == "in" else
+                         "Die Astronauten steigen über den Turm aus.", 3)
+            elif mode == "space":
+                way, span = "space", 3.5
+                self.say("Weltraumspaziergang! Die Astronautin ist mit einer Leine gesichert.", 3)
+            else:
+                way, span = "surface", SURFACE_OUT_T
+                self.say("Die Astronauten fahren mit dem Aufzug hinunter.", 3)
+            self.door = {"t0": now, "closing": None, "mode": mode, "way": way, "span": span, "done": now + span}
+        app.animate()
+
+    def zoom_target(self):
+        return 1.0 if self.door and self.door["mode"] != "space" and self.door["closing"] is None else 0.0
+
+    def announce(self):
+        tg, name = self.target, self.target["name"]
+        ph = self.phase
+        if ph == "pad":
+            if self.stack():
+                text = (f"Willkommen an Bord von Starship! Heute fliegen wir {tg['to']}, {tg['kind']}. "
+                        f"Die Reise dauert etwa {travel_text(self.dest['days'], True)}. Unten schiebt der Booster Super Heavy "
+                        f"mit 33 Triebwerken, oben sitzt das Raumschiff Starship. Bitte anschnallen!")
+            else:
+                text = f"Bereit zum Rückflug zur Erde! Die Reise dauert etwa {travel_text(self.dest['days'], True)}."
+            show = f"Flug {tg['to']}"
+        elif ph == "countdown":
+            text = show = "Countdown läuft – gleich zünden die Triebwerke!"
+        elif ph == "launch":
+            text = show = ("33 Triebwerke schieben uns ins All!" if self.stack() else "Abheben! Wir starten zurück zur Erde.")
+        elif ph == "staging":
+            text = show = "Stufentrennung! Das Raumschiff fliegt allein weiter, der Booster kehrt um."
+        elif ph == "catch":
+            text = show = "Der Booster fliegt zurück zum Fangturm. Die Greifarme fangen ihn auf!"
+        elif ph == "cruise":
+            p = min(1.0, self.t / self.cruise_len())
+            rest = self.dest["days"] * (1 - p)
+            far = self.dest["km"] * (p if self.direction == 0 else 1 - p)
+            text = (f"Hier spricht eure Kommandantin. Wir sind {km_text(max(far, 1000), True)} von der Erde entfernt. "
+                    f"Noch etwa {travel_text(max(1, round(rest)), True)} bis {tg['to'].split(' ', 1)[1] if ' ' in tg['to'] else name}.")
+            facts = self.dest["facts"]
+            if self.direction == 0 and facts:
+                text += " Wusstest du schon? " + facts[self.fact % len(facts)]
+                self.fact += 1
+            show = f"Noch {travel_text(max(1, round(rest)))} – {km_text(max(far, 1000))} von der Erde"
+        elif ph == "landing":
+            text = show = (f"Wir schwenken in eine Umlaufbahn um den {name} ein." if not tg["land"] else
+                           "Gleich landen wir auf der Erde. Der Fangturm fängt uns auf!" if self.direction == 1 else
+                           f"Wir landen gleich {tg['at']}. Festhalten!")
+        else:
+            facts = tg["facts"] + [tg["gravity_text"], f"Die Temperatur: {tg['temp']}."]
+            text = facts[self.fact % len(facts)]
+            self.fact += 1
+            show = text
+        self.app.sound.speak(text)
+        self.say(show, 4)
+        self.app.animate()
+
+    def welcome_text(self):
+        tg = self.target
+        if self.direction == 1:
+            return "Willkommen zurück auf der Erde! Der Fangturm hat Starship sicher aufgefangen."
+        if not tg["land"]:
+            return f"Wir kreisen jetzt um den {tg['name']}! {tg['facts'][0]}"
+        return f"Willkommen {tg['at']}! {tg['facts'][0]} {tg['gravity_text']}"
+
+    def return_flight(self):
+        """Taste R: vom Ziel zurück zur Erde (bzw. auf der Erde nochmal hin)."""
+        if self.phase != "arrived":
+            self.say("Erst ankommen – dann geht es zurück.", 2)
+            self.app.animate()
+            return
+        if self.door or self.crew_out:
+            self.say("Erst müssen alle Astronauten an Bord: Taste Ö", 2.5)
+            self.app.animate()
+            return
+        self.app.sound.stop()
+        self.direction = 1 - self.direction
+        self.start_pad()
+        self.app.redraw()
+        self.app.animate()
+
+    def back(self):
+        self.app.sound.stop()
+        self.app.show(self.lines_screen or LinesScreen(self.app, "rakete", self.index))
+
+    def key(self, k, char):
+        ch = (char or "").lower()
+        if char in DOOR_KEYS or k == "odiaeresis":
+            self.toggle_open()
+        elif k in KEYS_NEXT or k in KEYS_OK:
+            self.go()
+        elif k in KEYS_BACK:
+            self.back()
+        elif ch == "v":
+            self.announce()
+        elif ch == "r":
+            self.return_flight()
+
+    def tick(self):
+        now, t = time.monotonic(), self.t
+        z = self.zoom_target()
+        if abs(self.zoom_f - z) > 1e-3:
+            self.zoom_f += max(-0.06, min(0.06, z - self.zoom_f))
+        d = self.door
+        if d:
+            if d["closing"] is not None and now >= d["done_close"]:
+                self.door = None
+                self.crew_out = False
+            elif d["closing"] is None and now >= d["done"] and d["mode"] != "tower":
+                self.crew_out = True
+            return True
+        if self.phase == "countdown" and t >= self.count_len():
+            self.set_phase("launch")
+            self.app.sound.play(SOUND_DIR / "jet.wav")
+            self.say("Abheben!" if self.stack() else "Zündung – wir starten!", 2.5)
+        elif self.phase == "launch" and t >= self.launch_len():
+            if self.stack():
+                self.set_phase("staging")
+                self.say("Stufentrennung!", 3)
+            else:
+                self.set_phase("cruise")
+                self.burn = time.monotonic() + 1.5
+                self.say("Kurs auf die Erde!", 3)
+        elif self.phase == "staging" and t >= STAGING_T:
+            self.set_phase("catch")
+            self.say("Der Booster fliegt zurück zum Fangturm …", 3)
+        elif self.phase == "catch":
+            if t >= CATCH_AT and not self.caught:
+                self.caught = True
+                self.say("Gefangen! Der Fangturm hat Super Heavy aufgefangen.", 3.5)
+                self.app.sound.speak("Gefangen! Der Fangturm hat den Booster aufgefangen.")
+            if t >= CATCH_T:
+                self.caught = False
+                self.set_phase("cruise")
+                self.burn = time.monotonic() + 1.5
+                self.say(f"Starship fliegt weiter {self.target['to']}!", 3)
+        elif self.phase == "cruise" and t >= self.cruise_len():
+            self.set_phase("landing")
+            self.say(f"Anflug {self.target['to']}!" if self.target["land"] else f"Ankunft am {self.target['name']}!", 3)
+        elif self.phase == "landing" and t >= self.land_len():
+            self.set_phase("arrived")
+            self.fact = 1
+            self.say(("Willkommen zurück auf der Erde!" if self.direction == 1 else
+                      f"Willkommen {self.target['at']}!" if self.target["land"] else
+                      f"Umlaufbahn um den {self.target['name']} erreicht!"), 4)
+            self.app.sound.speak(self.welcome_text())
+        if self.phase in ("countdown", "launch", "staging", "catch", "cruise", "landing"):
+            return True
+        body = self.target if self.phase == "arrived" else self.origin
+        anim = any(f in body.get("features", []) for f in ("staubteufel", "ausbruch", "geysir", "nieselregen")) \
+            or self.in_orbit()
+        return anim or now < self.message[1] or abs(self.zoom_f - z) > 1e-3
+
+    # --- Zeichnen ---
+    def draw(self, c, w, h):
+        app, s = self.app, self.app.s
+        hh = HEADER_H * s
+        panel_w = min(430 * s, w * 0.38)
+        x1, y1, x2, y2 = 0, hh, w - panel_w, h
+        ph = self.phase
+        if ph == "cruise":
+            self.draw_cruise(c, x1, y1, x2, y2, w)
+        elif ph == "staging":
+            self.draw_staging(c, x1, y1, x2, y2, w)
+        elif self.in_orbit() and ph in ("pad", "countdown", "launch", "landing", "arrived"):
+            self.draw_orbit(c, x1, y1, x2, y2, w)
+        else:
+            self.draw_ground(c, x1, y1, x2, y2, w)
+        color = self.line["color"]
+        hh, left = header(app, c, w, color, self.back)
+        bx = left + 30 * s
+        bw = draw_badge(c, bx, hh / 2, self.dest["name"], color, "rakete", 64 * s, app.font(30, "bold"), border=5 * s)
+        tf = app.font(28, "bold")
+        dest = f"{self.origin['name']} → {self.target['name']}"
+        c.create_text(bx + bw + 30 * s, hh / 2, text=fit_text(tf, dest, w - (bx + bw + 60 * s)), anchor="w",
+                      font=tf, fill=text_color_for(color))
+        self.draw_panel(c, w, h, w - panel_w, hh)
+
+    def sky(self, c, x1, y1, x2, y2, top, bottom, stars):
+        bands = 12
+        for i in range(bands):
+            c.create_rectangle(x1, y1 + (y2 - y1) * i / bands, x2, y1 + (y2 - y1) * (i + 1) / bands + 1,
+                               fill=mix(top, bottom, i / (bands - 1)), outline="")
+        if stars > 0:
+            s = self.app.s
+            for i in range(int(90 * stars)):
+                sx, sy = x1 + (x2 - x1) * rnd(i, 41), y1 + (y2 - y1) * rnd(i, 42)
+                r = (0.8 + 1.4 * rnd(i, 43)) * s
+                c.create_oval(sx - r, sy - r, sx + r, sy + r, fill="#FFF7D6" if i % 5 else "#CFE0FF", outline="")
+
+    def ground_state(self):
+        """Was am Boden zu sehen ist: (Himmelskörper, Ansicht-Daten …) je nach Phase."""
+        ph, t = self.phase, self.t
+        st = {"body": self.origin, "stack": False, "ship": None, "booster": None, "space": 0.0, "arm": None,
+              "crew_arm": None, "dust": 0.0, "smoke": 0.0, "cam": 0.0, "camx": 0.0, "alt": None, "glow": 0.0}
+        earth = lambda b: b is self.home
+        if ph in ("pad", "countdown", "launch"):
+            body = self.origin
+            st["body"] = body
+            if self.stack():
+                lift = 0.0
+                if ph == "launch":
+                    lift = 0.0 if t < 1.0 else 3.5 * (t - 1.0) ** 2.7
+                    st["smoke"] = min(1.0, t / 1.5)
+                    st["space"] = smooth((t - 3.5) / 6.5)
+                    st["alt"] = (65 * max(0.0, (t - 1) / 9) ** 2, 5800 * max(0.0, (t - 1) / 9) ** 1.3)
+                elif ph == "countdown":
+                    st["smoke"] = smooth((t - (self.count_len() - 1.2)) / 1.2) * 0.6
+                ang = 20 * smooth((t - 4.5) / 5.5) if ph == "launch" else 0.0
+                x = lift * math.tan(math.radians(ang)) * 0.5
+                fl = 0.0
+                if ph == "countdown":
+                    fl = 30 * smooth((t - (self.count_len() - 0.8)) / 0.8)
+                elif ph == "launch":
+                    fl = 40 + 25 * smooth(t / 4)
+                st["booster"] = (x, MOUNT_H + lift, ang, fl)
+                st["stack"] = True
+                st["cam"] = max(0.0, lift - 35)
+                st["camx"] = x
+                st["arm"] = (MOUNT_H + BOOSTER_PIN + 14, 62.0)
+                st["crew_arm"] = MOUNT_H + BOOSTER_H + HATCH_Y - 0.6 if ph == "pad" else None
+            else:
+                lift = 0.0
+                fl = 0.0
+                if ph == "launch":
+                    lift = 0.0 if t < 0.8 else 4 * (t - 0.8) ** 2.7
+                    fl = 26
+                    if body["atmo"]:
+                        st["space"] = smooth((t - 2) / 5)
+                    st["dust"] = min(1.0, t / 1.0) * max(0.0, 1 - lift / 120)
+                    st["alt"] = (40 * max(0.0, (t - 0.8) / 6.2) ** 2, 4000 * max(0.0, (t - 0.8) / 6.2) ** 1.3)
+                elif ph == "countdown":
+                    fl = 18 * smooth((t - (self.count_len() - 0.6)) / 0.6)
+                st["ship"] = (0.0, LEG_DROP + lift, 0.0, fl, True)
+                st["cam"] = max(0.0, lift - 30)
+        elif ph == "catch":
+            st["body"] = self.home
+            if t < CATCH_AT:
+                y = CATCH_BASE + 900 * (1 - t / CATCH_AT) ** 2
+            else:
+                y = CATCH_BASE
+            sway = 0.0 if t < CATCH_AT else 1.2 * math.sin((t - CATCH_AT) * 5) * math.exp(-(t - CATCH_AT) * 1.6)
+            fl = 0.0 if t < 2.0 or t > CATCH_AT + 0.05 else 18 + 10 * (1 - t / CATCH_AT)
+            st["booster"] = (0.0, y, sway, fl)
+            st["arm"] = (CATCH_BASE + BOOSTER_PIN, 55 * (1 - smooth((t - (CATCH_AT - 0.7)) / 0.8)))
+            st["smoke"] = 0.4 * smooth((t - 4.0) / 1.2) * (1 - smooth((t - CATCH_AT - 0.5) / 2))
+        else:                                                                # Landung oder angekommen
+            body = self.target
+            st["body"] = body
+            earthy = earth(body)
+            final = CATCH_BASE if earthy else LEG_DROP
+            k = 1.0 if earthy else GROUND_SCALE                              # ohne Turm ist die Ansicht näher dran
+            if ph == "landing":
+                st["cam"] = 260 * k * (1 - smooth(t / 5.0))
+                # Bauchlandung: waagerecht, Hitzeschild nach unten – dann aufrichten und auf den Triebwerken landen
+                if t < 5.0:
+                    x, y, ang = 70 * k * (1 - smooth(t / 5.5)), k * (370 - 210 * smooth(t / 5.0)), -90.0
+                elif t < 6.6:
+                    u = smooth((t - 5.0) / 1.6)
+                    x, y, ang = 70 * k * (1 - smooth(t / 5.5)), k * (160 - 40 * u), -90 * (1 - u)
+                else:
+                    u = min(1.0, (t - 6.6) / (TOUCH_T - 6.6))
+                    x, y, ang = 0.0, final + (120 * k - final) * (1 - u) ** 2, 0.0
+                fl = 0.0
+                if 5.0 <= t < TOUCH_T:
+                    fl = 22 * (1 - 0.5 * smooth((t - 6.6) / 1.6))
+                if body["atmo"] and t < 3.8:
+                    st["glow"] = smooth(t / 0.6) * (1 - smooth((t - 2.8) / 1.0))
+                st["ship"] = (x, y, ang, fl, not earthy)
+                if not earthy:
+                    st["dust"] = smooth((t - 6.9) / 0.8) * (1 - smooth((t - TOUCH_T) / 0.8))
+                else:
+                    st["arm"] = (CATCH_BASE + SHIP_PIN, 55 * (1 - smooth((t - (TOUCH_T - 0.6)) / 0.7)))
+            else:
+                st["ship"] = (0.0, final, 0.0, 0.0, not earthy)
+                if earthy:
+                    st["arm"] = (CATCH_BASE + SHIP_PIN, 0.0)
+                    st["crew_arm"] = CATCH_BASE + HATCH_Y - 0.6
+        if earth(st["body"]) and st["arm"] is None:
+            st["arm"] = (MOUNT_H + BOOSTER_PIN + 14, 62.0)
+        return st
+
+    def view(self, x1, y1, x2, y2, st):
+        W, H = x2 - x1, y2 - y1
+        u = min(W / 150, 0.8 * H / 165) / (1.0 if st["body"] is self.home else GROUND_SCALE)
+        V = View(x1 + 0.4 * W, y1 + 0.88 * H, u, st["camx"], st["cam"])
+        z = smooth(self.zoom_f)
+        if z > 0 and self.door:
+            mode = self.door["mode"]
+            if mode == "tower":
+                fy = (st["crew_arm"] or 60) + 2
+                uz = min(W / 28, H / 20)
+                fx, ax, ay = 8.0, x1 + 0.5 * W, y1 + 0.55 * H
+            else:
+                uz = min(W / 52, 0.85 * H / 40)
+                fx, fy, ax, ay = 14.0, 0.0, x1 + 0.42 * W, y1 + 0.9 * H
+            V = View(V.ax + (ax - V.ax) * z, V.ay + (ay - V.ay) * z, u + (uz - u) * z,
+                     V.fx + (fx - V.fx) * z, V.fy + (fy - V.fy) * z)
+        return V
+
+    def draw_ground(self, c, x1, y1, x2, y2, full_x2):
+        app, s = self.app, self.app.s
+        W, H = x2 - x1, y2 - y1
+        st = self.ground_state()
+        body = st["body"]
+        V = self.view(x1, y1, x2, y2, st)
+        now = time.monotonic()
+        tt = now % 1000
+        earthy = body is self.home
+        sky = body.get("sky", SPACE_SKY)
+        top, bottom = mix(sky[0], "#02030A", st["space"]), mix(sky[1], "#0A1430", st["space"])
+        dark = int(top[1:3], 16) + int(top[3:5], 16) + int(top[5:7], 16) < 120
+        self.sky(c, x1, y1, full_x2, y2, top, bottom, 1.0 if dark else 0.0)
+        gy = V.y(0)
+        sb = body.get("sky_body")
+        if sb and gy > y1:
+            draw_body(c, sb["look"], x1 + sb["x"] * W, y1 + sb["y"] * H + (gy - (y1 + 0.88 * H)) * 0.1,
+                      sb["r"] * H, sb["look"] != "sonne", tt)
+        feats = body.get("features", [])
+        # Wolken über dem Weltraumbahnhof (beim Start fliegt man hindurch)
+        if earthy:
+            for i in range(10):
+                cy = V.y(260 + 520 * rnd(i, 501))
+                cx = x1 + W * (-0.1 + 1.3 * rnd(i, 502))
+                if y1 - 60 * s < cy < y2 + 60 * s:
+                    draw_cloud(c, cx, cy, (0.04 + 0.03 * rnd(i, 503)) * H, mix("#FFFFFF", top, st["space"]),
+                               mix("#E2E9F0", top, st["space"]))
+        if gy < y2 + 2 * H:
+            # Hintergrund am Horizont
+            if earthy:
+                c.create_rectangle(x1, gy - 0.025 * H, full_x2, gy, fill="#3E8FC9", outline="")
+                c.create_line(x1, gy - 0.025 * H, full_x2, gy - 0.025 * H, fill="#7FB8E6", width=max(1, s))
+            else:
+                n = 24
+                pts = [(x1, gy)]
+                for k in range(n + 1):
+                    hh_ = (0.015 + 0.05 * rnd(k, 511 + len(body["code"]))) * H
+                    pts.append((x1 + (full_x2 - x1) * k / n, gy - hh_))
+                pts.append((full_x2, gy))
+                fpoly(c, pts, body["far"])
+                if "vulkan" in feats:
+                    vx = x1 + 0.12 * W
+                    fpoly(c, [(vx - 0.3 * W, gy), (vx - 0.06 * W, gy - 0.13 * H), (vx + 0.06 * W, gy - 0.13 * H),
+                              (vx + 0.3 * W, gy)], mix(body["far"], body["rock"], 0.3))
+                    fpoly(c, [(vx - 0.05 * W, gy - 0.125 * H), (vx + 0.05 * W, gy - 0.125 * H), (vx + 0.04 * W, gy - 0.13 * H),
+                              (vx - 0.04 * W, gy - 0.13 * H)], body["rock"])
+                if "eisberge" in feats:
+                    for k in range(5):
+                        bx_ = x1 + W * (0.05 + 0.2 * k)
+                        bh = (0.08 + 0.06 * rnd(k, 521)) * H
+                        fpoly(c, [(bx_ - 0.1 * W, gy), (bx_ - 0.02 * W, gy - bh), (bx_ + 0.03 * W, gy - bh * 0.8),
+                                  (bx_ + 0.11 * W, gy)], "#F4F0EA")
+                        fpoly(c, [(bx_ + 0.005 * W, gy - bh * 0.9), (bx_ + 0.03 * W, gy - bh * 0.8), (bx_ + 0.11 * W, gy),
+                                  (bx_ + 0.03 * W, gy)], "#CFC4B6")
+                if "ausbruch" in feats:
+                    vx, vy = x1 + 0.15 * W, gy - 0.05 * H
+                    fpoly(c, [(vx - 0.12 * W, gy), (vx - 0.02 * W, vy), (vx + 0.02 * W, vy), (vx + 0.12 * W, gy)], body["rock"])
+                    for i in range(40):                                       # Schwefelfontäne
+                        u_ = (rnd(i, 531) + tt * 0.35) % 1
+                        a = math.radians(-90 + (rnd(i, 532) - 0.5) * 70)
+                        sp = 0.55 * H
+                        px = vx + math.cos(a) * sp * u_ * 0.6
+                        py = vy + math.sin(a) * sp * u_ + 0.9 * H * u_ * u_ * 0.6
+                        r = (2 + 3 * rnd(i, 533)) * s
+                        c.create_oval(px - r, py - r, px + r, py + r, fill=mix("#F2E6A0", "#7FA8E0", u_), outline="")
+                if "duenen" in feats:
+                    pts = [(x1, gy + 0.004 * H)]
+                    for k in range(41):
+                        pts.append((x1 + (full_x2 - x1) * k / 40, gy - 0.012 * H * (1 + math.sin(k * 0.9 + 1.3))))
+                    pts.append((full_x2, gy + 0.004 * H))
+                    fpoly(c, pts, mix(body["ground"], body["far"], 0.4))
+            c.create_rectangle(x1, gy, full_x2, y2 + 1, fill=body["ground"], outline="")
+            D = lambda d: gy + d * 30 * V.u                                    # Tiefe auf dem Boden
+            if earthy:
+                self.draw_spaceport(c, V, gy, W, H, x1, full_x2)
+            for f in feats:
+                self.draw_feature(c, f, body, V, D, gy, x1, full_x2, W, H, tt)
+        # Fangturm, Rakete, Greifarme
+        if earthy and gy < y2 + 2 * H:
+            arm_h, arm_open = st["arm"]
+            draw_tower(c, V, "back", arm_h, arm_open)
+            draw_mount(c, V)
+        if st["smoke"] > 0 and earthy:
+            for i in range(26):
+                a = rnd(i, 541)
+                spread = (8 + 55 * a) * st["smoke"]
+                sx_ = V.x((spread if i % 2 else -spread))
+                sy_ = V.y(2 + 10 * rnd(i, 542) * st["smoke"])
+                r = (6 + 10 * rnd(i, 543)) * V.u * (0.4 + 0.6 * st["smoke"])
+                c.create_oval(sx_ - r, sy_ - r * 0.7, sx_ + r, sy_ + r * 0.7, fill=mix("#F2F2F0", "#BFC4C9", rnd(i, 544)),
+                              outline="")
+        if st["booster"]:
+            bx, by, ang, fl = st["booster"]
+            F = V.frame(bx, by, ang)
+            if st["stack"]:
+                draw_stack(c, F, fl, tt)
+            else:
+                draw_booster(c, F, fl, tt)
+        if st["ship"]:
+            sx, sy, ang, fl, legs = st["ship"]
+            F = V.frame(sx, sy, ang)
+            if st["glow"] > 0:                                               # Glühen beim Eintritt in die Atmosphäre
+                for k, col in ((1.0, "#FF6B3D"), (0.7, "#FFB36B"), (0.4, "#FFE2B8")):
+                    L = (14 + 6 * math.sin(tt * 23)) * st["glow"] * k
+                    fpoly(c, F.pts([(-4.5, -1), (-4.5 - L, 6), (-4.5 - L * 1.2, 25), (-4.5 - L, 46), (-4.5, 50)]), col)
+            door = 0.0
+            if self.door and self.door["mode"] in ("surface", "space"):
+                door = 1.0
+            draw_ship(c, F, fl, tt, door, legs)
+            if self.door and self.door["mode"] == "surface":
+                self.draw_surface_crew(c, V, body)
+        if st["dust"] > 0:
+            for i in range(22):
+                side = 1 if i % 2 else -1
+                d = (6 + 34 * rnd(i, 551)) * st["dust"]
+                r = (3 + 5 * rnd(i, 552)) * V.u * st["dust"]
+                px, py = V.x(side * d), V.y(1.5 + 4 * rnd(i, 553))
+                c.create_oval(px - r, py - r * 0.6, px + r, py + r * 0.6, fill=mix(body["ground"], "#FFFFFF", 0.3), outline="")
+        if earthy and gy < y2 + 2 * H:
+            arm_h, arm_open = st["arm"]
+            draw_tower(c, V, "front", arm_h, arm_open, st["crew_arm"])
+            if self.door and self.door["mode"] == "tower":
+                self.draw_tower_crew(c, V, st["crew_arm"])
+        if "nieselregen" in body.get("features", []):
+            for i in range(70):
+                x = x1 + (full_x2 - x1) * ((rnd(i, 561) + tt * 0.05) % 1)
+                y = y1 + (y2 - y1) * ((rnd(i, 562) + tt * 0.5) % 1)
+                c.create_line(x, y, x - 4 * s, y + 14 * s, fill="#E8C690", width=max(1, s))
+        self.draw_countdown(c, x1, y1, x2, y2)
+        self.draw_readout(c, x1, y1, st["alt"])
+
+    def draw_spaceport(self, c, V, gy, W, H, x1, x2):
+        """Weltraumbahnhof: Tanklager, Halle mit Schild."""
+        app, s = self.app, self.app.s
+        for k, (x, r, h) in enumerate(((-95, 5, 26), (-83, 5, 22), (-71, 4, 30), (-60, 6, 20))):
+            fpoly(c, [V.p(x - r, 0), V.p(x + r, 0), V.p(x + r, h), V.p(x - r, h)], "#E6E9EC")
+            fpoly(c, [V.p(x + r * 0.4, 0), V.p(x + r, 0), V.p(x + r, h), V.p(x + r * 0.4, h)], "#C3C9D0")
+            c.create_oval(V.x(x - r), V.y(h + r * 0.4), V.x(x + r), V.y(h - r * 0.4), fill="#F4F6F8", outline="")
+        cx, cy = V.p(-44, 7)
+        c.create_oval(cx - 7 * V.u, cy - 7 * V.u, cx + 7 * V.u, cy + 7 * V.u, fill="#E6E9EC", outline="#B9C1CA")
+        fpoly(c, [V.p(-130, 0), V.p(-104, 0), V.p(-104, 34), V.p(-130, 34)], "#B9C1CA")
+        fpoly(c, [V.p(-127, 0), V.p(-107, 0), V.p(-107, 26), V.p(-127, 26)], "#7D8794")
+        if V.u * 26 > 70 * s:
+            f = app.font(max(9, int(V.u * 3.2 / s)), "bold")
+            c.create_text(V.x(-117), V.y(30), text="STARBASE", font=f, fill="#1E2A38")
+        fpoly(c, [V.p(30, 0), V.p(70, 0), V.p(70, 1.2), V.p(30, 1.2)], "#8C949E")
+
+    def draw_feature(self, c, f, body, V, D, gy, x1, x2, W, H, tt):
+        s = self.app.s
+        g, rock = body["ground"], body["rock"]
+        u = V.u
+        X0 = (x1 - V.ax) / u + V.fx - 30
+        span = (x2 - x1) / u + 60
+        seed = sum(ord(ch) for ch in body["code"])
+        if f == "krater":
+            for i in range(9):
+                d = rnd(i, seed + 1)
+                x = V.x(X0 + span * rnd(i, seed + 2))
+                y = D(0.1 + 0.9 * d)
+                r = (4 + 9 * rnd(i, seed + 3)) * u * (0.5 + 0.7 * d)
+                c.create_oval(x - r, y - r * 0.22, x + r, y + r * 0.22, fill=mix(g, "#FFFFFF", 0.18), outline="")
+                c.create_oval(x - r * 0.85, y - r * 0.15, x + r * 0.85, y + r * 0.2, fill=darker(g, 0.78), outline="")
+        elif f == "felsen":
+            for i in range(12):
+                d = rnd(i, seed + 11)
+                x = V.x(X0 + span * rnd(i, seed + 12))
+                y = D(0.05 + 0.95 * d)
+                r = (0.8 + 2.2 * rnd(i, seed + 13)) * u * (0.6 + 0.6 * d)
+                fpoly(c, [(x - r, y), (x - r * 0.6, y - r * 0.8), (x + r * 0.3, y - r), (x + r, y - r * 0.3), (x + r * 0.9, y)], rock)
+                fpoly(c, [(x - r * 0.6, y - r * 0.8), (x + r * 0.3, y - r), (x + r * 0.1, y - r * 0.5)], mix(rock, "#FFFFFF", 0.25))
+        elif f == "spuren":
+            for i in range(14):
+                x, y = V.x(8 + i * 2.2), D(0.25 + 0.012 * i) + (2 * u if i % 2 else 0)
+                c.create_oval(x - 0.5 * u, y - 0.2 * u, x + 0.5 * u, y + 0.2 * u, fill=darker(g, 0.8), outline="")
+        elif f == "staubteufel":
+            x = V.x(X0 + span * ((0.7 + tt * 0.01) % 1))
+            for k in range(8):
+                y = gy - k * 0.03 * H
+                r = (3 + k * 1.6 + math.sin(tt * 6 + k) * 0.8) * u
+                c.create_oval(x - r + math.sin(tt * 3 + k * 0.7) * 2 * u, y - r * 0.25, x + r + math.sin(tt * 3 + k * 0.7) * 2 * u,
+                              y + r * 0.25, fill=mix(g, "#F2D3B0", 0.5 + 0.05 * k), outline="")
+        elif f == "flecken":
+            cols = {"IO": ("#C96A1E", "#4A3A2A", "#A0331E", "#F2E6A0"), "TRIT": ("#9C7F78", "#6B5550"),
+                    "PLUT": ("#B98A6A", "#8C5A40")}.get(body["code"], (rock,))
+            for i in range(10):
+                d = rnd(i, seed + 21)
+                x = V.x(X0 + span * rnd(i, seed + 22))
+                y = D(0.1 + 0.9 * d)
+                r = (5 + 10 * rnd(i, seed + 23)) * u * (0.5 + 0.6 * d)
+                c.create_oval(x - r, y - r * 0.2, x + r, y + r * 0.2, fill=cols[i % len(cols)], outline="")
+        elif f == "risse":
+            col = "#A0764F" if body["code"] == "EURO" else "#7FB2D0"
+            for i in range(7):
+                ya, yb = D(rnd(i, seed + 31)), D(rnd(i, seed + 32))
+                xa = V.x(X0 + span * rnd(i, seed + 33))
+                pts = [(xa + k * 0.06 * W, ya + (yb - ya) * k / 6 + math.sin(k * 2.1 + i) * 3 * s) for k in range(7)]
+                fline(c, pts, col, 0.5 * u)
+        elif f == "rillen":
+            for i in range(6):
+                y = D(0.15 + 0.14 * i)
+                c.create_line(x1, y, x2, y + 0.02 * H, fill=darker(g, 0.86), width=max(1, 0.4 * u))
+        elif f == "eis":
+            for i in range(10):
+                d = rnd(i, seed + 41)
+                x = V.x(X0 + span * rnd(i, seed + 42))
+                y = D(0.1 + 0.9 * d)
+                c.create_line(x, y, x + (4 + 8 * d) * u, y, fill="#FFFFFF", width=max(1, 0.4 * u))
+        elif f == "seen":
+            for i in range(3):
+                x = V.x(X0 + span * (0.15 + 0.3 * i + 0.1 * rnd(i, seed + 51)))
+                y = D(0.35 + 0.4 * rnd(i, seed + 52))
+                r = (16 + 14 * rnd(i, seed + 53)) * u
+                c.create_oval(x - r, y - r * 0.16, x + r, y + r * 0.16, fill="#3B3524", outline="")
+                c.create_oval(x - r * 0.6, y - r * 0.05, x + r * 0.2, y + r * 0.02, fill="#6B5E3E", outline="")
+        elif f == "platten":
+            for i in range(8):
+                y = D(0.1 + 0.12 * i)
+                c.create_line(x1, y, x2, y + (rnd(i, seed + 61) - 0.5) * 0.04 * H, fill=darker(g, 0.8), width=max(1, 0.3 * u))
+        elif f == "geysir":
+            col = "#4A3F3C" if body["code"] == "TRIT" else "#E8F4FF"
+            for j in range(3):
+                gx = V.x(X0 + span * (0.55 + 0.15 * j))
+                gyy = D(0.2 + 0.2 * j)
+                hgt = (0.35 + 0.15 * j) * H
+                for i in range(26):
+                    u_ = (rnd(i, seed + 71 + j) + tt * 0.6) % 1
+                    px = gx + (rnd(i, seed + 72) - 0.5) * 0.04 * W * u_ + (u_ * 0.06 * W if body["code"] == "TRIT" else 0)
+                    py = gyy - hgt * u_ * (1.2 - 0.5 * u_)
+                    r = (1.5 + 3 * u_) * s
+                    c.create_oval(px - r, py - r, px + r, py + r, fill=col, outline="")
+
+    def draw_surface_crew(self, c, V, body):
+        """Aufzug von der Luke hinunter, Astronauten hüpfen auf dem Boden herum."""
+        d = self.door
+        now = time.monotonic()
+        span = d["span"]
+        tau = min(now - d["t0"], span) if d["closing"] is None else max(0.0, span - (now - d["closing"]))
+        lift = smooth(min(1.0, tau / 2.5))
+        hatch = LEG_DROP + HATCH_Y
+        py = hatch - (hatch - 0.2) * lift
+        x0, x1 = 4.6, 9.4
+        fline(c, [V.p(x0 + 0.2, hatch + 3.6), V.p(x0 + 0.2, py + 0.4)], "#5A616B", 0.15 * V.u)
+        fline(c, [V.p(x1 - 0.2, hatch + 3.6), V.p(x1 - 0.2, py + 0.4)], "#5A616B", 0.15 * V.u)
+        fpoly(c, [V.p(x0, py), V.p(x1, py), V.p(x1, py + 0.5), V.p(x0, py + 0.5)], "#F2B233")
+        g = body["gravity"]
+        hop_h = min(2.4, 0.35 / max(g, 0.05)) if g < 0.9 else 0.0
+        wander = (now - d["t0"] - span) if d["closing"] is None and now - d["t0"] > span else 0.0
+        H = 3.2 * V.u
+        for k in range(3):
+            walk = max(0.0, min(1.0, (tau - 2.5 - 0.5 * k) / 2.0))
+            spot = 14 + 7 * k
+            x = 5.5 + 1.4 * k + (spot - 5.5 - 1.4 * k) * smooth(walk)
+            ph = now * 3 + k * 1.7
+            moving = 0 < walk < 1 or wander > 0
+            if wander > 0:
+                x += 3 * math.sin(wander * 0.6 + k * 2)
+            y = py + 0.5 if walk <= 0 else 0.0
+            if moving and walk > 0:
+                y += hop_h * abs(math.sin(ph * 0.8))
+            draw_astronaut(c, V.x(x), V.y(y), H, ph * 2, moving and walk > 0, flip=wander > 0 and math.cos(wander * 0.6 + k * 2) < 0)
+
+    def draw_tower_crew(self, c, V, crew_h):
+        """Astronauten gehen über den Zugangsarm zwischen Turm und Luke."""
+        d = self.door
+        if crew_h is None:
+            return
+        t_all = time.monotonic() - d["t0"] - 0.6
+        H = 2.6 * V.u
+        a, b = TOWER_X[0] - 0.5, 4.8
+        if d["way"] == "out":
+            a, b = b, a
+        for k in range(4):
+            t = t_all - k * CREW_T
+            if t < 0 or t > 2.2:
+                continue
+            x = a + (b - a) * t / 2.2
+            draw_astronaut(c, V.x(x), V.y(crew_h - 0.2), H, t * 9, True, flip=b < a)
+
+    def draw_countdown(self, c, x1, y1, x2, y2):
+        if self.phase != "countdown":
+            return
+        t = self.t
+        n = math.ceil(self.count_len() - t)
+        if n <= 0:
+            return
+        f = self.app.font(140, "bold")
+        k = 1 + 0.3 * (1 - ((self.count_len() - t) % 1))
+        cx, cy = x1 + 0.72 * (x2 - x1), y1 + 0.35 * (y2 - y1)
+        c.create_text(cx + 6 * self.app.s, cy + 8 * self.app.s, text=str(n), font=f, fill="#1E2A38")
+        c.create_text(cx, cy, text=str(n), font=f, fill="#FFD54A" if k < 1.15 else "#FFFFFF")
+
+    def draw_readout(self, c, x1, y1, alt):
+        if not alt:
+            return
+        app, s = self.app, self.app.s
+        km, v = alt
+        text = f"Höhe {km:.0f} km   ·   {int(round(v, -2)):,} km/h".replace(",", ".")
+        f = app.font(17, "bold")
+        tw = f.measure(text) + 30 * s
+        round_rect(c, x1 + 20 * s, y1 + 18 * s, x1 + 20 * s + tw, y1 + 58 * s, 20 * s, fill="#1E2A38", outline="")
+        c.create_text(x1 + 20 * s + tw / 2, y1 + 38 * s, text=text, font=f, fill=LED)
+
+    def draw_staging(self, c, x1, y1, x2, y2, full_x2):
+        """Stufentrennung hoch über der Erde: Starship zündet, Super Heavy dreht um."""
+        s = self.app.s
+        W, H = x2 - x1, y2 - y1
+        t = self.t
+        tt = time.monotonic() % 1000
+        self.sky(c, x1, y1, full_x2, y2, "#02030A", "#14306A", 0.8)
+        R = 3.2 * W                                                           # Erde unten im Bild
+        cx, cy = x1 + 0.5 * W, y1 + 0.9 * H + R
+        c.create_oval(cx - R - 0.02 * H, cy - R - 0.02 * H, cx + R + 0.02 * H, cy + R + 0.02 * H, fill="#6FB6F0", outline="")
+        c.create_oval(cx - R, cy - R, cx + R, cy + R, fill="#2F74C8", outline="")
+        for i in range(6):
+            draw_cloud(c, x1 + W * (0.1 + 0.18 * i), y1 + 0.93 * H + 0.02 * H * rnd(i, 571), 0.025 * H, "#F4F8FA", "#DCE6EE")
+        u = 0.72 * H / 125
+        ang = 20.0
+        a = math.radians(ang)
+        upx, upy = math.sin(a), -math.cos(a)
+        bx0, by0 = x1 + 0.42 * W, y1 + 0.82 * H
+        sep = max(0.0, t - 0.6)
+        ds = 26 * sep * sep                                                  # Raumschiff fliegt davon
+        db = -3 * sep * sep
+        flip = 180 * smooth((t - 1.2) / 2.3)
+        cxb = bx0 + upx * (db + 35) * u
+        cyb = by0 + upy * (db + 35) * u
+        ab = math.radians(ang + flip)
+        B = Frame(cxb - math.sin(ab) * 35 * u, cyb + math.cos(ab) * 35 * u, u, ang + flip)
+        fl_b = 16 if t > 3.4 else 0.0
+        draw_booster(c, B, fl_b, tt)
+        S = Frame(bx0 + upx * (BOOSTER_H + ds) * u, by0 + upy * (BOOSTER_H + ds) * u, u, ang)
+        draw_ship(c, S, 24 * smooth(t / 0.4), tt)
+        if t < 1.2:                                                           # Feuer aus dem Ring
+            ring = Frame(bx0 + upx * (db + BOOSTER_H) * u, by0 + upy * (db + BOOSTER_H) * u, u, ang)
+            for side in (-1, 1):
+                L = (6 + 4 * math.sin(tt * 40)) * (1 - t / 1.2)
+                fpoly(c, ring.pts([(side * 4.5, -1.2), (side * (4.5 + L), 0.6), (side * (4.5 + L * 0.7), -2.4)]), "#FFB52E")
+
+    def draw_cruise(self, c, x1, y1, x2, y2, full_x2):
+        """Flug durchs All: Sterne ziehen vorbei, hinten wird die Erde kleiner, vorne wächst das Ziel."""
+        s = self.app.s
+        W, H = x2 - x1, y2 - y1
+        t = self.t
+        tt = time.monotonic() % 1000
+        p = min(1.0, t / self.cruise_len())
+        self.sky(c, x1, y1, full_x2, y2, SPACE_SKY[0], SPACE_SKY[1], 0)
+        for layer, (speed, size, count) in enumerate(((0.01, 0.8, 60), (0.03, 1.3, 35), (0.08, 1.8, 14))):
+            for i in range(count):
+                sx = x1 + ((rnd(i, 581 + layer) - t * speed) % 1) * (full_x2 - x1)
+                sy = y1 + rnd(i, 591 + layer) * H
+                r = size * s
+                c.create_oval(sx - r, sy - r, sx + r, sy + r, fill="#FFF7D6" if i % 4 else "#CFE0FF", outline="")
+        draw_body(c, "sonne", x1 + 0.9 * W, y1 + 0.12 * H, 0.03 * H, False)
+        og, tg = self.origin, self.target
+        ro = 0.55 * H * (1 - p) ** 3 + 0.02 * H
+        draw_body(c, og["look"], x1 + (0.02 - 0.15 * p) * W, y1 + 0.72 * H, ro, True, tt)
+        rt = 0.02 * H + 0.26 * H * smooth(p) ** 2
+        draw_body(c, tg["look"], x1 + 0.86 * W, y1 + 0.45 * H, rt, True, tt)
+        outer = SOLAR_AU.get(self.dest["planet"], 1) > 2
+        if outer and 0.2 < p < 0.55:                                          # Asteroidengürtel
+            for i in range(18):
+                ax = x1 + W * (1.2 - ((p - 0.2) / 0.35) * 1.5 - 0.6 * rnd(i, 601) + 0.6)
+                ay = y1 + H * rnd(i, 602)
+                r = (4 + 10 * rnd(i, 603)) * s
+                fpoly(c, [(ax - r, ay), (ax - r * 0.4, ay - r * 0.8), (ax + r * 0.6, ay - r * 0.6), (ax + r, ay + r * 0.2),
+                          (ax + r * 0.2, ay + r * 0.8), (ax - r * 0.7, ay + r * 0.6)], "#7A6E62")
+        u = 0.36 * W / 52
+        bob = math.sin(tt * 1.3) * 0.01 * H
+        F = Frame(x1 + 0.22 * W, y1 + 0.42 * H + bob, u, 90)
+        fl = 18 if time.monotonic() < self.burn else 0
+        draw_ship(c, F, fl, tt)
+
+    def draw_orbit(self, c, x1, y1, x2, y2, full_x2):
+        """Umlaufbahn um einen Gasplaneten (Jupiter, Saturn, Uranus, Neptun): der Riese füllt den unteren Bildteil."""
+        s = self.app.s
+        W, H = x2 - x1, y2 - y1
+        tt = time.monotonic() % 1000
+        ph, t = self.phase, self.t
+        body = self.target if ph in ("landing", "arrived") else self.origin
+        self.sky(c, x1, y1, full_x2, y2, SPACE_SKY[0], SPACE_SKY[1], 1.0)
+        draw_body(c, "sonne", x1 + 0.9 * W, y1 + 0.1 * H, 0.02 * H, False)
+        if ph == "landing":
+            g = smooth(t / ORBIT_T)
+        elif ph == "launch":
+            g = 1 - smooth(t / ORBIT_LEAVE_T)
+        else:
+            g = 1.0
+        R = (0.25 + 1.35 * g) * W
+        cy = y1 + 0.62 * H + R - 0.1 * H * (1 - g) + (1 - g) * 0.2 * H
+        draw_giant(c, body["look"], x1 + 0.55 * W, cy, R, tt)
+        moons = {"jupiter": ("io", "europa", "ganymed"), "saturn": ("titan", "enceladus"), "neptun": ("triton",),
+                 "uranus": ("mond",)}.get(body["look"], ())
+        for k, m in enumerate(moons):
+            draw_body(c, m, x1 + W * (0.12 + 0.3 * k), y1 + H * (0.12 + 0.08 * (k % 2)), 0.025 * H, True, tt)
+        u = 0.5 * W / 52
+        ang = 90.0
+        fl = 0.0
+        if ph == "landing":
+            turn = smooth((t - 1.0) / 1.2) * (1 - smooth((t - 4.6) / 1.2))
+            ang = 90 + 180 * turn
+            fl = 20 if 2.2 < t < 4.5 else 0
+        elif ph in ("launch", "countdown"):
+            fl = 20 if ph == "launch" else 14 * smooth((t - (self.count_len() - 0.5)) / 0.5)
+        bob = math.sin(tt * 0.9) * 0.01 * H
+        a = math.radians(ang)                                                # um die Mitte drehen
+        F = Frame(x1 + 0.34 * W - math.sin(a) * 25 * u, y1 + 0.34 * H + bob + math.cos(a) * 25 * u, u, ang)
+        door = 1.0 if self.door else 0.0
+        draw_ship(c, F, fl, tt, door)
+        if self.door:                                                         # Weltraumspaziergang
+            d = self.door
+            now = time.monotonic()
+            tau = min(now - d["t0"], d["span"]) if d["closing"] is None else max(0.0, d["span"] - (now - d["closing"]))
+            k = smooth(tau / d["span"])
+            hx, hy = F.p(4.5, HATCH_Y + 1.8)
+            ax = hx + (0.1 * W + math.sin(now * 0.7) * 0.02 * W) * k
+            ay = hy - (0.12 * H + math.cos(now * 0.9) * 0.02 * H) * k
+            c.create_line(hx, hy, (hx + ax) / 2, (hy + ay) / 2 + 0.05 * H * k, ax, ay, fill="#F2B233", smooth=True,
+                          width=max(1, 2 * s))
+            draw_astronaut(c, ax, ay + 1.3 * u, 2.6 * u, now * 2, False)
+        self.draw_countdown(c, x1, y1, x2, y2)
+
+    def draw_solar_map(self, c, x1, y1, x2, y2):
+        """Kleine Karte des Sonnensystems mit dem Weg der Rakete."""
+        s = self.app.s
+        round_rect(c, x1, y1, x2, y2, 12 * s, fill="#0B1026", outline="#3A4A5C", width=2 * s)
+        p = self.progress()
+        planet = self.dest["planet"]
+        if planet == "erde":                                                  # Mond: Erde und Mondbahn
+            ex, ey, R = x1 + 0.3 * (x2 - x1), (y1 + y2) / 2, 0.36 * (y2 - y1)
+            c.create_oval(ex + R * 1.6 - R, ey - R, ex + R * 1.6 + R, ey + R, outline="#3A4A5C", width=max(1, s))
+            draw_body(c, "erde", ex, ey, 0.12 * (y2 - y1), True)
+            mx, my = ex + R * 2.6, ey
+            draw_body(c, "mond", mx, my, 0.06 * (y2 - y1), True)
+            a, b = (ex + 0.12 * (y2 - y1), ey), (mx - 0.06 * (y2 - y1), my)
+        else:
+            sx, sy = x1 + 14 * s, (y1 + y2) / 2
+            Rmax = (x2 - x1) - 30 * s
+            pos = {}
+            for name, au in SOLAR_AU.items():
+                r = Rmax * math.sqrt(au / 40)
+                pts = [(sx + r * math.cos(math.radians(a)), sy + r * math.sin(math.radians(a))) for a in range(-80, 81, 4)]
+                for piece in clip_polyline(pts, x1 + 3 * s, y1 + 3 * s, x2 - 3 * s, y2 - 3 * s):
+                    c.create_line(piece, fill="#26324A", width=max(1, s))
+                ang = math.radians(SOLAR_ANGLE[name])
+                px, py = sx + r * math.cos(ang), sy + r * math.sin(ang) * 0.8
+                pos[name] = (px, py)
+                rr = (5 if name in ("jupiter", "saturn") else 3.5) * s
+                draw_body(c, name, px, py, rr, False)
+            draw_body(c, "sonne", sx, sy, 7 * s, False)
+            a, b = pos["erde"], pos[planet]
+        if self.direction == 1:
+            a, b = b, a
+        mx_, my_ = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.25 * abs(b[0] - a[0]) - 6 * s
+        curve = [((1 - k) ** 2 * a[0] + 2 * (1 - k) * k * mx_ + k * k * b[0],
+                  (1 - k) ** 2 * a[1] + 2 * (1 - k) * k * my_ + k * k * b[1]) for k in [i / 30 for i in range(31)]]
+        c.create_line([v for q in curve for v in q], fill=self.line["color"], width=max(1, 2 * s), dash=(4, 3))
+        k = p
+        qx = (1 - k) ** 2 * a[0] + 2 * (1 - k) * k * mx_ + k * k * b[0]
+        qy = (1 - k) ** 2 * a[1] + 2 * (1 - k) * k * my_ + k * k * b[1]
+        c.create_oval(qx - 5 * s, qy - 5 * s, qx + 5 * s, qy + 5 * s, fill="#FFFFFF", outline=self.line["color"], width=2 * s)
+
+    def draw_panel(self, c, w, h, px1, top):
+        app, s = self.app, self.app.s
+        px2 = w - 24 * s
+        py = top + 24 * s
+        pw = px2 - px1 - 48 * s
+        round_rect(c, px1 + 5 * s, py + 7 * s, px2 + 5 * s, h - 24 * s + 7 * s, 26 * s, fill=SHADOW, outline="")
+        round_rect(c, px1, py, px2, h - 24 * s, 26 * s, fill=PANEL, outline="")
+        ix = px1 + 24 * s
+        label_font, big_font, mid_font = app.font(14, "bold"), app.font(26, "bold"), app.font(17, "bold")
+        map_h = min(pw * 0.55, (h - top) * 0.24)
+        self.draw_solar_map(c, ix - 8 * s, py + 16 * s, ix + pw + 8 * s, py + 16 * s + map_h)
+        y = py + 16 * s + map_h + 24 * s
+        tg, dest = self.target, self.dest
+        c.create_text(ix, y, text="REISEZIEL", anchor="w", font=label_font, fill="#F7D117")
+        c.create_text(ix + pw, y, text=f"{self.origin['name']} → {tg['name']}", anchor="e", font=app.font(14),
+                      fill="#B8C4D0")
+        y += 22 * s
+        c.create_text(ix, y, text=fit_text(big_font, tg["name"], pw), anchor="nw", font=big_font, fill="white")
+        y += big_font.metrics("linespace")
+        kind = tg["kind"][0].upper() + tg["kind"][1:]
+        c.create_text(ix, y, text=fit_text(mid_font, kind, pw), anchor="nw", font=mid_font, fill="#CFE8FF")
+        y += mid_font.metrics("linespace")
+        c.create_text(ix, y, text=fit_text(mid_font, f"{km_text(dest['km'])} · Reise ca. {travel_text(dest['days'])}", pw),
+                      anchor="nw", font=mid_font, fill="#9FE3B0")
+        y += mid_font.metrics("linespace")
+        c.create_text(ix, y, text=fit_text(mid_font, f"Schwerkraft {gravity_text(tg['gravity'])} · {tg['temp']}", pw),
+                      anchor="nw", font=mid_font, fill="#F2C38B")
+        y += mid_font.metrics("linespace") + 10 * s
+        round_rect(c, ix, y, ix + pw, y + 14 * s, 7 * s, fill="#3A4A5C", outline="")
+        frac = self.progress()
+        if frac > 0:
+            round_rect(c, ix, y, ix + max(14 * s, pw * frac), y + 14 * s, 7 * s, fill=self.line["color"], outline="")
+        ground = self.on_ground()
+        go_label = "▶▶" if self.phase == "cruise" else "▼"
+        buttons = [(go_label, self.go, self.phase in ("pad", "cruise"), "#F7D117", PANEL, 30),
+                   ("Ansage", self.announce, True, "#3D8BD4", "white", 17),
+                   ("R", self.return_flight, self.phase == "arrived", "#8E6BBF", "white", 30),
+                   ("Ö", self.toggle_open, ground, "#2BA59B", "white", 30)]
+        bgap = 12 * s
+        bsize = min(84 * s, (pw - (len(buttons) - 1) * bgap) / len(buttons))
+        by2 = h - 50 * s
+        btn_y = by2 - bsize - 76 * s
+        bx1 = (px1 + px2) / 2 - (len(buttons) * bsize + (len(buttons) - 1) * bgap) / 2
+        for sym, cb, enabled, bg, fg, size in buttons:
+            round_rect(c, bx1, btn_y, bx1 + bsize, btn_y + bsize, 24 * s, fill=bg if enabled else "#3A4A5C", outline="")
+            c.create_text(bx1 + bsize / 2, btn_y + bsize / 2, text=sym, font=app.font(size, "bold"),
+                          fill=fg if enabled else "#5A6A7C")
+            if enabled:
+                app.hit(bx1, btn_y, bx1 + bsize, btn_y + bsize, cb)
+            bx1 += bsize + bgap
+        if self.phase == "pad":
+            label, cb, on = ("🚀  Countdown starten" if not self.in_orbit() else "🚀  Triebwerke zünden"), self.go, True
+        elif self.phase == "arrived":
+            label, cb, on = ("⟲  Rückflug zur Erde" if self.direction == 0 else f"🚀  Nochmal {dest['to']}",
+                             self.return_flight, True)
+        else:
+            label, cb, on = "Guten Flug!", None, False
+        rbw, rbh = px2 - px1 - 48 * s, 56 * s
+        rby = by2 - rbh
+        round_rect(c, ix, rby, ix + rbw, rby + rbh, 28 * s, fill="white" if on else "#3A4A5C", outline="")
+        bf = app.font(20, "bold")
+        c.create_text(ix + rbw / 2, rby + rbh / 2, text=fit_text(bf, label, rbw - 20 * s), font=bf,
+                      fill=PANEL if on else "#8A9AAC")
+        if on:
+            app.hit(ix, rby, ix + rbw, rby + rbh, cb)
+        text, until = self.message
+        if not (text and time.monotonic() < until):
+            text = {"pad": "Ö: Astronauten · ▼: Countdown",
+                    "countdown": "Countdown …",
+                    "launch": "Abheben!",
+                    "staging": "Stufentrennung",
+                    "catch": "Der Fangturm fängt den Booster",
+                    "cruise": "Flug durchs All – ▼ fliegt schneller",
+                    "landing": "Landeanflug" if tg["land"] else "Einschwenken in die Umlaufbahn",
+                    "arrived": f"Willkommen {tg['at']}!" if tg["land"] else f"In der Umlaufbahn um den {tg['name']}"}[self.phase]
+            if self.door:
+                text = "Luke offen – Ö schließt sie"
+            elif self.phase == "arrived":
+                text += " V: Wissenswertes"
+        box_y1, box_y2 = y + 30 * s, btn_y - 14 * s
+        if box_y2 - box_y1 >= 40 * s:
+            round_rect(c, ix, box_y1, ix + pw, box_y2, 14 * s, fill="#11181F", outline="#3A4A5C", width=2 * s)
+            mf = app.font(22 if box_y2 - box_y1 > 70 * s else 19, "bold")
+            lines = wrap_text(mf, text, pw - 24 * s, max(2, int((box_y2 - box_y1) / mf.metrics("linespace")) - 0))
+            lh = mf.metrics("linespace")
+            lines = lines[:max(1, int((box_y2 - box_y1 - 8 * s) / lh))]
+            ty = (box_y1 + box_y2) / 2 - lh * (len(lines) - 1) / 2
+            for ln in lines:
+                c.create_text((px1 + px2) / 2, ty, text=ln, font=mf, fill="#FFB000")
+                ty += lh
+
+
+# --------------------------------------------------------------------------
 # Kreuzfahrt ab Hamburg, Kiel oder Warnemünde
 # --------------------------------------------------------------------------
 
@@ -6161,6 +7618,9 @@ class SearchIndex:
                 extra = []
                 if kind == "flug":
                     extra = [search_norm(data["stations"][line["directions"][0][-1]])]
+                elif kind == "rakete":
+                    tg = data["space"]["targets"][gi]
+                    extra = [search_norm(tg["kind"]), search_norm("Weltraum Starship Planet")]
                 elif kind == "schiff":
                     cr = data["cruises"]["cruises"][gi]
                     extra = [search_norm(cr["title"])] + [search_norm(data["cruises"]["ports"][p]["name"])
@@ -6176,7 +7636,7 @@ class SearchIndex:
         self.stations = []
         seen = set()
         for key, name in sorted(data["stations"].items(), key=lambda kv: kv[1]):
-            if key.startswith(("AP:", "PORT:")) or name in seen:
+            if key.startswith(("AP:", "PORT:", "SPACE:")) or name in seen:
                 continue
             seen.add(name)
             self.stations.append((key, name, search_norm(name), station_base(name), served.get(key, 0)))
@@ -6221,6 +7681,8 @@ def open_line(app, kind, gi, back_screen=None):
     back = back_screen or LinesScreen(app, kind, gi)
     if kind == "flug":
         app.show(FlightScreen(app, gi, 0, back))
+    elif kind == "rakete":
+        app.show(RocketScreen(app, gi, 0, back))
     elif kind == "schiff":
         app.show(CruiseScreen(app, gi, 0, back))
     else:
@@ -6268,6 +7730,8 @@ class SearchScreen(Screen):
         stops = line["directions"][0]
         if kind == "flug":
             return f"Flughafen BER → {st[stops[-1]]}", "Flugzeug"
+        if kind == "rakete":
+            return f"Erde → {st[stops[-1]]}", "Rakete"
         if kind == "schiff":
             cr = app.data["cruises"]["cruises"][gi]
             return cr["title"], "Kreuzfahrt ab " + app.data["cruises"]["ports"][cr["ports"][0]]["name"]
@@ -7425,6 +8889,7 @@ class App:
         self.root = root
         add_flights(data)
         add_cruises(data)
+        add_space(data)
         self.data = data
         self.canvas = tk.Canvas(root, bg=BG, highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)

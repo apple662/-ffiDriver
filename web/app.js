@@ -33,6 +33,7 @@ const MODES = [
   ["faehre", "Fähre", "#0080BA", ["#F7D117", "#FFFFFF"]],      // gelber Rumpf, weißer Aufbau
   ["flug", "Flugzeug", "#1C6DD0", ["#FFFFFF", "#1C6DD0"]],
   ["schiff", "Kreuzfahrt", "#1F3A68", ["#FFFFFF", "#1F3A68"]],
+  ["rakete", "Rakete", "#3B2F7A", ["#C9CED6", "#2A2B30"]],    // Edelstahl und schwarze Hitzeschutzkacheln
 ];
 const MODE = Object.fromEntries(MODES.map(m => [m[0], m]));
 
@@ -187,6 +188,7 @@ class Painter {
 function drawVehicle(c, kind, cx, cy, length, flip = false) {
   if (kind === "flug") return drawPlane(c, cx, cy + length * 0.02, length * 1.05, 0, flip);
   if (kind === "faehre") return drawFerry(c, cx, cy, length, flip);
+  if (kind === "rakete") return drawRocketIcon(c, cx, cy, length);
   if (kind === "schiff") {
     const wy = cy + 0.12 * length;
     drawCruiseShip(c, cx, wy, length, SHIP_COLORS[1], 0, flip);
@@ -317,6 +319,17 @@ function drawModeSign(c, app, kind, cx, cy, size) {
   } else if (kind === "schiff") {
     c.roundRect(cx - r, cy - r, cx + r, cy + r, size * 0.22, { fill: color });
     drawAnchor(c, cx, cy, r, "white", Math.max(2, size * 0.07));
+  } else if (kind === "rakete") {
+    // weiße Rakete mit Flamme, schräg nach oben, und ein paar Sterne
+    c.roundRect(cx - r, cy - r, cx + r, cy + r, size * 0.22, { fill: color });
+    for (const [sx, sy, sr] of [[-0.55, -0.5, 0.06], [0.5, 0.45, 0.05], [-0.5, 0.35, 0.04], [0.2, -0.65, 0.04]]) {
+      c.oval(cx + (sx - sr) * r, cy + (sy - sr) * r, cx + (sx + sr) * r, cy + (sy + sr) * r, { fill: "#FFE27A" });
+    }
+    const F = new Frame(cx - 0.32 * r, cy + 0.32 * r, r / 60, 45), n = noseR(40) * 1.3;
+    c.polygon(F.pts([[-4, -3], [4, -3], [0, -26]]), { fill: "#FFB52E" });
+    c.polygon(F.pts([[-6, 0], [6, 0], [6, 52], [n, 62], [0, 72], [-n, 62], [-6, 52]]), { fill: "white" });
+    c.polygon(F.pts([[-6, 2], [-13, 4], [-13, 16], [-6, 18]]), { fill: "white" });
+    c.polygon(F.pts([[6, 2], [13, 4], [13, 16], [6, 18]]), { fill: "white" });
   } else if (kind === "faehre") {
     // weißes Schiff auf blauen Wellen
     c.roundRect(cx - r, cy - r, cx + r, cy + r, size * 0.22, { fill: color });
@@ -770,6 +783,10 @@ const HELP_SECTIONS = [
                                       [["R"], "Rückflug, Reise noch einmal"],
                                       [["H"], "Hangar (Flugzeug)"],
                                       [["W"], "Im Hangar waschen"]]],
+  ["Rakete", "#3B2F7A", [[["Enter"], "Countdown, im All schneller"],
+                         [["Ö"], "Astronauten raus und rein"],
+                         [["V"], "Wissenswertes zum Ziel"],
+                         [["R"], "Rückflug zur Erde"]]],
   ["Überall", "#5A5A5A", [[["Esc"], "Einen Schritt zurück"],
                           [["F11"], "Vollbild"],
                           [["F10"], "Eltern: Startbahnhof"]]],
@@ -1189,7 +1206,7 @@ class LinesScreen extends Screen {
   titleText() {
     let label = MODE[this.kind][1];
     if (this.kind === "bbus" && this.region) label = this.app.data.regions[this.region].name;
-    const question = { flug: "Wohin fliegst du?", schiff: "Welche Reise machst du?" }[this.kind] || "Welche Linie nimmst du?";
+    const question = { flug: "Wohin fliegst du?", schiff: "Welche Reise machst du?", rakete: "Wohin fliegt die Rakete?" }[this.kind] || "Welche Linie nimmst du?";
     return `${label}: ${question}`;
   }
 
@@ -1199,7 +1216,12 @@ class LinesScreen extends Screen {
     const d0 = line.directions[0];
     const first = d0[0], last = d0[d0.length - 1];
     {
-      if (this.kind === "schiff") {
+      if (this.kind === "rakete") {
+        const tg = app.data.space.targets[this.indices[i]];
+        c.text(tx, y1 + 40 * s, fitText(nameFont, tg.name, tw), nameFont, TEXT, "w");
+        c.text(tx, y1 + 66 * s, fitText(smallFont, tg.kind[0].toUpperCase() + tg.kind.slice(1), tw), smallFont, MUTED, "w");
+        c.text(tx, y1 + 92 * s, fitText(smallFont, "Reise ca. " + travelText(tg.days), tw), smallFont, TEXT, "w");
+      } else if (this.kind === "schiff") {
         const cr = app.data.cruises.cruises[this.indices[i]];
         const pn = cr.ports.map(p => app.data.cruises.ports[p].name);
         const via = pn[0] === pn[pn.length - 1] ? "↻  " + pn.slice(1, -1).join(", ") : "→  " + pn.slice(1).join(", ");
@@ -1243,6 +1265,7 @@ class LinesScreen extends Screen {
     this.selected = i;
     const gi = this.indices[i];
     if (this.kind === "flug") this.app.show(new FlightScreen(this.app, gi, 0, this));
+    else if (this.kind === "rakete") this.app.show(new RocketScreen(this.app, gi, 0, this));
     else if (this.kind === "schiff") this.app.show(new CruiseScreen(this.app, gi, 0, this));
     else this.app.show(new RideScreen(this.app, this.kind, gi, this));
   }
@@ -4899,6 +4922,1249 @@ class FlightScreen extends Screen {
 }
 
 // --------------------------------------------------------------------------
+// Rakete: mit Starship und Super Heavy zu den Planeten und Monden
+// --------------------------------------------------------------------------
+
+const ROCKET_COUNT_T = [5.0, 3.0];   // Countdown auf der Erde / anderswo (Sekunden)
+const ROCKET_LAUNCH_T = 10.0;        // Start mit Booster bis zur Stufentrennung
+const SHIP_LAUNCH_T = 7.0;           // Start des Raumschiffs allein (vom Mond, Mars …)
+const ORBIT_LEAVE_T = 4.5;           // aus der Umlaufbahn um einen Gasplaneten heraus
+const STAGING_T = 4.5;               // Stufentrennung, Booster dreht um
+const CATCH_T = 8.5;                 // Booster fliegt zurück und wird am Fangturm aufgefangen
+const CATCH_AT = 5.6;                // … in diesem Moment greifen die Arme zu
+const ROCKET_LAND_T = 9.0;           // Landung (oder Auffangen) am Ziel
+const TOUCH_T = 8.2;                 // … hier steht das Raumschiff
+const ORBIT_T = 7.0;                 // Einschwenken in eine Umlaufbahn um einen Gasplaneten
+const BOOSTER_H = 71.5, SHIP_H = 50.0;   // Meter; Starship steht auf dem Booster
+const MOUNT_H = 21.0;                // Startrampe: so hoch steht der Booster
+const CATCH_BASE = 25.0;             // Unterkante des aufgefangenen Boosters bzw. Raumschiffs
+const BOOSTER_PIN = 64.0, SHIP_PIN = 41.0;   // hier greifen die Arme zu (von unten gemessen)
+const TOWER_X = [11.0, 21.0];        // Fangturm neben der Rakete (Meter)
+const TOWER_TOP = 146.0;
+const GROUND_SCALE = 0.62;           // auf Mond, Mars … (ohne Fangturm) ist die Ansicht so viel näher dran
+const LEG_DROP = 3.0;                // Landebeine ragen so weit unter das Raumschiff
+const HATCH_Y = 28.0;                // Luke (von unten gemessen)
+const STEEL = "#C9CED6", STEEL_LIGHT = "#E9EDF1", STEEL_DARK = "#A1A9B3";
+const TILE = "#2A2B30";              // schwarze Hitzeschutzkacheln
+const SPACE_SKY = ["#03040A", "#0B1026"];
+const CREW_T = 0.8;                  // Abstand zwischen zwei Astronauten
+const SURFACE_OUT_T = 5.2;           // Aufzug hinunter und ein paar Schritte
+const SOLAR_AU = { merkur: 0.39, venus: 0.72, erde: 1.0, mars: 1.52, jupiter: 5.2, saturn: 9.5, uranus: 19.2, neptun: 30.0, pluto: 39.5 };
+const SOLAR_ANGLE = { merkur: 40, venus: -35, erde: 18, mars: -12, jupiter: 26, saturn: -20, uranus: 10, neptun: -6, pluto: 16 };
+const BODY_COLORS = {
+  erde: "#2F74C8", mond: "#B5B5B2", mars: "#C1440E", phobos: "#8A7666", venus: "#E3BB76", merkur: "#9C948B",
+  jupiter: "#D8B48A", io: "#E3C34B", europa: "#E4DCCD", ganymed: "#A89E92", saturn: "#E3C98A", titan: "#D99A3D",
+  enceladus: "#F4F8FA", uranus: "#9FE0E4", neptun: "#3F6FD8", triton: "#DCCFC8", pluto: "#D9BFA0", charon: "#A9A39C",
+  sonne: "#FFD54A",
+};
+
+/** Raketenflüge aus data.space: von der Erde zu jedem Ziel und zurück. */
+function addSpace(data) {
+  if (data.lines.rakete) return;
+  const space = data.space || { home: null, targets: [] };
+  data.space = space;
+  const stations = data.stations, lines = [];
+  if (space.home) {
+    const home = "SPACE:" + space.home.code;
+    stations[home] = "Weltraumbahnhof Erde";
+    for (const tg of space.targets) {
+      const key = "SPACE:" + tg.code;
+      stations[key] = tg.name;
+      lines.push({ name: tg.name, color: tg.color, directions: [[home, key], [key, home]] });
+    }
+  }
+  data.lines.rakete = lines;
+}
+
+function travelText(days) {
+  if (days < 21) return `${days} Tag${days !== 1 ? "e" : ""}`;
+  if (days < 700) return `${Math.round(days / 30.4)} Monate`;
+  return `${Math.round(days / 365)} Jahre`;
+}
+
+function kmText(km, spoken = false) {
+  if (km < 1e6) {
+    const n = (Math.round(km / 1000) * 1000).toLocaleString("de-DE");
+    return spoken ? `${n} Kilometer` : `${n} km`;
+  }
+  if (km < 1e9) {
+    const n = Math.round(km / 1e6);
+    return spoken ? `${n} Millionen Kilometer` : `${n} Mio. km`;
+  }
+  const n = (km / 1e9).toFixed(1).replace(".", ",").replace(",0", "");
+  return spoken ? `${n} Milliarden Kilometer` : `${n} Mrd. km`;
+}
+
+function gravityText(g) {
+  if (g < 0.02) return "fast null";
+  if (g < 0.995) return `${Math.round(g * 100)} % der Erde`;
+  if (g < 1.005) return "wie auf der Erde";
+  return `${g.toFixed(1).replace(".", ",")}-fach`;
+}
+
+/** Fahrzeug-Koordinaten in Metern (Ursprung unten in der Mitte, y nach oben) → Bildschirm.
+ *  angle: Neigung in Grad, positiv = Spitze nach rechts. */
+class Frame {
+  constructor(bx, by, u, angle = 0) {
+    const a = rad(angle);
+    this.bx = bx; this.by = by; this.u = u; this.ca = Math.cos(a); this.sa = Math.sin(a);
+  }
+  p(x, y) { return [this.bx + this.u * (x * this.ca + y * this.sa), this.by + this.u * (x * this.sa - y * this.ca)]; }
+  pts(pts) { return pts.map(([x, y]) => this.p(x, y)); }
+  angle() { return Math.atan2(this.sa, this.ca) * 180 / Math.PI; }
+}
+
+/** Welt in Metern (x nach rechts, y = Höhe über dem Boden) → Bildschirm; (fx, fy) liegt bei (ax, ay). */
+class View {
+  constructor(ax, ay, u, fx = 0, fy = 0) { this.ax = ax; this.ay = ay; this.u = u; this.fx = fx; this.fy = fy; }
+  x(x) { return this.ax + (x - this.fx) * this.u; }
+  y(y) { return this.ay - (y - this.fy) * this.u; }
+  p(x, y) { return [this.x(x), this.y(y)]; }
+  frame(x, y, angle = 0) { return new Frame(this.x(x), this.y(y), this.u, angle); }
+}
+
+const fpoly = (c, pts, fill, outline = null, width = 1) => c.polygon(pts, { fill, outline, width });
+const fline = (c, pts, fill, width = 1) => c.line(pts, { fill, width: Math.max(1, width) });
+
+/** Feuerstrahl der Triebwerke unter y0 (Fahrzeug-Koordinaten). */
+function drawFlame(c, F, half, y0, length, t, seed = 0) {
+  if (length <= 0.3) return;
+  const L = length * (1 + 0.08 * Math.sin(t * 37 + seed) + 0.05 * Math.sin(t * 61 + 2 * seed));
+  for (const [k, col] of [[1.0, "#FF7A1A"], [0.72, "#FFB52E"], [0.42, "#FFF1B8"]]) {
+    const w = half * (0.55 + 0.45 * k), side = w * 1.25 * k + 0.5;
+    fpoly(c, F.pts([[-w, y0], [w, y0], [side, y0 - L * k * 0.35], [0, y0 - L * k], [-side, y0 - L * k * 0.35]]), col);
+  }
+}
+
+/** Super Heavy: Edelstahl, 33 Triebwerke, Gitterflossen oben, Ring für die heiße Stufentrennung. */
+function drawBooster(c, F, flame = 0, t = 0) {
+  const lw = Math.max(1, 0.25 * F.u);
+  drawFlame(c, F, 4.0, -2.2, flame, t);
+  for (let k = -3; k <= 3; k++) {
+    const x = k * 1.25;
+    fpoly(c, F.pts([[x - 0.45, 0], [x + 0.45, 0], [x + 0.6, -2.2], [x - 0.6, -2.2]]), "#4A4F57");
+  }
+  fpoly(c, F.pts([[-4.6, 0], [4.6, 0], [4.5, 69], [-4.5, 69]]), STEEL);
+  fpoly(c, F.pts([[-3.4, 0.5], [-2.2, 0.5], [-2.2, 68.5], [-3.4, 68.5]]), STEEL_LIGHT);
+  fpoly(c, F.pts([[3.0, 0], [4.6, 0], [4.5, 69], [2.9, 69]]), STEEL_DARK);
+  for (let y = 8; y < 68; y += 6) fline(c, F.pts([[-4.5, y], [4.5, y]]), "#B3BAC3", lw);
+  fpoly(c, F.pts([[-4.6, 0], [4.6, 0], [4.6, 5], [-4.6, 5]]), "#B4BBC4");
+  fpoly(c, F.pts([[-4.5, 69], [4.5, 69], [4.5, 71.5], [-4.5, 71.5]]), "#41464E");
+  for (let k = -3; k <= 3; k++) fpoly(c, F.pts([[k * 1.2 - 0.3, 69.5], [k * 1.2 + 0.3, 69.5], [k * 1.2 + 0.3, 71], [k * 1.2 - 0.3, 71]]), "#8C949E");
+  for (const side of [-1, 1]) {
+    const a = 4.5 * side, b = 7.2 * side;
+    fpoly(c, F.pts([[a, 63], [b, 63.4], [b, 67.6], [a, 68]]), "#5A616B", "#3A3F46", lw);
+    for (const k of [1, 2]) fline(c, F.pts([[a + (b - a) * k / 3, 63.2], [a + (b - a) * k / 3, 67.8]]), "#2E3238", lw);
+    fline(c, F.pts([[a, 65.5], [b, 65.5]]), "#2E3238", lw);
+  }
+}
+
+/** Halbe Breite der Raumschiffspitze in der Höhe y (34 … 50 m). */
+function noseR(y) {
+  const k = Math.max(0, Math.min(1, (y - 34) / 16));
+  return Math.max(0, 4.5 * Math.sqrt(Math.max(0, 1 - k ** 2.4)));
+}
+
+/** Starship: Edelstahl mit schwarzem Hitzeschild, Klappen vorn und hinten, Fenster und Luke. */
+function drawShip(c, F, flame = 0, t = 0, door = 0, legs = false) {
+  const lw = Math.max(1, 0.25 * F.u);
+  drawFlame(c, F, 3.2, -2.4, flame, t, 1.7);
+  for (const [x, w] of [[-2.6, 0.9], [0, 0.6], [2.6, 0.9]]) {
+    fpoly(c, F.pts([[x - w * 0.6, 0], [x + w * 0.6, 0], [x + w, -2.4], [x - w, -2.4]]), "#4A4F57");
+  }
+  if (legs) {
+    for (const side of [-1, 1]) {
+      fline(c, F.pts([[side * 3.6, 6], [side * 6.6, -LEG_DROP]]), "#5A616B", 0.7 * F.u);
+      fline(c, F.pts([[side * 4.4, 1], [side * 6.6, -LEG_DROP]]), "#5A616B", 0.5 * F.u);
+      fpoly(c, F.pts([[side * 6.6 - 1.2, -LEG_DROP], [side * 6.6 + 1.2, -LEG_DROP], [side * 6.6 + 0.8, -LEG_DROP + 0.6],
+        [side * 6.6 - 0.8, -LEG_DROP + 0.6]]), "#3A3F46");
+    }
+  }
+  for (const side of [-1, 1]) fpoly(c, F.pts([[side * 4.4, 2], [side * 7.6, 3.2], [side * 7.6, 12], [side * 4.4, 14]]), TILE);   // hintere Klappen
+  fpoly(c, F.pts([[-4.5, 0], [4.5, 0], [4.5, 34], [-4.5, 34]]), STEEL);
+  fpoly(c, F.pts([[0.6, 0.5], [1.8, 0.5], [1.8, 33.5], [0.6, 33.5]]), STEEL_LIGHT);
+  fpoly(c, F.pts([[3.2, 0], [4.5, 0], [4.5, 34], [3.2, 34]]), STEEL_DARK);
+  for (let y = 6; y < 34; y += 6) fline(c, F.pts([[-1.0, y], [4.5, y]]), "#B3BAC3", lw);
+  fpoly(c, F.pts([[-4.5, 0], [-1.0, 0], [-1.0, 34], [-4.5, 34]]), TILE);      // Hitzeschild
+  const right = [];
+  for (let k = 0; k < 15; k++) { const y = 34 + 16 * k / 14; right.push([noseR(y), y]); }
+  const rev = right.slice().reverse();
+  fpoly(c, F.pts(right.concat(rev.map(([x, y]) => [-x, y]))), STEEL);
+  fpoly(c, F.pts(right.map(([x, y]) => [x * 0.55, y]).concat(rev.map(([x, y]) => [x * 0.95, y]))), STEEL_DARK);
+  fpoly(c, F.pts(right.map(([x, y]) => [-x, y]).concat(rev.map(([x, y]) => [-x * 0.22, y]))), TILE);
+  for (const side of [-1, 1]) {                                                 // vordere Klappen
+    const r1 = noseR(39.5), r2 = noseR(45.5);
+    fpoly(c, F.pts([[side * (r1 - 0.3), 39.5], [side * (r1 + 2.2), 40.6], [side * (r2 + 1.6), 44.6], [side * (r2 - 0.3), 45.5]]), TILE);
+  }
+  for (let k = 0; k < 3; k++) {                                                 // Fenster
+    const x = -0.2 + k * 1.25;
+    fpoly(c, F.pts([[x, 37.6], [x + 0.8, 37.6], [x + 0.8, 38.8], [x, 38.8]]), "#1C2D4A", "#E6EAEE", lw);
+  }
+  fpoly(c, F.pts([[2.6, HATCH_Y], [4.5, HATCH_Y], [4.5, HATCH_Y + 3.6], [2.6, HATCH_Y + 3.6]]),
+    mix(STEEL_DARK, "#1E2630", door), "#7D8794", lw);
+}
+
+function drawStack(c, F, flame = 0, t = 0) {
+  drawBooster(c, F, flame, t);
+  const [x, y] = F.p(0, BOOSTER_H);
+  drawShip(c, new Frame(x, y, F.u, F.angle()), 0, t);
+}
+
+/** Starship auf Super Heavy, waagerecht nach rechts fliegend (für Kacheln). */
+function drawRocketIcon(c, cx, cy, length) {
+  const u = length / 125, F = new Frame(cx - 61 * u, cy, u, 90);
+  drawFlame(c, F, 4.0, -2.2, 22, 0.3);
+  drawStack(c, F);
+}
+
+/** Startrampe: Tisch auf vier Beinen, darunter der Flammenschutz. */
+function drawMount(c, V) {
+  for (const [a, b] of [[-9.5, -7.0], [7.0, 9.5]]) fpoly(c, [V.p(a, 0), V.p(b, 0), V.p(b, MOUNT_H - 3), V.p(a, MOUNT_H - 3)], "#4A5058");
+  fpoly(c, [V.p(-3, 0), V.p(3, 0), V.p(1.5, 4), V.p(-1.5, 4)], "#3A3F46");
+  fpoly(c, [V.p(-10.5, MOUNT_H - 4), V.p(10.5, MOUNT_H - 4), V.p(10.5, MOUNT_H), V.p(-10.5, MOUNT_H)], "#5A616B");
+  fpoly(c, [V.p(-5.5, MOUNT_H - 4), V.p(5.5, MOUNT_H - 4), V.p(5.5, MOUNT_H - 1), V.p(-5.5, MOUNT_H - 1)], "#2E3238");
+}
+
+/** Fangturm mit den beiden Greifarmen (hinterer Arm hinter, vorderer vor der Rakete) und dem Zugangsarm. */
+function drawTower(c, V, part, armH, armOpen, crewH = null) {
+  const lw = Math.max(1, 0.35 * V.u);
+  const [x0, x1] = TOWER_X;
+  const arm = (h, color, dark) => {
+    const tip = x0 - 18.5 * Math.cos(rad(armOpen));
+    fpoly(c, [V.p(x0, h), V.p(tip, h + 0.4), V.p(tip, h + 2.6), V.p(x0, h + 3.4)], color);
+    const n = Math.max(2, Math.floor((x0 - tip) / 3));
+    for (let k = 0; k < n; k++) {
+      const a = x0 - (x0 - tip) * k / n, b = x0 - (x0 - tip) * (k + 1) / n;
+      fline(c, [V.p(a, h + 0.3), V.p(b, h + 2.8)], dark, lw);
+    }
+    fpoly(c, [V.p(tip - 0.6, h - 0.4), V.p(tip + 1.2, h - 0.4), V.p(tip + 1.2, h + 3.2), V.p(tip - 0.6, h + 3.2)], dark);
+  };
+  if (part === "back") {
+    fpoly(c, [V.p(x0, 0), V.p(x1, 0), V.p(x1, TOWER_TOP), V.p(x0, TOWER_TOP)], "#565D66");
+    for (const x of [x0, (x0 + x1) / 2, x1]) fline(c, [V.p(x, 0), V.p(x, TOWER_TOP)], "#2E3238", 0.9 * V.u);
+    let y = 0;
+    while (y < TOWER_TOP - 1) {
+      const y2 = Math.min(TOWER_TOP, y + 9);
+      fline(c, [V.p(x0, y), V.p(x1, y2)], "#3A3F46", lw);
+      fline(c, [V.p(x1, y), V.p(x0, y2)], "#3A3F46", lw);
+      fline(c, [V.p(x0, y), V.p(x1, y)], "#2E3238", lw);
+      y = y2;
+    }
+    fline(c, [V.p(16, TOWER_TOP), V.p(16, TOWER_TOP + 14)], "#2E3238", 0.6 * V.u);
+    fpoly(c, [V.p(15, TOWER_TOP + 13), V.p(17, TOWER_TOP + 13), V.p(17, TOWER_TOP + 15), V.p(15, TOWER_TOP + 15)], "#E53E3E");
+    fpoly(c, [V.p(x0 - 1, armH - 1.5), V.p(x1 + 1, armH - 1.5), V.p(x1 + 1, armH + 6), V.p(x0 - 1, armH + 6)], "#3F454D");
+    arm(armH + 2.2, "#353A41", "#24282D");
+  } else {
+    arm(armH, "#6B737D", "#3A3F46");
+    if (crewH !== null) {                                                       // Zugangsarm zur Luke
+      fpoly(c, [V.p(4.4, crewH - 0.8), V.p(x0, crewH - 0.8), V.p(x0, crewH + 3.9), V.p(4.4, crewH + 3.9)], "#4A5058");
+      fpoly(c, [V.p(4.6, crewH - 0.2), V.p(x0, crewH - 0.2), V.p(x0, crewH + 3.6), V.p(4.6, crewH + 3.6)], "#DCE1E7");
+      fpoly(c, [V.p(5.2, crewH + 1.6), V.p(x0 - 0.6, crewH + 1.6), V.p(x0 - 0.6, crewH + 2.8), V.p(5.2, crewH + 2.8)], "#8FB6DA");
+    }
+  }
+}
+
+/** Fläche einer Kreisscheibe zwischen den Höhen ya und yb (−1 … 1, nach unten positiv). */
+function diskBand(cx, cy, r, ya, yb, n = 10) {
+  ya = Math.max(-1, ya); yb = Math.min(1, yb);
+  if (yb <= ya) return [];
+  const right = [];
+  for (let k = 0; k <= n; k++) { const y = ya + (yb - ya) * k / n; right.push([cx + r * Math.sqrt(Math.max(0, 1 - y * y)), cy + r * y]); }
+  return right.concat(right.slice().reverse().map(([x, y]) => [2 * cx - x, y]));
+}
+
+const ellipsePts = (cx, cy, rx, ry, a0, a1, step = 10) => {
+  const pts = [];
+  if (a1 >= a0) for (let a = a0; a <= a1; a += step) pts.push([cx + rx * Math.cos(rad(a)), cy + ry * Math.sin(rad(a))]);
+  else for (let a = a0; a >= a1; a -= step) pts.push([cx + rx * Math.cos(rad(a)), cy + ry * Math.sin(rad(a))]);
+  return pts;
+};
+
+/** Planet, Mond oder Sonne als Kugel mit typischen Merkmalen. */
+function drawBody(c, look, cx, cy, r, shade = true, t = 0) {
+  const base = BODY_COLORS[look] || "#AAAAAA", lw = Math.max(1, r * 0.04);
+  const oval = (dx, dy, rx, ry, fill) => c.oval(cx + (dx - rx) * r, cy + (dy - ry) * r, cx + (dx + rx) * r, cy + (dy + ry) * r, { fill });
+  const band = (ya, yb, fill) => { const pts = diskBand(cx, cy, r, ya, yb); if (pts.length) fpoly(c, pts, fill); };
+  if (look === "sonne") {
+    for (const [k, col] of [[1.8, "#FFF3B0"], [1.4, "#FFE680"]]) oval(0, 0, k, k, mix(col, "#03040A", 0.35));
+    oval(0, 0, 1, 1, base);
+    oval(-0.25, -0.25, 0.45, 0.45, "#FFE680");
+    return;
+  }
+  if (look === "saturn") fpoly(c, ellipsePts(cx, cy, 2.1 * r, 0.42 * r, 180, 360).concat(ellipsePts(cx, cy, 1.35 * r, 0.27 * r, 360, 180)), "#CDB88E");
+  if (look === "uranus") c.oval(cx - 0.35 * r, cy - 1.6 * r, cx + 0.35 * r, cy + 1.6 * r, { outline: "#C8F0F2", width: lw });
+  oval(0, 0, 1, 1, base);
+  if (look === "erde") {
+    for (const [dx, dy, rx, ry] of [[-0.35, -0.25, 0.3, 0.22], [-0.2, 0.25, 0.18, 0.3], [0.35, -0.1, 0.25, 0.35], [0.45, 0.45, 0.15, 0.12]]) oval(dx, dy, rx, ry, "#4E9A4A");
+    band(-1, -0.86, "#F4F8FA");
+    band(0.88, 1, "#F4F8FA");
+    for (const [dx, dy] of [[-0.1, -0.5], [0.2, 0.15], [-0.45, 0.5]]) oval(dx, dy, 0.32, 0.06, "#F4F8FA");
+  } else if (look === "mars") {
+    for (const [dx, dy, rx, ry] of [[-0.3, 0.1, 0.35, 0.15], [0.3, -0.25, 0.22, 0.12], [0.1, 0.45, 0.3, 0.1]]) oval(dx, dy, rx, ry, "#8E2F0A");
+    band(-1, -0.82, "#F4F0EA");
+  } else if (look === "venus") {
+    [-0.7, -0.3, 0.1, 0.5].forEach((ya, k) => band(ya, ya + 0.18, k % 2 === 0 ? "#F0D49A" : "#D9A85E"));
+  } else if (look === "jupiter") {
+    ["#E9D3B0", "#B07850", "#E9D3B0", "#C08A5A", "#F0DEC0", "#B07850", "#E9D3B0", "#C08A5A"]
+      .forEach((col, k) => band(-0.9 + k * 0.23, -0.9 + k * 0.23 + 0.12, col));
+    oval(0.3 - 0.6 * ((t * 0.02) % 1), 0.3, 0.2, 0.11, "#C0502E");
+  } else if (look === "saturn") {
+    ["#F0DCA8", "#CDAE6E", "#F0DCA8", "#D8BC7C", "#F0DCA8"].forEach((col, k) => band(-0.8 + k * 0.34, -0.8 + k * 0.34 + 0.16, col));
+  } else if (look === "neptun") {
+    band(-0.5, -0.35, "#5A8AE8");
+    band(0.3, 0.42, "#2E57B8");
+    oval(-0.25, 0.1, 0.22, 0.12, "#27449A");
+    oval(0.3, -0.15, 0.12, 0.04, "#DDE8FF");
+  } else if (look === "uranus") {
+    band(-0.2, 0.2, "#B4E9EC");
+  } else if (look === "io") {
+    for (let i = 0; i < 9; i++) oval(-0.6 + 1.2 * rnd(i, 801), -0.6 + 1.2 * rnd(i, 802), 0.06 + 0.08 * rnd(i, 803), 0.05 + 0.06 * rnd(i, 804),
+      ["#C96A1E", "#4A3A2A", "#F2E6A0", "#A0331E"][i % 4]);
+  } else if (look === "europa") {
+    for (let i = 0; i < 7; i++) {
+      const y = -0.8 + 0.25 * i, w = Math.sqrt(Math.max(0, 1 - y * y)) * 0.9;
+      c.line([[cx - w * r, cy + (y + 0.1 * rnd(i, 811)) * r], [cx + w * r, cy + (y - 0.1 * rnd(i, 812)) * r]], { fill: "#A0764F", width: lw });
+    }
+  } else if (look === "enceladus") {
+    for (let i = 0; i < 4; i++) c.line([[cx + (-0.4 + 0.2 * i) * r, cy + 0.55 * r], [cx + (-0.25 + 0.2 * i) * r, cy + 0.85 * r]], { fill: "#6FA9C9", width: lw * 1.5 });
+  } else if (look === "titan") {
+    band(-1, -0.6, "#E8B868");
+  } else if (look === "pluto") {
+    oval(0.12, 0.12, 0.24, 0.22, "#F4EEE6");
+    oval(0.38, 0.16, 0.16, 0.16, "#F4EEE6");
+    fpoly(c, [[cx - 0.08 * r, cy + 0.2 * r], [cx + 0.5 * r, cy + 0.22 * r], [cx + 0.25 * r, cy + 0.62 * r]], "#F4EEE6");
+    oval(-0.5, 0.25, 0.25, 0.18, "#7A4A32");
+  } else {                                                                     // Krater
+    for (let i = 0; i < 8; i++) {
+      const rr = 0.08 + 0.12 * rnd(i, 821), d = (0.85 - rr) * Math.sqrt(rnd(i, 822)), a = 2 * Math.PI * rnd(i, 823);
+      oval(d * Math.cos(a), d * Math.sin(a), rr, rr, darker(base, 0.82));
+    }
+  }
+  if (look === "saturn") fpoly(c, ellipsePts(cx, cy, 2.1 * r, 0.42 * r, 0, 180).concat(ellipsePts(cx, cy, 1.35 * r, 0.27 * r, 180, 0)), "#D9C49A");
+  if (shade) {                                                                 // Nachtseite
+    const pts = ellipsePts(cx, cy, r, r, -90, 90).concat(ellipsePts(cx, cy, 0.45 * r, r, 90, -90));
+    fpoly(c, pts, darker(base, 0.55));
+  }
+}
+
+const SATURN_RINGS = [[1.55, "#CDB88E", 0.1], [1.4, "#D9C49A", 0.12], [1.27, "#B8A27A", 0.05]];
+const GIANT_BANDS = {
+  jupiter: ["#E9D3B0", "#B07850", "#F0DEC0", "#C08A5A", "#E9D3B0", "#A86E48"],
+  saturn: ["#F0DCA8", "#CDAE6E", "#F4E4B8", "#D8BC7C", "#F0DCA8", "#C9A866"],
+  uranus: ["#A8E4E8", "#94D8DD", "#B4E9EC", "#9FE0E4", "#A8E4E8", "#8FD3D8"],
+  neptun: ["#4A7BE0", "#3560C8", "#5A8AE8", "#2E57B8", "#4A7BE0", "#3F6FD8"],
+};
+
+/** Gasplanet aus der Nähe (Umlaufbahn): Wolkenbänder laufen parallel zum Rand, darüber ein heller Dunstsaum. */
+function drawGiant(c, look, cx, cy, R, tt) {
+  const bands = GIANT_BANDS[look] || GIANT_BANDS.jupiter;
+  if (look === "saturn") {                                                     // Ringe hinter dem Planeten
+    for (const [rr, col, w] of SATURN_RINGS) c.oval(cx - rr * R, cy - rr * R * 0.8, cx + rr * R, cy + rr * R * 0.8, { outline: col, width: w * R * 0.3 });
+  }
+  c.oval(cx - 1.012 * R, cy - 1.012 * R, cx + 1.012 * R, cy + 1.012 * R, { fill: mix(bands[0], "#FFFFFF", 0.5) });
+  let k = 0, r = R;
+  while (r > R * 0.55) {
+    c.oval(cx - r, cy - r, cx + r, cy + r, { fill: bands[k % bands.length] });
+    r -= R * (0.018 + 0.012 * rnd(k, 611));
+    k++;
+  }
+  if (look === "jupiter") {                                                    // Großer Roter Fleck zieht vorbei
+    const a = rad(-90 + 40 * Math.sin(tt * 0.05)), rx = cx + Math.cos(a) * R * 0.93, ry = cy + Math.sin(a) * R * 0.93;
+    c.oval(rx - 0.09 * R, ry - 0.025 * R, rx + 0.09 * R, ry + 0.025 * R, { fill: "#C0502E", outline: "#E9D3B0", width: Math.max(1, 0.004 * R) });
+  } else if (look === "neptun") {
+    const a = rad(-90 + 30 * Math.sin(tt * 0.07 + 1)), rx = cx + Math.cos(a) * R * 0.95, ry = cy + Math.sin(a) * R * 0.95;
+    c.oval(rx - 0.07 * R, ry - 0.016 * R, rx + 0.07 * R, ry + 0.016 * R, { fill: "#22388A" });
+  }
+  if (look === "saturn") {                                                     // vorderer Teil der Ringe
+    for (const [rr, col, w] of SATURN_RINGS) c.line(ellipsePts(cx, cy, rr * R, rr * R * 0.8, 0, 180, 3), { fill: col, width: w * R * 0.3 });
+  }
+}
+
+/** Astronaut im weißen Raumanzug mit goldenem Visier; yf = Füße, h = Größe in Pixeln. */
+function drawAstronaut(c, x, yf, h, phase = 0, walking = false, flip = false) {
+  const m = flip ? -1 : 1, lw = Math.max(1, h * 0.13);
+  const swing = walking ? Math.sin(phase) * 0.12 * h : 0;
+  const hip = yf - 0.42 * h, top = yf - 0.78 * h;
+  c.rect(Math.min(x - m * 0.24 * h, x - m * 0.08 * h), top + 0.02 * h, Math.max(x - m * 0.24 * h, x - m * 0.08 * h), hip - 0.02 * h, "#B9C1CA");
+  for (const [dx, sw] of [[-0.07, swing], [0.07, -swing]]) {
+    c.line([[x + dx * h, hip], [x + dx * h + sw, yf - 0.04 * h]], { fill: "#E9ECEF", width: lw, cap: "round" });
+    c.oval(x + dx * h + sw - 0.07 * h, yf - 0.07 * h, x + dx * h + sw + 0.07 * h, yf, { fill: "#7D8794" });
+  }
+  for (const [dx, sw] of [[-0.17, -swing * 0.8], [0.17, swing * 0.8]]) {
+    c.line([[x + dx * h, top + 0.08 * h], [x + dx * h * 1.15 + sw, top + 0.34 * h]], { fill: "#E9ECEF", width: lw, cap: "round" });
+  }
+  c.roundRect(x - 0.16 * h, top, x + 0.16 * h, hip + 0.04 * h, 0.06 * h, { fill: "#F4F6F8", outline: "#9AA4AD" });
+  c.rect(x - 0.06 * h, top + 0.1 * h, x + 0.06 * h, top + 0.18 * h, "#3D8BD4");
+  const hy = top - 0.1 * h;
+  c.oval(x - 0.14 * h, hy - 0.13 * h, x + 0.14 * h, hy + 0.12 * h, { fill: "#F4F6F8", outline: "#9AA4AD" });
+  c.oval(x - 0.1 * h + m * 0.02 * h, hy - 0.08 * h, x + 0.1 * h + m * 0.02 * h, hy + 0.06 * h, { fill: "#D9A21B" });
+  c.oval(x - 0.05 * h + m * 0.02 * h, hy - 0.06 * h, x - 0.01 * h + m * 0.02 * h, hy - 0.02 * h, { fill: "#FFF3C4" });
+}
+
+/** Raketenflug: Startrampe mit Fangturm, Countdown, Start, Stufentrennung, Booster wird aufgefangen,
+ *  Flug durchs All und Landung (bzw. Umlaufbahn um einen Gasplaneten). */
+class RocketScreen extends Screen {
+  constructor(app, index, direction = 0, linesScreen = null) {
+    super(app);
+    this.kind = "rakete";
+    this.index = index;
+    this.linesScreen = linesScreen;
+    this.line = app.data.lines.rakete[index];
+    this.dest = app.data.space.targets[index];
+    this.home = app.data.space.home;
+    this.direction = direction;
+    this.startPad();
+  }
+
+  startPad() {
+    this.phase = "pad";
+    this.t0 = now();
+    this.boost = 0;
+    this.burn = 0;             // bis dahin feuern die Triebwerke im All (nach ▶▶)
+    this.door = null;          // Luke offen: Astronauten steigen ein/aus, gehen hinaus oder schweben
+    this.zoomF = 0;
+    this.fact = 0;
+    this.crewOut = false;      // Astronauten draußen (auf dem Boden bzw. beim Weltraumspaziergang)
+    this.caught = false;
+    const what = this.inOrbit() ? "Triebwerke" : "Countdown";
+    this.message = [`Starship fliegt ${this.target.to}! Ö: Astronauten · ▼: ${what}`, now() + 4];
+  }
+
+  // --- Zustand ---
+  get origin() { return this.direction === 0 ? this.home : this.dest; }
+  get target() { return this.direction === 0 ? this.dest : this.home; }
+  /** Startet die ganze Rakete (mit Booster)? Nur auf der Erde. */
+  stack() { return this.direction === 0; }
+  /** Steht das Raumschiff gerade in einer Umlaufbahn um einen Gasplaneten? */
+  inOrbit() {
+    const early = ["pad", "countdown", "launch"].includes(this.phase);
+    const body = early ? this.origin : this.target;
+    return !body.land && ["pad", "countdown", "launch", "landing", "arrived"].includes(this.phase);
+  }
+  get t() { return now() - this.t0 + (this.phase === "cruise" ? this.boost : 0); }
+  countLen() { return ROCKET_COUNT_T[this.stack() ? 0 : 1]; }
+  launchLen() {
+    if (this.stack()) return ROCKET_LAUNCH_T;
+    return !this.origin.land ? ORBIT_LEAVE_T : SHIP_LAUNCH_T;
+  }
+  cruiseLen() { return Math.max(6, Math.min(18, 6 + 2.4 * Math.log10(Math.max(1, this.dest.days)))); }
+  landLen() { return this.target.land ? ROCKET_LAND_T : ORBIT_T; }
+  progress() {
+    const t = this.t;
+    if (["launch", "staging", "catch"].includes(this.phase)) return 0.03;
+    if (this.phase === "cruise") return 0.03 + 0.94 * Math.min(1, t / this.cruiseLen());
+    if (this.phase === "landing") return 0.97 + 0.03 * Math.min(1, t / this.landLen());
+    return this.phase === "arrived" ? 1 : 0;
+  }
+  say(text, seconds = 2.5) { this.message = [text, now() + seconds]; }
+  setPhase(phase) { this.phase = phase; this.t0 = now(); this.boost = 0; }
+  onGround() { return this.phase === "pad" || this.phase === "arrived"; }
+  atEarth() { return (this.phase === "pad" && this.direction === 0) || (this.phase === "arrived" && this.direction === 1); }
+
+  // --- Aktionen ---
+  /** ▼ / Leertaste: Countdown starten; im All schneller fliegen. */
+  go() {
+    const app = this.app;
+    if (this.door) this.say("Erst die Luke schließen: Taste Ö", 2);
+    else if (this.phase === "pad") {
+      if (this.crewOut) this.say("Erst müssen alle Astronauten zurück an Bord: Taste Ö", 2.5);
+      else {
+        this.setPhase("countdown");
+        const n = Math.floor(this.countLen());
+        const words = ["eins", "zwei", "drei", "vier", "fünf"].slice(0, n).reverse().join(", ");
+        this.say("Countdown!", 1.5);
+        app.sound.speak(words[0].toUpperCase() + words.slice(1) + " – Zündung!");
+      }
+    } else if (this.phase === "cruise") {
+      this.boost += 0.15 * this.cruiseLen();
+      this.burn = now() + 0.8;
+      this.say("Triebwerke an – schneller!", 1.5);
+    } else if (this.phase === "arrived") {
+      this.say(this.direction === 0 ? "Rückflug zur Erde? Drücke R." : `Nochmal ${this.dest.to}? Drücke R.`, 2.5);
+    }
+    app.animate();
+  }
+
+  doorMode() {
+    if (this.inOrbit()) return "space";
+    if (this.atEarth()) return "tower";
+    return "surface";
+  }
+
+  /** Taste Ö: Luke auf – Astronauten steigen ein und aus, gehen auf dem Boden spazieren oder ins All. */
+  toggleOpen() {
+    const app = this.app, tn = now();
+    if (!this.onGround()) this.say("Während des Flugs bleibt die Luke zu!", 2);
+    else if (this.door) {
+      const d = this.door;
+      if (d.closing !== null) return;
+      if (tn < d.done) this.say("Moment – die Astronauten sind noch unterwegs!", 2);
+      else {
+        d.closing = tn;
+        if (d.mode === "tower") d.doneClose = tn + 0.6;
+        else {
+          d.doneClose = tn + d.span;
+          this.say("Alle wieder an Bord!", 2.5);
+        }
+      }
+    } else {
+      const mode = this.doorMode();
+      let way, span;
+      if (mode === "tower") {
+        way = this.phase === "pad" ? "in" : "out";
+        span = 0.6 + CREW_T * 3 + 2.2;
+        this.say(way === "in" ? "Die Astronauten steigen über den Zugangsarm ein." : "Die Astronauten steigen über den Turm aus.", 3);
+      } else if (mode === "space") {
+        way = "space"; span = 3.5;
+        this.say("Weltraumspaziergang! Die Astronautin ist mit einer Leine gesichert.", 3);
+      } else {
+        way = "surface"; span = SURFACE_OUT_T;
+        this.say("Die Astronauten fahren mit dem Aufzug hinunter.", 3);
+      }
+      this.door = { t0: tn, closing: null, mode, way, span, done: tn + span };
+    }
+    app.animate();
+  }
+
+  zoomTarget() { return this.door && this.door.mode !== "space" && this.door.closing === null ? 1 : 0; }
+
+  announce() {
+    const tg = this.target, name = tg.name, ph = this.phase;
+    let text, show;
+    if (ph === "pad") {
+      text = this.stack()
+        ? `Willkommen an Bord von Starship! Heute fliegen wir ${tg.to}, ${tg.kind}. Die Reise dauert etwa ${travelText(this.dest.days)}. ` +
+          "Unten schiebt der Booster Super Heavy mit 33 Triebwerken, oben sitzt das Raumschiff Starship. Bitte anschnallen!"
+        : `Bereit zum Rückflug zur Erde! Die Reise dauert etwa ${travelText(this.dest.days)}.`;
+      show = `Flug ${tg.to}`;
+    } else if (ph === "countdown") text = show = "Countdown läuft – gleich zünden die Triebwerke!";
+    else if (ph === "launch") text = show = this.stack() ? "33 Triebwerke schieben uns ins All!" : "Abheben! Wir starten zurück zur Erde.";
+    else if (ph === "staging") text = show = "Stufentrennung! Das Raumschiff fliegt allein weiter, der Booster kehrt um.";
+    else if (ph === "catch") text = show = "Der Booster fliegt zurück zum Fangturm. Die Greifarme fangen ihn auf!";
+    else if (ph === "cruise") {
+      const p = Math.min(1, this.t / this.cruiseLen());
+      const rest = Math.max(1, Math.round(this.dest.days * (1 - p)));
+      const far = Math.max(1000, this.dest.km * (this.direction === 0 ? p : 1 - p));
+      const toName = tg.to.includes(" ") ? tg.to.slice(tg.to.indexOf(" ") + 1) : name;
+      text = `Hier spricht eure Kommandantin. Wir sind ${kmText(far, true)} von der Erde entfernt. Noch etwa ${travelText(rest)} bis ${toName}.`;
+      const facts = this.dest.facts;
+      if (this.direction === 0 && facts.length) {
+        text += " Wusstest du schon? " + facts[this.fact % facts.length];
+        this.fact++;
+      }
+      show = `Noch ${travelText(rest)} – ${kmText(far)} von der Erde`;
+    } else if (ph === "landing") {
+      text = show = !tg.land ? `Wir schwenken in eine Umlaufbahn um den ${name} ein.`
+        : this.direction === 1 ? "Gleich landen wir auf der Erde. Der Fangturm fängt uns auf!" : `Wir landen gleich ${tg.at}. Festhalten!`;
+    } else {
+      const facts = tg.facts.concat([tg.gravity_text, `Die Temperatur: ${tg.temp}.`]);
+      text = show = facts[this.fact % facts.length];
+      this.fact++;
+    }
+    this.app.sound.speak(text);
+    this.say(show, 4);
+    this.app.animate();
+  }
+
+  welcomeText() {
+    const tg = this.target;
+    if (this.direction === 1) return "Willkommen zurück auf der Erde! Der Fangturm hat Starship sicher aufgefangen.";
+    if (!tg.land) return `Wir kreisen jetzt um den ${tg.name}! ${tg.facts[0]}`;
+    return `Willkommen ${tg.at}! ${tg.facts[0]} ${tg.gravity_text}`;
+  }
+
+  /** Taste R: vom Ziel zurück zur Erde (bzw. auf der Erde nochmal hin). */
+  returnFlight() {
+    if (this.phase !== "arrived") {
+      this.say("Erst ankommen – dann geht es zurück.", 2);
+      this.app.animate();
+      return;
+    }
+    if (this.door || this.crewOut) {
+      this.say("Erst müssen alle Astronauten an Bord: Taste Ö", 2.5);
+      this.app.animate();
+      return;
+    }
+    this.app.sound.stop();
+    this.direction = 1 - this.direction;
+    this.startPad();
+    this.app.redraw();
+    this.app.animate();
+  }
+
+  back() {
+    this.app.sound.stop();
+    this.app.show(this.linesScreen || new LinesScreen(this.app, "rakete", this.index));
+  }
+
+  key(k, char) {
+    const ch = (char || "").toLowerCase();
+    if (DOOR_KEYS.has(char)) this.toggleOpen();
+    else if (KEYS_NEXT.has(k) || KEYS_OK.has(k)) this.go();
+    else if (KEYS_BACK.has(k)) this.back();
+    else if (ch === "v") this.announce();
+    else if (ch === "r") this.returnFlight();
+  }
+
+  tick() {
+    const tn = now(), t = this.t;
+    const z = this.zoomTarget();
+    if (Math.abs(this.zoomF - z) > 1e-3) this.zoomF += Math.max(-0.06, Math.min(0.06, z - this.zoomF));
+    const d = this.door;
+    if (d) {
+      if (d.closing !== null && tn >= d.doneClose) {
+        this.door = null;
+        this.crewOut = false;
+      } else if (d.closing === null && tn >= d.done && d.mode !== "tower") this.crewOut = true;
+      return true;
+    }
+    if (this.phase === "countdown" && t >= this.countLen()) {
+      this.setPhase("launch");
+      this.app.sound.play("jet");
+      this.say(this.stack() ? "Abheben!" : "Zündung – wir starten!", 2.5);
+    } else if (this.phase === "launch" && t >= this.launchLen()) {
+      if (this.stack()) {
+        this.setPhase("staging");
+        this.say("Stufentrennung!", 3);
+      } else {
+        this.setPhase("cruise");
+        this.burn = now() + 1.5;
+        this.say("Kurs auf die Erde!", 3);
+      }
+    } else if (this.phase === "staging" && t >= STAGING_T) {
+      this.setPhase("catch");
+      this.say("Der Booster fliegt zurück zum Fangturm …", 3);
+    } else if (this.phase === "catch") {
+      if (t >= CATCH_AT && !this.caught) {
+        this.caught = true;
+        this.say("Gefangen! Der Fangturm hat Super Heavy aufgefangen.", 3.5);
+        this.app.sound.speak("Gefangen! Der Fangturm hat den Booster aufgefangen.");
+      }
+      if (t >= CATCH_T) {
+        this.caught = false;
+        this.setPhase("cruise");
+        this.burn = now() + 1.5;
+        this.say(`Starship fliegt weiter ${this.target.to}!`, 3);
+      }
+    } else if (this.phase === "cruise" && t >= this.cruiseLen()) {
+      this.setPhase("landing");
+      this.say(this.target.land ? `Anflug ${this.target.to}!` : `Ankunft am ${this.target.name}!`, 3);
+    } else if (this.phase === "landing" && t >= this.landLen()) {
+      this.setPhase("arrived");
+      this.fact = 1;
+      this.say(this.direction === 1 ? "Willkommen zurück auf der Erde!" : this.target.land ? `Willkommen ${this.target.at}!`
+        : `Umlaufbahn um den ${this.target.name} erreicht!`, 4);
+      this.app.sound.speak(this.welcomeText());
+    }
+    if (["countdown", "launch", "staging", "catch", "cruise", "landing"].includes(this.phase)) return true;
+    const body = this.phase === "arrived" ? this.target : this.origin;
+    const anim = (body.features || []).some(f => ["staubteufel", "ausbruch", "geysir", "nieselregen"].includes(f)) || this.inOrbit();
+    return anim || tn < this.message[1] || Math.abs(this.zoomF - z) > 1e-3;
+  }
+
+  // --- Zeichnen ---
+  draw(c, w, h) {
+    const app = this.app, s = app.s;
+    const hh0 = HEADER_H * s, panelW = Math.min(430 * s, w * 0.38);
+    const x1 = 0, y1 = hh0, x2 = w - panelW, y2 = h, ph = this.phase;
+    if (ph === "cruise") this.drawCruise(c, x1, y1, x2, y2, w);
+    else if (ph === "staging") this.drawStaging(c, x1, y1, x2, y2, w);
+    else if (this.inOrbit()) this.drawOrbit(c, x1, y1, x2, y2, w);
+    else this.drawGround(c, x1, y1, x2, y2, w);
+    const color = this.line.color;
+    const [hh, left] = header(app, c, w, color, () => this.back());
+    const bx = left + 30 * s;
+    const bw = drawBadge(c, bx, hh / 2, this.dest.name, color, "rakete", 64 * s, app.font(30, "bold"), 5 * s);
+    const tf = app.font(28, "bold");
+    c.text(bx + bw + 30 * s, hh / 2, fitText(tf, `${this.origin.name} → ${this.target.name}`, w - (bx + bw + 60 * s)),
+      tf, textColorFor(color), "w");
+    this.drawPanel(c, w, h, w - panelW, hh);
+  }
+
+  sky(c, x1, y1, x2, y2, top, bottom, stars) {
+    const bands = 12;
+    for (let i = 0; i < bands; i++) {
+      c.rect(x1, y1 + (y2 - y1) * i / bands, x2, y1 + (y2 - y1) * (i + 1) / bands + 1, mix(top, bottom, i / (bands - 1)));
+    }
+    if (stars > 0) {
+      const s = this.app.s;
+      for (let i = 0; i < Math.floor(90 * stars); i++) {
+        const sx = x1 + (x2 - x1) * rnd(i, 41), sy = y1 + (y2 - y1) * rnd(i, 42), r = (0.8 + 1.4 * rnd(i, 43)) * s;
+        c.oval(sx - r, sy - r, sx + r, sy + r, { fill: i % 5 ? "#FFF7D6" : "#CFE0FF" });
+      }
+    }
+  }
+
+  /** Was am Boden zu sehen ist (Himmelskörper, Rakete, Arme, Rauch …) je nach Phase. */
+  groundState() {
+    const ph = this.phase, t = this.t;
+    const st = { body: this.origin, stack: false, ship: null, booster: null, space: 0, arm: null, crewArm: null,
+      dust: 0, smoke: 0, cam: 0, camx: 0, alt: null, glow: 0 };
+    const earth = b => b === this.home;
+    if (["pad", "countdown", "launch"].includes(ph)) {
+      const body = this.origin;
+      st.body = body;
+      if (this.stack()) {
+        let lift = 0, fl = 0;
+        if (ph === "launch") {
+          lift = t < 1 ? 0 : 3.5 * (t - 1) ** 2.7;
+          st.smoke = Math.min(1, t / 1.5);
+          st.space = smooth((t - 3.5) / 6.5);
+          const f = Math.max(0, (t - 1) / 9);
+          st.alt = [65 * f ** 2, 5800 * f ** 1.3];
+          fl = 40 + 25 * smooth(t / 4);
+        } else if (ph === "countdown") {
+          st.smoke = smooth((t - (this.countLen() - 1.2)) / 1.2) * 0.6;
+          fl = 30 * smooth((t - (this.countLen() - 0.8)) / 0.8);
+        }
+        const ang = ph === "launch" ? 20 * smooth((t - 4.5) / 5.5) : 0;
+        const x = lift * Math.tan(rad(ang)) * 0.5;
+        st.booster = [x, MOUNT_H + lift, ang, fl];
+        st.stack = true;
+        st.cam = Math.max(0, lift - 35);
+        st.camx = x;
+        st.arm = [MOUNT_H + BOOSTER_PIN + 14, 62];
+        st.crewArm = ph === "pad" ? MOUNT_H + BOOSTER_H + HATCH_Y - 0.6 : null;
+      } else {
+        let lift = 0, fl = 0;
+        if (ph === "launch") {
+          lift = t < 0.8 ? 0 : 4 * (t - 0.8) ** 2.7;
+          fl = 26;
+          if (body.atmo) st.space = smooth((t - 2) / 5);
+          st.dust = Math.min(1, t / 1) * Math.max(0, 1 - lift / 120);
+          const f = Math.max(0, (t - 0.8) / 6.2);
+          st.alt = [40 * f ** 2, 4000 * f ** 1.3];
+        } else if (ph === "countdown") {
+          fl = 18 * smooth((t - (this.countLen() - 0.6)) / 0.6);
+        }
+        st.ship = [0, LEG_DROP + lift, 0, fl, true];
+        st.cam = Math.max(0, lift - 30);
+      }
+    } else if (ph === "catch") {
+      st.body = this.home;
+      const y = t < CATCH_AT ? CATCH_BASE + 900 * (1 - t / CATCH_AT) ** 2 : CATCH_BASE;
+      const sway = t < CATCH_AT ? 0 : 1.2 * Math.sin((t - CATCH_AT) * 5) * Math.exp(-(t - CATCH_AT) * 1.6);
+      const fl = t < 2 || t > CATCH_AT + 0.05 ? 0 : 18 + 10 * (1 - t / CATCH_AT);
+      st.booster = [0, y, sway, fl];
+      st.arm = [CATCH_BASE + BOOSTER_PIN, 55 * (1 - smooth((t - (CATCH_AT - 0.7)) / 0.8))];
+      st.smoke = 0.4 * smooth((t - 4) / 1.2) * (1 - smooth((t - CATCH_AT - 0.5) / 2));
+    } else {                                                                   // Landung oder angekommen
+      const body = this.target, earthy = earth(body);
+      st.body = body;
+      const final = earthy ? CATCH_BASE : LEG_DROP;
+      const k = earthy ? 1 : GROUND_SCALE;                                     // ohne Turm ist die Ansicht näher dran
+      if (ph === "landing") {
+        st.cam = 260 * k * (1 - smooth(t / 5));
+        let x, y, ang;
+        // Bauchlandung: waagerecht, Hitzeschild nach unten – dann aufrichten und auf den Triebwerken landen
+        if (t < 5) [x, y, ang] = [70 * k * (1 - smooth(t / 5.5)), k * (370 - 210 * smooth(t / 5)), -90];
+        else if (t < 6.6) {
+          const u = smooth((t - 5) / 1.6);
+          [x, y, ang] = [70 * k * (1 - smooth(t / 5.5)), k * (160 - 40 * u), -90 * (1 - u)];
+        } else {
+          const u = Math.min(1, (t - 6.6) / (TOUCH_T - 6.6));
+          [x, y, ang] = [0, final + (120 * k - final) * (1 - u) ** 2, 0];
+        }
+        const fl = t >= 5 && t < TOUCH_T ? 22 * (1 - 0.5 * smooth((t - 6.6) / 1.6)) : 0;
+        if (body.atmo && t < 3.8) st.glow = smooth(t / 0.6) * (1 - smooth((t - 2.8) / 1));
+        st.ship = [x, y, ang, fl, !earthy];
+        if (!earthy) st.dust = smooth((t - 6.9) / 0.8) * (1 - smooth((t - TOUCH_T) / 0.8));
+        else st.arm = [CATCH_BASE + SHIP_PIN, 55 * (1 - smooth((t - (TOUCH_T - 0.6)) / 0.7))];
+      } else {
+        st.ship = [0, final, 0, 0, !earthy];
+        if (earthy) {
+          st.arm = [CATCH_BASE + SHIP_PIN, 0];
+          st.crewArm = CATCH_BASE + HATCH_Y - 0.6;
+        }
+      }
+    }
+    if (earth(st.body) && st.arm === null) st.arm = [MOUNT_H + BOOSTER_PIN + 14, 62];
+    return st;
+  }
+
+  view(x1, y1, x2, y2, st) {
+    const W = x2 - x1, H = y2 - y1;
+    const u = Math.min(W / 150, 0.8 * H / 165) / (st.body === this.home ? 1 : GROUND_SCALE);
+    let V = new View(x1 + 0.4 * W, y1 + 0.88 * H, u, st.camx, st.cam);
+    const z = smooth(this.zoomF);
+    if (z > 0 && this.door) {
+      let fx, fy, ax, ay, uz;
+      if (this.door.mode === "tower") {
+        fy = (st.crewArm === null ? 60 : st.crewArm) + 2;
+        uz = Math.min(W / 28, H / 20);
+        [fx, ax, ay] = [8, x1 + 0.5 * W, y1 + 0.55 * H];
+      } else {
+        uz = Math.min(W / 52, 0.85 * H / 40);
+        [fx, fy, ax, ay] = [14, 0, x1 + 0.42 * W, y1 + 0.9 * H];
+      }
+      V = new View(V.ax + (ax - V.ax) * z, V.ay + (ay - V.ay) * z, u + (uz - u) * z, V.fx + (fx - V.fx) * z, V.fy + (fy - V.fy) * z);
+    }
+    return V;
+  }
+
+  drawGround(c, x1, y1, x2, y2, fullX2) {
+    const app = this.app, s = app.s, W = x2 - x1, H = y2 - y1;
+    const st = this.groundState(), body = st.body, V = this.view(x1, y1, x2, y2, st);
+    const tt = now() % 1000, earthy = body === this.home;
+    const sky = body.sky || SPACE_SKY;
+    const top = mix(sky[0], "#02030A", st.space), bottom = mix(sky[1], "#0A1430", st.space);
+    const dark = parseInt(top.slice(1, 3), 16) + parseInt(top.slice(3, 5), 16) + parseInt(top.slice(5, 7), 16) < 120;
+    this.sky(c, x1, y1, fullX2, y2, top, bottom, dark ? 1 : 0);
+    const gy = V.y(0), sb = body.sky_body;
+    if (sb && gy > y1) drawBody(c, sb.look, x1 + sb.x * W, y1 + sb.y * H + (gy - (y1 + 0.88 * H)) * 0.1, sb.r * H, sb.look !== "sonne", tt);
+    const feats = body.features || [];
+    if (earthy) {                                    // Wolken über dem Weltraumbahnhof (beim Start fliegt man hindurch)
+      for (let i = 0; i < 10; i++) {
+        const cy = V.y(260 + 520 * rnd(i, 501)), cx = x1 + W * (-0.1 + 1.3 * rnd(i, 502));
+        if (y1 - 60 * s < cy && cy < y2 + 60 * s) drawCloud(c, cx, cy, (0.04 + 0.03 * rnd(i, 503)) * H, mix("#FFFFFF", top, st.space), mix("#E2E9F0", top, st.space));
+      }
+    }
+    if (gy < y2 + 2 * H) {
+      // Hintergrund am Horizont
+      if (earthy) {
+        c.rect(x1, gy - 0.025 * H, fullX2, gy, "#3E8FC9");
+        c.line([[x1, gy - 0.025 * H], [fullX2, gy - 0.025 * H]], { fill: "#7FB8E6", width: Math.max(1, s) });
+      } else {
+        const n = 24, pts = [[x1, gy]];
+        for (let k = 0; k <= n; k++) pts.push([x1 + (fullX2 - x1) * k / n, gy - (0.015 + 0.05 * rnd(k, 511 + body.code.length)) * H]);
+        pts.push([fullX2, gy]);
+        fpoly(c, pts, body.far);
+        if (feats.includes("vulkan")) {
+          const vx = x1 + 0.12 * W;
+          fpoly(c, [[vx - 0.3 * W, gy], [vx - 0.06 * W, gy - 0.13 * H], [vx + 0.06 * W, gy - 0.13 * H], [vx + 0.3 * W, gy]], mix(body.far, body.rock, 0.3));
+          fpoly(c, [[vx - 0.05 * W, gy - 0.125 * H], [vx + 0.05 * W, gy - 0.125 * H], [vx + 0.04 * W, gy - 0.13 * H], [vx - 0.04 * W, gy - 0.13 * H]], body.rock);
+        }
+        if (feats.includes("eisberge")) {
+          for (let k = 0; k < 5; k++) {
+            const bx = x1 + W * (0.05 + 0.2 * k), bh = (0.08 + 0.06 * rnd(k, 521)) * H;
+            fpoly(c, [[bx - 0.1 * W, gy], [bx - 0.02 * W, gy - bh], [bx + 0.03 * W, gy - bh * 0.8], [bx + 0.11 * W, gy]], "#F4F0EA");
+            fpoly(c, [[bx + 0.005 * W, gy - bh * 0.9], [bx + 0.03 * W, gy - bh * 0.8], [bx + 0.11 * W, gy], [bx + 0.03 * W, gy]], "#CFC4B6");
+          }
+        }
+        if (feats.includes("ausbruch")) {
+          const vx = x1 + 0.15 * W, vy = gy - 0.05 * H;
+          fpoly(c, [[vx - 0.12 * W, gy], [vx - 0.02 * W, vy], [vx + 0.02 * W, vy], [vx + 0.12 * W, gy]], body.rock);
+          for (let i = 0; i < 40; i++) {                                         // Schwefelfontäne
+            const u = (rnd(i, 531) + tt * 0.35) % 1, a = rad(-90 + (rnd(i, 532) - 0.5) * 70), sp = 0.55 * H;
+            const px = vx + Math.cos(a) * sp * u * 0.6, py = vy + Math.sin(a) * sp * u + 0.9 * H * u * u * 0.6;
+            const r = (2 + 3 * rnd(i, 533)) * s;
+            c.oval(px - r, py - r, px + r, py + r, { fill: mix("#F2E6A0", "#7FA8E0", u) });
+          }
+        }
+        if (feats.includes("duenen")) {
+          const pts2 = [[x1, gy + 0.004 * H]];
+          for (let k = 0; k <= 40; k++) pts2.push([x1 + (fullX2 - x1) * k / 40, gy - 0.012 * H * (1 + Math.sin(k * 0.9 + 1.3))]);
+          pts2.push([fullX2, gy + 0.004 * H]);
+          fpoly(c, pts2, mix(body.ground, body.far, 0.4));
+        }
+      }
+      c.rect(x1, gy, fullX2, y2 + 1, body.ground);
+      const D = d => gy + d * 30 * V.u;                                          // Tiefe auf dem Boden
+      if (earthy) this.drawSpaceport(c, V);
+      for (const f of feats) this.drawFeature(c, f, body, V, D, gy, x1, fullX2, W, H, tt);
+    }
+    // Fangturm, Rakete, Greifarme
+    if (earthy && gy < y2 + 2 * H) {
+      drawTower(c, V, "back", st.arm[0], st.arm[1]);
+      drawMount(c, V);
+    }
+    if (st.smoke > 0 && earthy) {
+      for (let i = 0; i < 26; i++) {
+        const spread = (8 + 55 * rnd(i, 541)) * st.smoke;
+        const sx = V.x(i % 2 ? spread : -spread), sy = V.y(2 + 10 * rnd(i, 542) * st.smoke);
+        const r = (6 + 10 * rnd(i, 543)) * V.u * (0.4 + 0.6 * st.smoke);
+        c.oval(sx - r, sy - r * 0.7, sx + r, sy + r * 0.7, { fill: mix("#F2F2F0", "#BFC4C9", rnd(i, 544)) });
+      }
+    }
+    if (st.booster) {
+      const [bx, by, ang, fl] = st.booster, F = V.frame(bx, by, ang);
+      if (st.stack) drawStack(c, F, fl, tt);
+      else drawBooster(c, F, fl, tt);
+    }
+    if (st.ship) {
+      const [sx, sy, ang, fl, legs] = st.ship, F = V.frame(sx, sy, ang);
+      if (st.glow > 0) {                                                         // Glühen beim Eintritt in die Atmosphäre
+        for (const [k, col] of [[1.0, "#FF6B3D"], [0.7, "#FFB36B"], [0.4, "#FFE2B8"]]) {
+          const L = (14 + 6 * Math.sin(tt * 23)) * st.glow * k;
+          fpoly(c, F.pts([[-4.5, -1], [-4.5 - L, 6], [-4.5 - L * 1.2, 25], [-4.5 - L, 46], [-4.5, 50]]), col);
+        }
+      }
+      const door = this.door && (this.door.mode === "surface" || this.door.mode === "space") ? 1 : 0;
+      drawShip(c, F, fl, tt, door, legs);
+      if (this.door && this.door.mode === "surface") this.drawSurfaceCrew(c, V, body);
+    }
+    if (st.dust > 0) {
+      for (let i = 0; i < 22; i++) {
+        const side = i % 2 ? 1 : -1, d = (6 + 34 * rnd(i, 551)) * st.dust, r = (3 + 5 * rnd(i, 552)) * V.u * st.dust;
+        const px = V.x(side * d), py = V.y(1.5 + 4 * rnd(i, 553));
+        c.oval(px - r, py - r * 0.6, px + r, py + r * 0.6, { fill: mix(body.ground, "#FFFFFF", 0.3) });
+      }
+    }
+    if (earthy && gy < y2 + 2 * H) {
+      drawTower(c, V, "front", st.arm[0], st.arm[1], st.crewArm);
+      if (this.door && this.door.mode === "tower") this.drawTowerCrew(c, V, st.crewArm);
+    }
+    if (feats.includes("nieselregen")) {
+      for (let i = 0; i < 70; i++) {
+        const x = x1 + (fullX2 - x1) * ((rnd(i, 561) + tt * 0.05) % 1), y = y1 + (y2 - y1) * ((rnd(i, 562) + tt * 0.5) % 1);
+        c.line([[x, y], [x - 4 * s, y + 14 * s]], { fill: "#E8C690", width: Math.max(1, s) });
+      }
+    }
+    this.drawCountdown(c, x1, y1, x2, y2);
+    this.drawReadout(c, x1, y1, st.alt);
+  }
+
+  /** Weltraumbahnhof: Tanklager, Halle mit Schild. */
+  drawSpaceport(c, V) {
+    const app = this.app, s = app.s;
+    for (const [x, r, h] of [[-95, 5, 26], [-83, 5, 22], [-71, 4, 30], [-60, 6, 20]]) {
+      fpoly(c, [V.p(x - r, 0), V.p(x + r, 0), V.p(x + r, h), V.p(x - r, h)], "#E6E9EC");
+      fpoly(c, [V.p(x + r * 0.4, 0), V.p(x + r, 0), V.p(x + r, h), V.p(x + r * 0.4, h)], "#C3C9D0");
+      c.oval(V.x(x - r), V.y(h + r * 0.4), V.x(x + r), V.y(h - r * 0.4), { fill: "#F4F6F8" });
+    }
+    const [cx, cy] = V.p(-44, 7);
+    c.oval(cx - 7 * V.u, cy - 7 * V.u, cx + 7 * V.u, cy + 7 * V.u, { fill: "#E6E9EC", outline: "#B9C1CA" });
+    fpoly(c, [V.p(-130, 0), V.p(-104, 0), V.p(-104, 34), V.p(-130, 34)], "#B9C1CA");
+    fpoly(c, [V.p(-127, 0), V.p(-107, 0), V.p(-107, 26), V.p(-127, 26)], "#7D8794");
+    if (V.u * 26 > 70 * s) c.text(V.x(-117), V.y(30), "STARBASE", app.font(Math.max(9, Math.floor(V.u * 3.2 / s)), "bold"), "#1E2A38");
+    fpoly(c, [V.p(30, 0), V.p(70, 0), V.p(70, 1.2), V.p(30, 1.2)], "#8C949E");
+  }
+
+  drawFeature(c, f, body, V, D, gy, x1, x2, W, H, tt) {
+    const s = this.app.s, g = body.ground, rock = body.rock, u = V.u;
+    const X0 = (x1 - V.ax) / u + V.fx - 30, span = (x2 - x1) / u + 60;
+    let seed = 0;
+    for (const ch of body.code) seed += ch.charCodeAt(0);
+    if (f === "krater") {
+      for (let i = 0; i < 9; i++) {
+        const d = rnd(i, seed + 1), x = V.x(X0 + span * rnd(i, seed + 2)), y = D(0.1 + 0.9 * d);
+        const r = (4 + 9 * rnd(i, seed + 3)) * u * (0.5 + 0.7 * d);
+        c.oval(x - r, y - r * 0.22, x + r, y + r * 0.22, { fill: mix(g, "#FFFFFF", 0.18) });
+        c.oval(x - r * 0.85, y - r * 0.15, x + r * 0.85, y + r * 0.2, { fill: darker(g, 0.78) });
+      }
+    } else if (f === "felsen") {
+      for (let i = 0; i < 12; i++) {
+        const d = rnd(i, seed + 11), x = V.x(X0 + span * rnd(i, seed + 12)), y = D(0.05 + 0.95 * d);
+        const r = (0.8 + 2.2 * rnd(i, seed + 13)) * u * (0.6 + 0.6 * d);
+        fpoly(c, [[x - r, y], [x - r * 0.6, y - r * 0.8], [x + r * 0.3, y - r], [x + r, y - r * 0.3], [x + r * 0.9, y]], rock);
+        fpoly(c, [[x - r * 0.6, y - r * 0.8], [x + r * 0.3, y - r], [x + r * 0.1, y - r * 0.5]], mix(rock, "#FFFFFF", 0.25));
+      }
+    } else if (f === "spuren") {
+      for (let i = 0; i < 14; i++) {
+        const x = V.x(8 + i * 2.2), y = D(0.25 + 0.012 * i) + (i % 2 ? 2 * u : 0);
+        c.oval(x - 0.5 * u, y - 0.2 * u, x + 0.5 * u, y + 0.2 * u, { fill: darker(g, 0.8) });
+      }
+    } else if (f === "staubteufel") {
+      const x = V.x(X0 + span * ((0.7 + tt * 0.01) % 1));
+      for (let k = 0; k < 8; k++) {
+        const y = gy - k * 0.03 * H, r = (3 + k * 1.6 + Math.sin(tt * 6 + k) * 0.8) * u, dx = Math.sin(tt * 3 + k * 0.7) * 2 * u;
+        c.oval(x - r + dx, y - r * 0.25, x + r + dx, y + r * 0.25, { fill: mix(g, "#F2D3B0", 0.5 + 0.05 * k) });
+      }
+    } else if (f === "flecken") {
+      const cols = { IO: ["#C96A1E", "#4A3A2A", "#A0331E", "#F2E6A0"], TRIT: ["#9C7F78", "#6B5550"], PLUT: ["#B98A6A", "#8C5A40"] }[body.code] || [rock];
+      for (let i = 0; i < 10; i++) {
+        const d = rnd(i, seed + 21), x = V.x(X0 + span * rnd(i, seed + 22)), y = D(0.1 + 0.9 * d);
+        const r = (5 + 10 * rnd(i, seed + 23)) * u * (0.5 + 0.6 * d);
+        c.oval(x - r, y - r * 0.2, x + r, y + r * 0.2, { fill: cols[i % cols.length] });
+      }
+    } else if (f === "risse") {
+      const col = body.code === "EURO" ? "#A0764F" : "#7FB2D0";
+      for (let i = 0; i < 7; i++) {
+        const ya = D(rnd(i, seed + 31)), yb = D(rnd(i, seed + 32)), xa = V.x(X0 + span * rnd(i, seed + 33));
+        const pts = [];
+        for (let k = 0; k < 7; k++) pts.push([xa + k * 0.06 * W, ya + (yb - ya) * k / 6 + Math.sin(k * 2.1 + i) * 3 * s]);
+        fline(c, pts, col, 0.5 * u);
+      }
+    } else if (f === "rillen") {
+      for (let i = 0; i < 6; i++) {
+        const y = D(0.15 + 0.14 * i);
+        c.line([[x1, y], [x2, y + 0.02 * H]], { fill: darker(g, 0.86), width: Math.max(1, 0.4 * u) });
+      }
+    } else if (f === "eis") {
+      for (let i = 0; i < 10; i++) {
+        const d = rnd(i, seed + 41), x = V.x(X0 + span * rnd(i, seed + 42)), y = D(0.1 + 0.9 * d);
+        c.line([[x, y], [x + (4 + 8 * d) * u, y]], { fill: "#FFFFFF", width: Math.max(1, 0.4 * u) });
+      }
+    } else if (f === "seen") {
+      for (let i = 0; i < 3; i++) {
+        const x = V.x(X0 + span * (0.15 + 0.3 * i + 0.1 * rnd(i, seed + 51))), y = D(0.35 + 0.4 * rnd(i, seed + 52));
+        const r = (16 + 14 * rnd(i, seed + 53)) * u;
+        c.oval(x - r, y - r * 0.16, x + r, y + r * 0.16, { fill: "#3B3524" });
+        c.oval(x - r * 0.6, y - r * 0.05, x + r * 0.2, y + r * 0.02, { fill: "#6B5E3E" });
+      }
+    } else if (f === "platten") {
+      for (let i = 0; i < 8; i++) {
+        const y = D(0.1 + 0.12 * i);
+        c.line([[x1, y], [x2, y + (rnd(i, seed + 61) - 0.5) * 0.04 * H]], { fill: darker(g, 0.8), width: Math.max(1, 0.3 * u) });
+      }
+    } else if (f === "geysir") {
+      const col = body.code === "TRIT" ? "#4A3F3C" : "#E8F4FF";
+      for (let j = 0; j < 3; j++) {
+        const gx = V.x(X0 + span * (0.55 + 0.15 * j)), gyy = D(0.2 + 0.2 * j), hgt = (0.35 + 0.15 * j) * H;
+        for (let i = 0; i < 26; i++) {
+          const uu = (rnd(i, seed + 71 + j) + tt * 0.6) % 1;
+          const px = gx + (rnd(i, seed + 72) - 0.5) * 0.04 * W * uu + (body.code === "TRIT" ? uu * 0.06 * W : 0);
+          const py = gyy - hgt * uu * (1.2 - 0.5 * uu), r = (1.5 + 3 * uu) * s;
+          c.oval(px - r, py - r, px + r, py + r, { fill: col });
+        }
+      }
+    }
+  }
+
+  /** Aufzug von der Luke hinunter, Astronauten hüpfen auf dem Boden herum. */
+  drawSurfaceCrew(c, V, body) {
+    const d = this.door, tn = now(), span = d.span;
+    const tau = d.closing === null ? Math.min(tn - d.t0, span) : Math.max(0, span - (tn - d.closing));
+    const lift = smooth(Math.min(1, tau / 2.5)), hatch = LEG_DROP + HATCH_Y, py = hatch - (hatch - 0.2) * lift;
+    const x0 = 4.6, x1 = 9.4;
+    fline(c, [V.p(x0 + 0.2, hatch + 3.6), V.p(x0 + 0.2, py + 0.4)], "#5A616B", 0.15 * V.u);
+    fline(c, [V.p(x1 - 0.2, hatch + 3.6), V.p(x1 - 0.2, py + 0.4)], "#5A616B", 0.15 * V.u);
+    fpoly(c, [V.p(x0, py), V.p(x1, py), V.p(x1, py + 0.5), V.p(x0, py + 0.5)], "#F2B233");
+    const g = body.gravity, hopH = g < 0.9 ? Math.min(2.4, 0.35 / Math.max(g, 0.05)) : 0;
+    const wander = d.closing === null && tn - d.t0 > span ? tn - d.t0 - span : 0;
+    const H = 3.2 * V.u;
+    for (let k = 0; k < 3; k++) {
+      const walk = Math.max(0, Math.min(1, (tau - 2.5 - 0.5 * k) / 2));
+      const spot = 14 + 7 * k;
+      let x = 5.5 + 1.4 * k + (spot - 5.5 - 1.4 * k) * smooth(walk);
+      const ph = tn * 3 + k * 1.7, moving = (walk > 0 && walk < 1) || wander > 0;
+      if (wander > 0) x += 3 * Math.sin(wander * 0.6 + k * 2);
+      let y = walk <= 0 ? py + 0.5 : 0;
+      if (moving && walk > 0) y += hopH * Math.abs(Math.sin(ph * 0.8));
+      drawAstronaut(c, V.x(x), V.y(y), H, ph * 2, moving && walk > 0, wander > 0 && Math.cos(wander * 0.6 + k * 2) < 0);
+    }
+  }
+
+  /** Astronauten gehen über den Zugangsarm zwischen Turm und Luke. */
+  drawTowerCrew(c, V, crewH) {
+    const d = this.door;
+    if (crewH === null) return;
+    const tAll = now() - d.t0 - 0.6, H = 2.6 * V.u;
+    let a = TOWER_X[0] - 0.5, b = 4.8;
+    if (d.way === "out") [a, b] = [b, a];
+    for (let k = 0; k < 4; k++) {
+      const t = tAll - k * CREW_T;
+      if (t < 0 || t > 2.2) continue;
+      drawAstronaut(c, V.x(a + (b - a) * t / 2.2), V.y(crewH - 0.2), H, t * 9, true, b < a);
+    }
+  }
+
+  drawCountdown(c, x1, y1, x2, y2) {
+    if (this.phase !== "countdown") return;
+    const t = this.t, n = Math.ceil(this.countLen() - t);
+    if (n <= 0) return;
+    const f = this.app.font(140, "bold"), k = 1 + 0.3 * (1 - ((this.countLen() - t) % 1));
+    const cx = x1 + 0.72 * (x2 - x1), cy = y1 + 0.35 * (y2 - y1), s = this.app.s;
+    c.text(cx + 6 * s, cy + 8 * s, String(n), f, "#1E2A38");
+    c.text(cx, cy, String(n), f, k < 1.15 ? "#FFD54A" : "#FFFFFF");
+  }
+
+  drawReadout(c, x1, y1, alt) {
+    if (!alt) return;
+    const app = this.app, s = app.s;
+    const text = `Höhe ${Math.round(alt[0])} km   ·   ${(Math.round(alt[1] / 100) * 100).toLocaleString("de-DE")} km/h`;
+    const f = app.font(17, "bold"), tw = f.measure(text) + 30 * s;
+    c.roundRect(x1 + 20 * s, y1 + 18 * s, x1 + 20 * s + tw, y1 + 58 * s, 20 * s, { fill: "#1E2A38" });
+    c.text(x1 + 20 * s + tw / 2, y1 + 38 * s, text, f, LED);
+  }
+
+  /** Stufentrennung hoch über der Erde: Starship zündet, Super Heavy dreht um. */
+  drawStaging(c, x1, y1, x2, y2, fullX2) {
+    const W = x2 - x1, H = y2 - y1, t = this.t, tt = now() % 1000;
+    this.sky(c, x1, y1, fullX2, y2, "#02030A", "#14306A", 0.8);
+    const R = 3.2 * W, cx = x1 + 0.5 * W, cy = y1 + 0.9 * H + R;                // Erde unten im Bild
+    c.oval(cx - R - 0.02 * H, cy - R - 0.02 * H, cx + R + 0.02 * H, cy + R + 0.02 * H, { fill: "#6FB6F0" });
+    c.oval(cx - R, cy - R, cx + R, cy + R, { fill: "#2F74C8" });
+    for (let i = 0; i < 6; i++) drawCloud(c, x1 + W * (0.1 + 0.18 * i), y1 + 0.93 * H + 0.02 * H * rnd(i, 571), 0.025 * H, "#F4F8FA", "#DCE6EE");
+    const u = 0.72 * H / 125, ang = 20, a = rad(ang), upx = Math.sin(a), upy = -Math.cos(a);
+    const bx0 = x1 + 0.42 * W, by0 = y1 + 0.82 * H;
+    const sep = Math.max(0, t - 0.6), ds = 26 * sep * sep, db = -3 * sep * sep;
+    const flip = 180 * smooth((t - 1.2) / 2.3);
+    const cxb = bx0 + upx * (db + 35) * u, cyb = by0 + upy * (db + 35) * u, ab = rad(ang + flip);
+    drawBooster(c, new Frame(cxb - Math.sin(ab) * 35 * u, cyb + Math.cos(ab) * 35 * u, u, ang + flip), t > 3.4 ? 16 : 0, tt);
+    drawShip(c, new Frame(bx0 + upx * (BOOSTER_H + ds) * u, by0 + upy * (BOOSTER_H + ds) * u, u, ang), 24 * smooth(t / 0.4), tt);
+    if (t < 1.2) {                                                               // Feuer aus dem Ring
+      const ring = new Frame(bx0 + upx * (db + BOOSTER_H) * u, by0 + upy * (db + BOOSTER_H) * u, u, ang);
+      for (const side of [-1, 1]) {
+        const L = (6 + 4 * Math.sin(tt * 40)) * (1 - t / 1.2);
+        fpoly(c, ring.pts([[side * 4.5, -1.2], [side * (4.5 + L), 0.6], [side * (4.5 + L * 0.7), -2.4]]), "#FFB52E");
+      }
+    }
+  }
+
+  /** Flug durchs All: Sterne ziehen vorbei, hinten wird die Erde kleiner, vorne wächst das Ziel. */
+  drawCruise(c, x1, y1, x2, y2, fullX2) {
+    const s = this.app.s, W = x2 - x1, H = y2 - y1, t = this.t, tt = now() % 1000;
+    const p = Math.min(1, t / this.cruiseLen());
+    this.sky(c, x1, y1, fullX2, y2, SPACE_SKY[0], SPACE_SKY[1], 0);
+    [[0.01, 0.8, 60], [0.03, 1.3, 35], [0.08, 1.8, 14]].forEach(([speed, size, count], layer) => {
+      for (let i = 0; i < count; i++) {
+        const sx = x1 + pmod(rnd(i, 581 + layer) - t * speed, 1) * (fullX2 - x1), sy = y1 + rnd(i, 591 + layer) * H, r = size * s;
+        c.oval(sx - r, sy - r, sx + r, sy + r, { fill: i % 4 ? "#FFF7D6" : "#CFE0FF" });
+      }
+    });
+    drawBody(c, "sonne", x1 + 0.9 * W, y1 + 0.12 * H, 0.03 * H, false);
+    const og = this.origin, tg = this.target;
+    drawBody(c, og.look, x1 + (0.02 - 0.15 * p) * W, y1 + 0.72 * H, 0.55 * H * (1 - p) ** 3 + 0.02 * H, true, tt);
+    drawBody(c, tg.look, x1 + 0.86 * W, y1 + 0.45 * H, 0.02 * H + 0.26 * H * smooth(p) ** 2, true, tt);
+    const outer = (SOLAR_AU[this.dest.planet] || 1) > 2;
+    if (outer && p > 0.2 && p < 0.55) {                                          // Asteroidengürtel
+      for (let i = 0; i < 18; i++) {
+        const ax = x1 + W * (1.2 - ((p - 0.2) / 0.35) * 1.5 - 0.6 * rnd(i, 601) + 0.6), ay = y1 + H * rnd(i, 602);
+        const r = (4 + 10 * rnd(i, 603)) * s;
+        fpoly(c, [[ax - r, ay], [ax - r * 0.4, ay - r * 0.8], [ax + r * 0.6, ay - r * 0.6], [ax + r, ay + r * 0.2],
+          [ax + r * 0.2, ay + r * 0.8], [ax - r * 0.7, ay + r * 0.6]], "#7A6E62");
+      }
+    }
+    const u = 0.36 * W / 52, bob = Math.sin(tt * 1.3) * 0.01 * H;
+    drawShip(c, new Frame(x1 + 0.22 * W, y1 + 0.42 * H + bob, u, 90), now() < this.burn ? 18 : 0, tt);
+  }
+
+  /** Umlaufbahn um einen Gasplaneten (Jupiter, Saturn, Uranus, Neptun): der Riese füllt den unteren Bildteil. */
+  drawOrbit(c, x1, y1, x2, y2, fullX2) {
+    const s = this.app.s, W = x2 - x1, H = y2 - y1, tt = now() % 1000, ph = this.phase, t = this.t;
+    const body = ph === "landing" || ph === "arrived" ? this.target : this.origin;
+    this.sky(c, x1, y1, fullX2, y2, SPACE_SKY[0], SPACE_SKY[1], 1);
+    drawBody(c, "sonne", x1 + 0.9 * W, y1 + 0.1 * H, 0.02 * H, false);
+    const g = ph === "landing" ? smooth(t / ORBIT_T) : ph === "launch" ? 1 - smooth(t / ORBIT_LEAVE_T) : 1;
+    const R = (0.25 + 1.35 * g) * W, cy = y1 + 0.62 * H + R - 0.1 * H * (1 - g) + (1 - g) * 0.2 * H;
+    drawGiant(c, body.look, x1 + 0.55 * W, cy, R, tt);
+    const moons = { jupiter: ["io", "europa", "ganymed"], saturn: ["titan", "enceladus"], neptun: ["triton"], uranus: ["mond"] }[body.look] || [];
+    moons.forEach((m, k) => drawBody(c, m, x1 + W * (0.12 + 0.3 * k), y1 + H * (0.12 + 0.08 * (k % 2)), 0.025 * H, true, tt));
+    const u = 0.5 * W / 52;
+    let ang = 90, fl = 0;
+    if (ph === "landing") {
+      ang = 90 + 180 * smooth((t - 1) / 1.2) * (1 - smooth((t - 4.6) / 1.2));
+      fl = t > 2.2 && t < 4.5 ? 20 : 0;
+    } else if (ph === "launch") fl = 20;
+    else if (ph === "countdown") fl = 14 * smooth((t - (this.countLen() - 0.5)) / 0.5);
+    const bob = Math.sin(tt * 0.9) * 0.01 * H, a = rad(ang);                    // um die Mitte drehen
+    const F = new Frame(x1 + 0.34 * W - Math.sin(a) * 25 * u, y1 + 0.34 * H + bob + Math.cos(a) * 25 * u, u, ang);
+    drawShip(c, F, fl, tt, this.door ? 1 : 0);
+    if (this.door) {                                                             // Weltraumspaziergang
+      const d = this.door, tn = now();
+      const tau = d.closing === null ? Math.min(tn - d.t0, d.span) : Math.max(0, d.span - (tn - d.closing));
+      const k = smooth(tau / d.span);
+      const [hx, hy] = F.p(4.5, HATCH_Y + 1.8);
+      const ax = hx + (0.1 * W + Math.sin(tn * 0.7) * 0.02 * W) * k, ay = hy - (0.12 * H + Math.cos(tn * 0.9) * 0.02 * H) * k;
+      const mx = (hx + ax) / 2, my = (hy + ay) / 2 + 0.05 * H * k, pts = [];
+      for (let i = 0; i <= 12; i++) {
+        const q = i / 12;
+        pts.push([(1 - q) ** 2 * hx + 2 * (1 - q) * q * mx + q * q * ax, (1 - q) ** 2 * hy + 2 * (1 - q) * q * my + q * q * ay]);
+      }
+      c.line(pts, { fill: "#F2B233", width: Math.max(1, 2 * s) });
+      drawAstronaut(c, ax, ay + 1.3 * u, 2.6 * u, tn * 2, false);
+    }
+    this.drawCountdown(c, x1, y1, x2, y2);
+  }
+
+  /** Kleine Karte des Sonnensystems mit dem Weg der Rakete. */
+  drawSolarMap(c, x1, y1, x2, y2) {
+    const s = this.app.s;
+    c.roundRect(x1, y1, x2, y2, 12 * s, { fill: "#0B1026", outline: "#3A4A5C", width: 2 * s });
+    const p = this.progress(), planet = this.dest.planet;
+    let a, b;
+    if (planet === "erde") {                                                    // Mond: Erde und Mondbahn
+      const ex = x1 + 0.3 * (x2 - x1), ey = (y1 + y2) / 2, R = 0.36 * (y2 - y1);
+      c.oval(ex + R * 1.6 - R, ey - R, ex + R * 1.6 + R, ey + R, { outline: "#3A4A5C", width: Math.max(1, s) });
+      drawBody(c, "erde", ex, ey, 0.12 * (y2 - y1), true);
+      const mx = ex + R * 2.6, my = ey;
+      drawBody(c, "mond", mx, my, 0.06 * (y2 - y1), true);
+      [a, b] = [[ex + 0.12 * (y2 - y1), ey], [mx - 0.06 * (y2 - y1), my]];
+    } else {
+      const sx = x1 + 14 * s, sy = (y1 + y2) / 2, Rmax = (x2 - x1) - 30 * s, pos = {};
+      for (const [name, au] of Object.entries(SOLAR_AU)) {
+        const r = Rmax * Math.sqrt(au / 40);
+        const pts = ellipsePts(sx, sy, r, r, -80, 80, 4);
+        for (const piece of clipPolyline(pts, x1 + 3 * s, y1 + 3 * s, x2 - 3 * s, y2 - 3 * s)) c.line(piece, { fill: "#26324A", width: Math.max(1, s) });
+        const an = rad(SOLAR_ANGLE[name]);
+        pos[name] = [sx + r * Math.cos(an), sy + r * Math.sin(an) * 0.8];
+        drawBody(c, name, pos[name][0], pos[name][1], (name === "jupiter" || name === "saturn" ? 5 : 3.5) * s, false);
+      }
+      drawBody(c, "sonne", sx, sy, 7 * s, false);
+      [a, b] = [pos.erde, pos[planet]];
+    }
+    if (this.direction === 1) [a, b] = [b, a];
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - 0.25 * Math.abs(b[0] - a[0]) - 6 * s;
+    const q = k => [(1 - k) ** 2 * a[0] + 2 * (1 - k) * k * mx + k * k * b[0], (1 - k) ** 2 * a[1] + 2 * (1 - k) * k * my + k * k * b[1]];
+    const curve = [];
+    for (let i = 0; i <= 30; i++) curve.push(q(i / 30));
+    c.line(curve, { fill: this.line.color, width: Math.max(1, 2 * s), dash: [4 * s, 3 * s] });
+    const [qx, qy] = q(p);
+    c.oval(qx - 5 * s, qy - 5 * s, qx + 5 * s, qy + 5 * s, { fill: "#FFFFFF", outline: this.line.color, width: 2 * s });
+  }
+
+  drawPanel(c, w, h, px1, top) {
+    const app = this.app, s = app.s;
+    const px2 = w - 24 * s, py = top + 24 * s, pw = px2 - px1 - 48 * s;
+    c.roundRect(px1 + 5 * s, py + 7 * s, px2 + 5 * s, h - 24 * s + 7 * s, 26 * s, { fill: SHADOW });
+    c.roundRect(px1, py, px2, h - 24 * s, 26 * s, { fill: PANEL });
+    const ix = px1 + 24 * s;
+    const labelFont = app.font(14, "bold"), bigFont = app.font(26, "bold"), midFont = app.font(17, "bold");
+    const mapH = Math.min(pw * 0.55, (h - top) * 0.24);
+    this.drawSolarMap(c, ix - 8 * s, py + 16 * s, ix + pw + 8 * s, py + 16 * s + mapH);
+    let y = py + 16 * s + mapH + 24 * s;
+    const tg = this.target, dest = this.dest;
+    c.text(ix, y, "REISEZIEL", labelFont, "#F7D117", "w");
+    c.text(ix + pw, y, `${this.origin.name} → ${tg.name}`, app.font(14), "#B8C4D0", "e");
+    y += 22 * s;
+    c.text(ix, y, fitText(bigFont, tg.name, pw), bigFont, "white", "nw");
+    y += bigFont.linespace();
+    c.text(ix, y, fitText(midFont, tg.kind[0].toUpperCase() + tg.kind.slice(1), pw), midFont, "#CFE8FF", "nw");
+    y += midFont.linespace();
+    c.text(ix, y, fitText(midFont, `${kmText(dest.km)} · Reise ca. ${travelText(dest.days)}`, pw), midFont, "#9FE3B0", "nw");
+    y += midFont.linespace();
+    c.text(ix, y, fitText(midFont, `Schwerkraft ${gravityText(tg.gravity)} · ${tg.temp}`, pw), midFont, "#F2C38B", "nw");
+    y += midFont.linespace() + 10 * s;
+    c.roundRect(ix, y, ix + pw, y + 14 * s, 7 * s, { fill: "#3A4A5C" });
+    const frac = this.progress();
+    if (frac > 0) c.roundRect(ix, y, ix + Math.max(14 * s, pw * frac), y + 14 * s, 7 * s, { fill: this.line.color });
+    const ground = this.onGround();
+    const buttons = [[this.phase === "cruise" ? "▶▶" : "▼", () => this.go(), this.phase === "pad" || this.phase === "cruise", "#F7D117", PANEL, 30],
+      ["Ansage", () => this.announce(), true, "#3D8BD4", "white", 17],
+      ["R", () => this.returnFlight(), this.phase === "arrived", "#8E6BBF", "white", 30],
+      ["Ö", () => this.toggleOpen(), ground, "#2BA59B", "white", 30]];
+    const bgap = 12 * s, bsize = Math.min(84 * s, (pw - (buttons.length - 1) * bgap) / buttons.length);
+    const by2 = h - 50 * s, btnY = by2 - bsize - 76 * s;
+    let bx1 = (px1 + px2) / 2 - (buttons.length * bsize + (buttons.length - 1) * bgap) / 2;
+    for (const [sym, cb, enabled, bg, fg, size] of buttons) {
+      c.roundRect(bx1, btnY, bx1 + bsize, btnY + bsize, 24 * s, { fill: enabled ? bg : "#3A4A5C" });
+      c.text(bx1 + bsize / 2, btnY + bsize / 2, sym, app.font(size, "bold"), enabled ? fg : "#5A6A7C");
+      if (enabled) app.hit(bx1, btnY, bx1 + bsize, btnY + bsize, cb);
+      bx1 += bsize + bgap;
+    }
+    let label, cb = null;
+    if (this.phase === "pad") [label, cb] = [this.inOrbit() ? "🚀  Triebwerke zünden" : "🚀  Countdown starten", () => this.go()];
+    else if (this.phase === "arrived") [label, cb] = [this.direction === 0 ? "⟲  Rückflug zur Erde" : `🚀  Nochmal ${dest.to}`, () => this.returnFlight()];
+    else label = "Guten Flug!";
+    const rbw = px2 - px1 - 48 * s, rbh = 56 * s, rby = by2 - rbh;
+    c.roundRect(ix, rby, ix + rbw, rby + rbh, 28 * s, { fill: cb ? "white" : "#3A4A5C" });
+    const bf = app.font(20, "bold");
+    c.text(ix + rbw / 2, rby + rbh / 2, fitText(bf, label, rbw - 20 * s), bf, cb ? PANEL : "#8A9AAC");
+    if (cb) app.hit(ix, rby, ix + rbw, rby + rbh, cb);
+    let [text, until] = this.message;
+    if (!(text && now() < until)) {
+      text = {
+        pad: "Ö: Astronauten · ▼: Countdown", countdown: "Countdown …", launch: "Abheben!", staging: "Stufentrennung",
+        catch: "Der Fangturm fängt den Booster", cruise: "Flug durchs All – ▼ fliegt schneller",
+        landing: tg.land ? "Landeanflug" : "Einschwenken in die Umlaufbahn",
+        arrived: tg.land ? `Willkommen ${tg.at}!` : `In der Umlaufbahn um den ${tg.name}`,
+      }[this.phase];
+      if (this.door) text = "Luke offen – Ö schließt sie";
+      else if (this.phase === "arrived") text += " V: Wissenswertes";
+    }
+    const boxY1 = y + 30 * s, boxY2 = btnY - 14 * s;
+    if (boxY2 - boxY1 >= 40 * s) {
+      c.roundRect(ix, boxY1, ix + pw, boxY2, 14 * s, { fill: "#11181F", outline: "#3A4A5C", width: 2 * s });
+      const mf = app.font(boxY2 - boxY1 > 70 * s ? 22 : 19, "bold"), lh = mf.linespace();
+      const lines = wrapText(mf, text, pw - 24 * s, Math.max(2, Math.floor((boxY2 - boxY1) / lh))).slice(0, Math.max(1, Math.floor((boxY2 - boxY1 - 8 * s) / lh)));
+      let ty = (boxY1 + boxY2) / 2 - lh * (lines.length - 1) / 2;
+      for (const ln of lines) { c.text((px1 + px2) / 2, ty, ln, mf, "#FFB000"); ty += lh; }
+    }
+  }
+}
+
+// --------------------------------------------------------------------------
 // Kreuzfahrt ab Hamburg, Kiel oder Warnemünde
 // --------------------------------------------------------------------------
 
@@ -5698,6 +6964,8 @@ class SearchIndex {
         if (kind === "flug") {
           const d0 = line.directions[0];
           extra = [searchNorm(data.stations[d0[d0.length - 1]])];
+        } else if (kind === "rakete") {
+          extra = [searchNorm(data.space.targets[gi].kind), searchNorm("Weltraum Starship Planet")];
         } else if (kind === "schiff") {
           const cr = data.cruises.cruises[gi];
           extra = [searchNorm(cr.title)].concat(cr.ports.map(p => searchNorm(data.cruises.ports[p].name)));
@@ -5714,7 +6982,7 @@ class SearchIndex {
     const seen = new Set();
     const entries = Object.entries(data.stations).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
     for (const [key, name] of entries) {
-      if (key.startsWith("AP:") || key.startsWith("PORT:") || seen.has(name)) continue;
+      if (key.startsWith("AP:") || key.startsWith("PORT:") || key.startsWith("SPACE:") || seen.has(name)) continue;
       seen.add(name);
       this.stations.push([key, name, searchNorm(name), stationBase(name), served[key] || 0]);
     }
@@ -5755,6 +7023,7 @@ function drawMagnifier(c, cx, cy, size, color, width) {
 function openLine(app, kind, gi, backScreen = null) {
   const back = backScreen || new LinesScreen(app, kind, gi);
   if (kind === "flug") app.show(new FlightScreen(app, gi, 0, back));
+  else if (kind === "rakete") app.show(new RocketScreen(app, gi, 0, back));
   else if (kind === "schiff") app.show(new CruiseScreen(app, gi, 0, back));
   else app.show(new RideScreen(app, kind, gi, back));
   app.animate();
@@ -5818,6 +7087,7 @@ class SearchScreen extends Screen {
     const [, kind, gi] = res;
     const line = app.data.lines[kind][gi], stops = line.directions[0];
     if (kind === "flug") return [`Flughafen BER → ${st[stops[stops.length - 1]]}`, "Flugzeug"];
+    if (kind === "rakete") return [`Erde → ${st[stops[stops.length - 1]]}`, "Rakete"];
     if (kind === "schiff") {
       const cr = app.data.cruises.cruises[gi];
       return [cr.title, "Kreuzfahrt ab " + app.data.cruises.ports[cr.ports[0]].name];
@@ -6896,6 +8166,7 @@ class App {
     this.painter = new Painter(this.ctx);
     addFlights(data);
     addCruises(data);
+    addSpace(data);
     this.data = data;
     this.s = 1;
     this.width = 1280;
