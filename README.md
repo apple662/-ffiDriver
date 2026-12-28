@@ -504,6 +504,11 @@ Pluto, der riesige Jupiter oder Saturn mit seinen Ringen am Himmel.
   „Wusstest du schon?“.
 - `R`: zurück zur Erde. Vom Mond, Mars usw. startet das Raumschiff allein
   (ohne Booster).
+- `W`: Waschanlage am Weltraumbahnhof (nur auf der Erde). Eine große
+  Putzkolonne rückt mit Bussen, Schaumwagen und Hebebühnen an, Reinigungskräfte
+  seilen sich vom Fangturm ab. Die Rakete wird eingeschäumt, geschrubbt und
+  abgespült, bis sie blitzeblank glänzt. Nach dem nächsten Start ist sie wieder
+  voller Ruß.
 
 Rechts zeigt eine kleine Karte des Sonnensystems den Weg; darunter stehen
 Entfernung, Reisezeit mit heutigen Raketen, Schwerkraft und Temperatur. Die

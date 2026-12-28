@@ -1062,7 +1062,8 @@ HELP_SECTIONS = [
     ("Rakete", "#3B2F7A", [(["Enter"], "Countdown, im All schneller"),
                            (["Ö"], "Astronauten raus und rein"),
                            (["V"], "Wissenswertes zum Ziel"),
-                           (["R"], "Rückflug zur Erde")]),
+                           (["R"], "Rückflug zur Erde"),
+                           (["W"], "Putzkolonne (auf der Erde)")]),
     ("Überall", "#5A5A5A", [(["Esc"], "Einen Schritt zurück"),
                             (["F11"], "Vollbild"),
                             (["F10"], "Eltern: Startbahnhof")]),
@@ -5715,6 +5716,60 @@ def draw_astronaut(c, x, yf, h, phase=0.0, walking=False, flip=False):
                   outline="")
 
 
+ROCKET_WASH = (("Die Putzkolonne rückt an!", 3.5), ("Hebebühnen hoch, Seile runter!", 2.0), ("Einschäumen", 3.5),
+               ("Schrubben", 4.0), ("Abspülen", 2.5), ("Blitzblank!", 3.0), ("Die Putzkolonne fährt ab", 2.5))
+ROCKET_WASH_T = sum(d for _, d in ROCKET_WASH)
+WASH_LIFTS = (-16.0, -24.0, -32.0, -40.0)     # Hebebühnen-Wagen links neben der Rakete
+WASH_VANS = (-56.0, -68.0, -82.0)             # Busse der Putzkolonne und der Schaumwagen
+CLEANER_LOOK = {"shirt": "#F2B233", "pants": "#2B6CB0", "size": 1.0, "hat": True}
+
+
+def rocket_wash_phase(t):
+    """(Name, Fortschritt 0…1, Beginn) der Raketenwäsche zur Zeit t."""
+    start = 0.0
+    for name, d in ROCKET_WASH:
+        if t < start + d:
+            return name, (t - start) / d, start
+        start += d
+    return ROCKET_WASH[-1][0], 1.0, start - ROCKET_WASH[-1][1]
+
+
+def cleaner_look(i):
+    return dict(CLEANER_LOOK, skin=SKIN[int(rnd(i, 901) * len(SKIN)) % len(SKIN)],
+                hair=HAIR[int(rnd(i, 902) * len(HAIR)) % len(HAIR)])
+
+
+def draw_cleaner(c, x, yf, h, i, t, scrub=True, walking=False, side=-1, reach=0.0):
+    """Reinigungskraft in gelber Weste mit langer Bürste; ``side``: Richtung der Bürste, ``reach``: Bürste nach oben."""
+    look = cleaner_look(i)
+    draw_person(c, x, yf, h, look, "walk" if walking else "stand", t * 9 + i)
+    hx, hy = x + side * 0.16 * h, yf - 0.62 * h
+    wob = math.sin(t * 11 + i * 1.3) * 0.12 * h if scrub else 0.0
+    bx, by = hx + side * (0.55 - 0.3 * reach) * h, hy - (0.35 + 0.9 * reach) * h + wob
+    c.create_line(hx, hy, bx, by, fill="#8B5A2B", width=max(1, 0.05 * h))
+    c.create_oval(bx - 0.1 * h, by - 0.1 * h, bx + 0.1 * h, by + 0.1 * h, fill="#3D8BD4", outline="#2B6CB0")
+
+
+def draw_wash_van(c, V, x, kind, s):
+    """Bus der Putzkolonne bzw. Schaumwagen (Tank); Fahrtrichtung rechts."""
+    if kind == "tank":
+        fpoly(c, [V.p(x - 5, 1.2), V.p(x + 2.5, 1.2), V.p(x + 2.5, 4.6), V.p(x - 5, 4.6)], "#FFFFFF")
+        c.create_oval(V.x(x - 5.4), V.y(4.9), V.x(x + 2.9), V.y(1.0), fill="#7FC8F2", outline="#3D8BD4", width=max(1, 0.2 * V.u))
+    else:
+        fpoly(c, [V.p(x - 5, 1.2), V.p(x + 2.5, 1.2), V.p(x + 2.5, 4.4), V.p(x - 5, 4.4)], "#F2B233")
+        for k in range(3):
+            bx, by = V.p(x - 3.8 + k * 1.6, 3.0)
+            r = (0.45 + 0.15 * k) * V.u
+            c.create_oval(bx - r, by - r, bx + r, by + r, fill="#FFFFFF", outline="#7FB2D0")
+    fpoly(c, [V.p(x + 2.5, 1.2), V.p(x + 5, 1.2), V.p(x + 5, 3.4), V.p(x + 4, 4.4), V.p(x + 2.5, 4.4)], "#E6E9EC")
+    fpoly(c, [V.p(x + 3.2, 2.8), V.p(x + 4.6, 2.8), V.p(x + 4.0, 3.9), V.p(x + 3.2, 3.9)], "#2B3A4A")
+    for wx in (x - 3.2, x + 3.4):
+        cx, cy = V.p(wx, 0.7)
+        r = 0.75 * V.u
+        c.create_oval(cx - r, cy - r, cx + r, cy + r, fill="#2B2B2B", outline="")
+
+
+
 class RocketScreen(Screen):
     """Raketenflug: Startrampe mit Fangturm, Countdown, Start, Stufentrennung, Booster wird aufgefangen,
     Flug durchs All und Landung (bzw. Umlaufbahn um einen Gasplaneten)."""
@@ -5728,6 +5783,8 @@ class RocketScreen(Screen):
         self.dest = app.data["space"]["targets"][index]
         self.home = app.data["space"]["home"]
         self.direction = direction
+        self.clean = False         # nach dem Putzen glänzt die Rakete, nach dem nächsten Start ist sie wieder schmutzig
+        self.wash = None           # Putzkolonne bei der Arbeit (Taste W)
         self.start_pad()
 
     def start_pad(self):
@@ -5810,7 +5867,9 @@ class RocketScreen(Screen):
     def go(self):
         """▼ / Leertaste: Countdown starten; im All schneller fliegen."""
         app = self.app
-        if self.door:
+        if self.wash:
+            self.say("Erst fertig putzen!", 2)
+        elif self.door:
             self.say("Erst die Luke schließen: Taste Ö", 2)
         elif self.phase == "pad":
             if self.crew_out:
@@ -5840,7 +5899,9 @@ class RocketScreen(Screen):
     def toggle_open(self):
         """Taste Ö: Luke auf – Astronauten steigen ein und aus, gehen auf dem Boden spazieren oder ins All."""
         app, now = self.app, time.monotonic()
-        if not self.on_ground():
+        if self.wash:
+            self.say("Während die Putzkolonne putzt, bleibt die Luke zu!", 2)
+        elif not self.on_ground():
             self.say("Während des Flugs bleibt die Luke zu!", 2)
         elif self.door:
             d = self.door
@@ -5877,7 +5938,9 @@ class RocketScreen(Screen):
     def announce(self):
         tg, name = self.target, self.target["name"]
         ph = self.phase
-        if ph == "pad":
+        if self.wash:
+            text = show = "Die Putzkolonne putzt die Rakete von oben bis unten blitzeblank!"
+        elif ph == "pad":
             if self.stack():
                 text = (f"Willkommen an Bord von Starship! Heute fliegen wir {tg['to']}, {tg['kind']}. "
                         f"Die Reise dauert etwa {travel_text(self.dest['days'], True)}. Unten schiebt der Booster Super Heavy "
@@ -5931,6 +5994,10 @@ class RocketScreen(Screen):
             self.say("Erst ankommen – dann geht es zurück.", 2)
             self.app.animate()
             return
+        if self.wash:
+            self.say("Erst fertig putzen!", 2)
+            self.app.animate()
+            return
         if self.door or self.crew_out:
             self.say("Erst müssen alle Astronauten an Bord: Taste Ö", 2.5)
             self.app.animate()
@@ -5957,9 +6024,25 @@ class RocketScreen(Screen):
             self.announce()
         elif ch == "r":
             self.return_flight()
+        elif ch == "w":
+            self.wash_rocket()
 
     def tick(self):
         now, t = time.monotonic(), self.t
+        if self.wash:
+            wt = self.wash_t()
+            name = rocket_wash_phase(wt)[0]
+            if name != self.wash["said"]:
+                self.wash["said"] = name
+                self.say(name if name.endswith("!") else name + " …", 3)
+                if name in ("Die Putzkolonne rückt an!", "Blitzblank!"):
+                    self.app.sound.speak("Die Putzkolonne rückt an und putzt die Rakete blitzeblank!" if name != "Blitzblank!"
+                                         else "Blitzblank! Die Rakete glänzt wie neu.")
+            if wt >= ROCKET_WASH_T:
+                self.wash = None
+                self.clean = True
+                self.say("Blitzblank! Die Rakete glänzt wie neu.", 3)
+            return True
         z = self.zoom_target()
         if abs(self.zoom_f - z) > 1e-3:
             self.zoom_f += max(-0.06, min(0.06, z - self.zoom_f))
@@ -5973,6 +6056,7 @@ class RocketScreen(Screen):
             return True
         if self.phase == "countdown" and t >= self.count_len():
             self.set_phase("launch")
+            self.clean = False
             self.app.sound.play(SOUND_DIR / "jet.wav")
             self.say("Abheben!" if self.stack() else "Zündung – wir starten!", 2.5)
         elif self.phase == "launch" and t >= self.launch_len():
@@ -6012,6 +6096,147 @@ class RocketScreen(Screen):
         anim = any(f in body.get("features", []) for f in ("staubteufel", "ausbruch", "geysir", "nieselregen")) \
             or self.in_orbit()
         return anim or now < self.message[1] or abs(self.zoom_f - z) > 1e-3
+
+    # --- Putzkolonne (Taste W, am Weltraumbahnhof) ---
+    def wash_t(self):
+        return None if self.wash is None else time.monotonic() - self.wash["t0"]
+
+    def wash_rocket(self):
+        """Taste W: Am Weltraumbahnhof rückt die Putzkolonne an und putzt die Rakete blitzeblank."""
+        if self.wash:
+            self.say("Die Putzkolonne ist schon bei der Arbeit!", 2)
+        elif not self.at_earth():
+            self.say("Die Putzkolonne gibt es nur am Weltraumbahnhof auf der Erde.", 2.5)
+        elif self.door:
+            self.say("Erst die Luke schließen: Taste Ö", 2)
+        else:
+            self.wash = {"t0": time.monotonic(), "said": None}
+            self.app.sound.play(SOUND_DIR / "bus.wav")
+        self.app.animate()
+
+    def wash_spot(self, i, salt, base, top):
+        """Stelle auf der Rakete (für Schmutz, Schaum und Glitzern), in Weltkoordinaten."""
+        y = base + 2 + (top - base - 6) * rnd(i, salt)
+        half = 4.2
+        if y > top - 16:
+            half = 0.9 * nose_r(34 + (y - (top - 16)))
+        return (-1 + 2 * rnd(i, salt + 1)) * half, y
+
+    def draw_rocket_dirt(self, c, V, st):
+        """Schmutz und Ruß auf der Rakete, beim Waschen Schaum."""
+        base, top = st["base"], st["top"]
+        if base is None or self.phase not in ("pad", "countdown", "arrived"):
+            return
+        wt = self.wash_t()
+        name, f, _ = rocket_wash_phase(wt) if wt is not None else ("", 0.0, 0.0)
+        order = [n for n, _ in ROCKET_WASH]
+        step = order.index(name) if name else -1
+        if not self.clean:
+            gone = 0.0 if step < 3 else (f if step == 3 else 1.0)
+            for i in range(40):
+                if rnd(i, 913) < gone:
+                    continue
+                x, y = self.wash_spot(i, 911, base, top)
+                r = (0.6 + 0.9 * rnd(i, 914)) * V.u
+                px, py = V.p(x, y)
+                c.create_oval(px - r, py - r * 0.8, px + r, py + r * 0.8, fill="#6B5A48", outline="")
+            for k in range(10):                                              # Ruß über den Triebwerken
+                if rnd(k, 915) < gone:
+                    continue
+                px, py = V.p(-3.6 + 0.8 * k, base + 1.5 + 2.5 * rnd(k, 916))
+                r = (1.0 + 0.8 * rnd(k, 917)) * V.u
+                c.create_oval(px - r, py - r, px + r, py + r, fill="#3A332C", outline="")
+        amount = {2: f, 3: 1.0, 4: 1 - f}.get(step, 0.0)
+        for i in range(80):
+            if rnd(i, 923) >= amount:
+                continue
+            x, y = self.wash_spot(i, 921, base, top)
+            r = (1.1 + 1.3 * rnd(i, 924)) * V.u
+            px, py = V.p(x, y)
+            c.create_oval(px - r, py - r, px + r, py + r, fill="#FBFDFF", outline="#D8E6F2")
+        if step == 5:                                                        # Glitzern
+            for i in range(22):
+                x, y = self.wash_spot(i, 931, base, top)
+                px, py = V.p(x, y)
+                r = (1.2 + 1.8 * abs(math.sin(wt * 6 + i))) * V.u
+                fpoly(c, [(px, py - r), (px + r * 0.25, py - r * 0.25), (px + r, py), (px + r * 0.25, py + r * 0.25),
+                          (px, py + r), (px - r * 0.25, py + r * 0.25), (px - r, py), (px - r * 0.25, py - r * 0.25)], "#FFE27A")
+
+    def draw_wash_crew(self, c, V, st):
+        """Putzkolonne: Busse, Hebebühnen, Reinigungskräfte am Seil und am Boden."""
+        wt = self.wash_t()
+        if wt is None or st["base"] is None:
+            return
+        s = self.app.s
+        base, top = st["base"], st["top"]
+        name, f, _ = rocket_wash_phase(wt)
+        step = [n for n, _ in ROCKET_WASH].index(name)
+        working = 2 <= step <= 4
+        drive = -150 * (1 - smooth(wt / 3.5)) - 150 * smooth((wt - 18.5) / 2.5)
+        h = 3.2 * V.u
+        # Busse und Schaumwagen
+        for k, x in enumerate(WASH_VANS):
+            draw_wash_van(c, V, x + drive, "tank" if k == 2 else "van", s)
+        if step == 2:                                                        # Schaumkanone
+            sx, sy = WASH_VANS[2] + drive + 1, 5.0
+            for i in range(40):
+                u = (rnd(i, 941) + wt * 0.8) % 1
+                ty = base + (top - base) * (0.1 + 0.5 * rnd(i, 942))
+                px = sx + (-5 - sx) * u
+                py = sy + (ty - sy) * u + 25 * u * (1 - u)
+                r = (0.6 + 0.8 * rnd(i, 943)) * V.u
+                qx, qy = V.p(px, py)
+                c.create_oval(qx - r, qy - r, qx + r, qy + r, fill="#FBFDFF", outline="#D8E6F2")
+        # Hebebühnen
+        e = smooth((wt - 3.5) / 2.0) * (1 - smooth((wt - 15.5) / 2.0))
+        for i, tx in enumerate(WASH_LIFTS):
+            x = tx + drive
+            hi = base + (top - base) * (0.1 + 0.22 * i)
+            bx = x + 1.5 + (-7.6 - x - 1.5) * e
+            by = 4.6 + (hi - 4.6) * e
+            fline(c, [V.p(x - 1, 3.6), V.p(bx - 0.4, by)], "#F2B233", 0.9 * V.u)
+            fline(c, [V.p(x - 1, 3.6), V.p(bx - 0.4, by)], "#C98A12", 0.3 * V.u)
+            fpoly(c, [V.p(x - 4, 1.2), V.p(x + 2.4, 1.2), V.p(x + 2.4, 3.6), V.p(x - 4, 3.6)], "#E05A2B")
+            fpoly(c, [V.p(x + 2.4, 1.2), V.p(x + 4.6, 1.2), V.p(x + 4.6, 3.2), V.p(x + 3.6, 4.2), V.p(x + 2.4, 4.2)], "#E6E9EC")
+            fpoly(c, [V.p(x + 3.0, 2.7), V.p(x + 4.3, 2.7), V.p(x + 3.7, 3.7), V.p(x + 3.0, 3.7)], "#2B3A4A")
+            for wx in (x - 2.8, x + 3.2):
+                cx, cy = V.p(wx, 0.7)
+                c.create_oval(cx - 0.75 * V.u, cy - 0.75 * V.u, cx + 0.75 * V.u, cy + 0.75 * V.u, fill="#2B2B2B", outline="")
+            fpoly(c, [V.p(bx - 1.7, by - 0.2), V.p(bx + 1.7, by - 0.2), V.p(bx + 1.7, by + 0.2), V.p(bx - 1.7, by + 0.2)], "#C46A1E")
+            for k in range(2):
+                px, py = V.p(bx - 0.75 + 1.5 * k, by + 0.2)
+                draw_cleaner(c, px, py, h, 10 + 2 * i + k, wt, working, False, 1, 0.25 + 0.3 * k)
+            fpoly(c, [V.p(bx - 1.7, by + 0.2), V.p(bx + 1.7, by + 0.2), V.p(bx + 1.7, by + 1.2), V.p(bx - 1.7, by + 1.2)], "#F28C28",
+                  "#C46A1E", max(1, 0.15 * V.u))
+            if step == 4:                                                    # Wasserstrahl
+                for d in range(10):
+                    u = (d / 10 + wt * 1.5) % 1
+                    px, py = V.p(bx + 1.7 + (-4.5 - bx - 1.7) * u, by + 1.8 + 0.8 * u * (1 - u))
+                    r = 0.35 * V.u
+                    c.create_oval(px - r, py - r, px + r, py + r, fill="#7FC8F2", outline="")
+        # Reinigungskräfte am Seil (vom Turm herab)
+        if 3.5 <= wt < 17.5:
+            down = smooth((wt - 3.5) / 2.5) * (1 - smooth((wt - 15.5) / 2.0))
+            for j in range(5):
+                y = top - 1 - (top - base - 12) * (0.12 + 0.17 * j) * down
+                x = 6.2 + 0.25 * math.sin(wt * 2 + j)
+                anchor = min(top + 6, TOWER_TOP)
+                fline(c, [V.p(6.4, anchor), V.p(x, y + 2.2)], "#E53E3E", 0.12 * V.u)
+                px, py = V.p(x, y)
+                draw_cleaner(c, px, py, h, 30 + j, wt, working, False, -1, 0.1)
+        # Reinigungskräfte am Boden
+        for k in range(7):
+            home = WASH_VANS[k % 3] + 2 + drive
+            work = -11 + 3.4 * k
+            go_in = smooth((wt - 2.5 - 0.15 * k) / 2.0)
+            go_out = smooth((wt - 16 - 0.15 * k) / 2.0)
+            if wt < 2.0 or wt > 19.5:
+                continue
+            x = work + (home - work) * go_out if go_out > 0 else home + (work - home) * go_in
+            walking = 0 < go_in < 1 or 0 < go_out < 1
+            px, py = V.p(x, 0)
+            py += (0.8 + 0.8 * (k % 2)) * V.u
+            draw_cleaner(c, px, py, h, k, wt, working and not walking, walking, 1 if work < 0 else -1, 0.7)
 
     # --- Zeichnen ---
     def draw(self, c, w, h):
@@ -6140,6 +6365,13 @@ class RocketScreen(Screen):
                     st["crew_arm"] = CATCH_BASE + HATCH_Y - 0.6
         if earth(st["body"]) and st["arm"] is None:
             st["arm"] = (MOUNT_H + BOOSTER_PIN + 14, 62.0)
+        st["base"] = st["top"] = None                                        # Rakete von unten bis oben (zum Putzen)
+        if st["stack"]:
+            st["base"] = st["booster"][1]
+            st["top"] = st["base"] + BOOSTER_H + SHIP_H
+        elif st["ship"]:
+            st["base"] = st["ship"][1]
+            st["top"] = st["base"] + SHIP_H
         return st
 
     def view(self, x1, y1, x2, y2, st):
@@ -6157,6 +6389,16 @@ class RocketScreen(Screen):
                 uz = min(W / 52, 0.85 * H / 40)
                 fx, fy, ax, ay = 14.0, 0.0, x1 + 0.42 * W, y1 + 0.9 * H
             V = View(V.ax + (ax - V.ax) * z, V.ay + (ay - V.ay) * z, u + (uz - u) * z,
+                     V.fx + (fx - V.fx) * z, V.fy + (fy - V.fy) * z)
+        wt = self.wash_t()
+        if wt is not None and st["top"] is not None:
+            # beim Putzen nah heran, langsam an der Rakete hinauf und wieder hinunter, zum Glitzern ganz heraus
+            z = smooth(wt / 1.5) * (1 - smooth((wt - 15.5) / 1.5))
+            pan = smooth((wt - 5) / 3) * (1 - smooth((wt - 11.5) / 3))
+            uz = min(0.85 * H / 72, W / 105)
+            fx, fy = -24.0, max(0.0, st["top"] - 0.8 * H / uz) * pan
+            ax, ay = x1 + 0.56 * W, y1 + 0.92 * H
+            V = View(V.ax + (ax - V.ax) * z, V.ay + (ay - V.ay) * z, V.u + (uz - V.u) * z,
                      V.fx + (fx - V.fx) * z, V.fy + (fy - V.fy) * z)
         return V
 
@@ -6267,6 +6509,8 @@ class RocketScreen(Screen):
                     fpoly(c, F.pts([(-4.5, -1), (-4.5 - L, 6), (-4.5 - L * 1.2, 25), (-4.5 - L, 46), (-4.5, 50)]), col)
             door = 1.0 if self.door else 0.0
             draw_ship(c, F, fl, tt, door, legs)
+        self.draw_rocket_dirt(c, V, st)
+        if st["ship"]:
             if self.door and self.door["mode"] == "surface":
                 self.draw_surface_crew(c, V, body)
         if st["dust"] > 0:
@@ -6281,6 +6525,7 @@ class RocketScreen(Screen):
             draw_tower(c, V, "front", arm_h, arm_open, st["crew_arm"])
             if self.door and self.door["mode"] == "tower":
                 self.draw_tower_crew(c, V, st["crew_arm"])
+            self.draw_wash_crew(c, V, st)
         if "nieselregen" in body.get("features", []):
             for i in range(70):
                 x = x1 + (full_x2 - x1) * ((rnd(i, 561) + tt * 0.05) % 1)
@@ -6656,7 +6901,8 @@ class RocketScreen(Screen):
         buttons = [(go_label, self.go, self.phase in ("pad", "cruise"), "#F7D117", PANEL, 30),
                    ("Ansage", self.announce, True, "#3D8BD4", "white", 17),
                    ("R", self.return_flight, self.phase == "arrived", "#8E6BBF", "white", 30),
-                   ("Ö", self.toggle_open, ground, "#2BA59B", "white", 30)]
+                   ("Ö", self.toggle_open, ground and not self.wash, "#2BA59B", "white", 30),
+                   ("W", self.wash_rocket, self.at_earth() and not self.door and not self.wash, "#3D8BD4", "white", 30)]
         bgap = 12 * s
         bsize = min(84 * s, (pw - (len(buttons) - 1) * bgap) / len(buttons))
         by2 = h - 50 * s
@@ -6669,7 +6915,9 @@ class RocketScreen(Screen):
             if enabled:
                 app.hit(bx1, btn_y, bx1 + bsize, btn_y + bsize, cb)
             bx1 += bsize + bgap
-        if self.phase == "pad":
+        if self.wash:
+            label, cb, on = "Die Putzkolonne putzt …", None, False
+        elif self.phase == "pad":
             label, cb, on = ("🚀  Countdown starten" if not self.in_orbit() else "🚀  Triebwerke zünden"), self.go, True
         elif self.phase == "arrived":
             label, cb, on = ("⟲  Rückflug zur Erde" if self.direction == 0 else f"🚀  Nochmal {dest['to']}",
@@ -6694,10 +6942,14 @@ class RocketScreen(Screen):
                     "cruise": "Flug durchs All – ▼ fliegt schneller",
                     "landing": "Landeanflug" if tg["land"] else "Einschwenken in die Umlaufbahn",
                     "arrived": f"Willkommen {tg['at']}!" if tg["land"] else f"In der Umlaufbahn um den {tg['name']}"}[self.phase]
-            if self.door:
+            if self.wash:
+                text = rocket_wash_phase(self.wash_t())[0]
+            elif self.door:
                 text = "Luke offen – Ö schließt sie"
             elif self.phase == "arrived":
                 text += " V: Wissenswertes"
+            if self.at_earth() and not self.wash and not self.door and not self.clean:
+                text += " · W: Putzkolonne"
         box_y1, box_y2 = y + 30 * s, btn_y - 14 * s
         if box_y2 - box_y1 >= 40 * s:
             round_rect(c, ix, box_y1, ix + pw, box_y2, 14 * s, fill="#11181F", outline="#3A4A5C", width=2 * s)

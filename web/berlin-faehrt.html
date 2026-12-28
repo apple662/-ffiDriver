@@ -809,7 +809,8 @@ const HELP_SECTIONS = [
   ["Rakete", "#3B2F7A", [[["Enter"], "Countdown, im All schneller"],
                          [["Ö"], "Astronauten raus und rein"],
                          [["V"], "Wissenswertes zum Ziel"],
-                         [["R"], "Rückflug zur Erde"]]],
+                         [["R"], "Rückflug zur Erde"],
+                         [["W"], "Putzkolonne (auf der Erde)"]]],
   ["Überall", "#5A5A5A", [[["Esc"], "Einen Schritt zurück"],
                           [["F11"], "Vollbild"],
                           [["F10"], "Eltern: Startbahnhof"]]],
@@ -5326,6 +5327,59 @@ function drawAstronaut(c, x, yf, h, phase = 0, walking = false, flip = false) {
 
 /** Raketenflug: Startrampe mit Fangturm, Countdown, Start, Stufentrennung, Booster wird aufgefangen,
  *  Flug durchs All und Landung (bzw. Umlaufbahn um einen Gasplaneten). */
+const ROCKET_WASH = [["Die Putzkolonne rückt an!", 3.5], ["Hebebühnen hoch, Seile runter!", 2.0], ["Einschäumen", 3.5],
+  ["Schrubben", 4.0], ["Abspülen", 2.5], ["Blitzblank!", 3.0], ["Die Putzkolonne fährt ab", 2.5]];
+const ROCKET_WASH_T = ROCKET_WASH.reduce((a, [, d]) => a + d, 0);
+const WASH_LIFTS = [-16, -24, -32, -40];       // Hebebühnen-Wagen links neben der Rakete
+const WASH_VANS = [-56, -68, -82];             // Busse der Putzkolonne und der Schaumwagen
+const CLEANER_LOOK = { shirt: "#F2B233", pants: "#2B6CB0", size: 1.0, hat: true };
+
+/** [Name, Fortschritt 0…1, Index] der Raketenwäsche zur Zeit t. */
+function rocketWashPhase(t) {
+  let start = 0;
+  for (let i = 0; i < ROCKET_WASH.length; i++) {
+    const [name, d] = ROCKET_WASH[i];
+    if (t < start + d) return [name, (t - start) / d, i];
+    start += d;
+  }
+  return [ROCKET_WASH[ROCKET_WASH.length - 1][0], 1, ROCKET_WASH.length - 1];
+}
+
+function cleanerLook(i) {
+  return { ...CLEANER_LOOK, skin: SKIN[Math.floor(rnd(i, 901) * SKIN.length) % SKIN.length], hair: HAIR[Math.floor(rnd(i, 902) * HAIR.length) % HAIR.length] };
+}
+
+/** Reinigungskraft in gelber Weste mit langer Bürste; side: Richtung der Bürste, reach: Bürste nach oben. */
+function drawCleaner(c, x, yf, h, i, t, scrub = true, walking = false, side = -1, reach = 0) {
+  drawPerson(c, x, yf, h, cleanerLook(i), walking ? "walk" : "stand", t * 9 + i);
+  const hx = x + side * 0.16 * h, hy = yf - 0.62 * h;
+  const wob = scrub ? Math.sin(t * 11 + i * 1.3) * 0.12 * h : 0;
+  const bx = hx + side * (0.55 - 0.3 * reach) * h, by = hy - (0.35 + 0.9 * reach) * h + wob;
+  c.line([[hx, hy], [bx, by]], { fill: "#8B5A2B", width: Math.max(1, 0.05 * h) });
+  c.oval(bx - 0.1 * h, by - 0.1 * h, bx + 0.1 * h, by + 0.1 * h, { fill: "#3D8BD4", outline: "#2B6CB0" });
+}
+
+/** Bus der Putzkolonne bzw. Schaumwagen; Fahrtrichtung rechts. */
+function drawWashVan(c, V, x, kind) {
+  if (kind === "tank") {
+    fpoly(c, [V.p(x - 5, 1.2), V.p(x + 2.5, 1.2), V.p(x + 2.5, 4.6), V.p(x - 5, 4.6)], "#FFFFFF");
+    c.oval(V.x(x - 5.4), V.y(4.9), V.x(x + 2.9), V.y(1.0), { fill: "#7FC8F2", outline: "#3D8BD4", width: Math.max(1, 0.2 * V.u) });
+  } else {
+    fpoly(c, [V.p(x - 5, 1.2), V.p(x + 2.5, 1.2), V.p(x + 2.5, 4.4), V.p(x - 5, 4.4)], "#F2B233");
+    for (let k = 0; k < 3; k++) {
+      const [bx, by] = V.p(x - 3.8 + k * 1.6, 3.0), r = (0.45 + 0.15 * k) * V.u;
+      c.oval(bx - r, by - r, bx + r, by + r, { fill: "#FFFFFF", outline: "#7FB2D0" });
+    }
+  }
+  fpoly(c, [V.p(x + 2.5, 1.2), V.p(x + 5, 1.2), V.p(x + 5, 3.4), V.p(x + 4, 4.4), V.p(x + 2.5, 4.4)], "#E6E9EC");
+  fpoly(c, [V.p(x + 3.2, 2.8), V.p(x + 4.6, 2.8), V.p(x + 4.0, 3.9), V.p(x + 3.2, 3.9)], "#2B3A4A");
+  for (const wx of [x - 3.2, x + 3.4]) {
+    const [cx, cy] = V.p(wx, 0.7), r = 0.75 * V.u;
+    c.oval(cx - r, cy - r, cx + r, cy + r, { fill: "#2B2B2B" });
+  }
+}
+
+
 class RocketScreen extends Screen {
   constructor(app, index, direction = 0, linesScreen = null) {
     super(app);
@@ -5336,6 +5390,8 @@ class RocketScreen extends Screen {
     this.dest = app.data.space.targets[index];
     this.home = app.data.space.home;
     this.direction = direction;
+    this.clean = false;        // nach dem Putzen glänzt die Rakete, nach dem nächsten Start ist sie wieder schmutzig
+    this.wash = null;          // Putzkolonne bei der Arbeit (Taste W)
     this.startPad();
   }
 
@@ -5388,7 +5444,8 @@ class RocketScreen extends Screen {
   /** ▼ / Leertaste: Countdown starten; im All schneller fliegen. */
   go() {
     const app = this.app;
-    if (this.door) this.say("Erst die Luke schließen: Taste Ö", 2);
+    if (this.wash) this.say("Erst fertig putzen!", 2);
+    else if (this.door) this.say("Erst die Luke schließen: Taste Ö", 2);
     else if (this.phase === "pad") {
       if (this.crewOut) this.say("Erst müssen alle Astronauten zurück an Bord: Taste Ö", 2.5);
       else {
@@ -5417,7 +5474,8 @@ class RocketScreen extends Screen {
   /** Taste Ö: Luke auf – Astronauten steigen ein und aus, gehen auf dem Boden spazieren oder ins All. */
   toggleOpen() {
     const app = this.app, tn = now();
-    if (!this.onGround()) this.say("Während des Flugs bleibt die Luke zu!", 2);
+    if (this.wash) this.say("Während die Putzkolonne putzt, bleibt die Luke zu!", 2);
+    else if (!this.onGround()) this.say("Während des Flugs bleibt die Luke zu!", 2);
     else if (this.door) {
       const d = this.door;
       if (d.closing !== null) return;
@@ -5454,7 +5512,8 @@ class RocketScreen extends Screen {
   announce() {
     const tg = this.target, name = tg.name, ph = this.phase;
     let text, show;
-    if (ph === "pad") {
+    if (this.wash) text = show = "Die Putzkolonne putzt die Rakete von oben bis unten blitzeblank!";
+    else if (ph === "pad") {
       text = this.stack()
         ? `Willkommen an Bord von Starship! Heute fliegen wir ${tg.to}, ${tg.kind}. Die Reise dauert etwa ${travelText(this.dest.days)}. ` +
           "Unten schiebt der Booster Super Heavy mit 33 Triebwerken, oben sitzt das Raumschiff Starship. Bitte anschnallen!"
@@ -5503,6 +5562,11 @@ class RocketScreen extends Screen {
       this.app.animate();
       return;
     }
+    if (this.wash) {
+      this.say("Erst fertig putzen!", 2);
+      this.app.animate();
+      return;
+    }
     if (this.door || this.crewOut) {
       this.say("Erst müssen alle Astronauten an Bord: Taste Ö", 2.5);
       this.app.animate();
@@ -5527,10 +5591,26 @@ class RocketScreen extends Screen {
     else if (KEYS_BACK.has(k)) this.back();
     else if (ch === "v") this.announce();
     else if (ch === "r") this.returnFlight();
+    else if (ch === "w") this.washRocket();
   }
 
   tick() {
     const tn = now(), t = this.t;
+    if (this.wash) {
+      const wt = this.washT(), name = rocketWashPhase(wt)[0];
+      if (name !== this.wash.said) {
+        this.wash.said = name;
+        this.say(name.endsWith("!") ? name : name + " …", 3);
+        if (name === "Die Putzkolonne rückt an!") this.app.sound.speak("Die Putzkolonne rückt an und putzt die Rakete blitzeblank!");
+        else if (name === "Blitzblank!") this.app.sound.speak("Blitzblank! Die Rakete glänzt wie neu.");
+      }
+      if (wt >= ROCKET_WASH_T) {
+        this.wash = null;
+        this.clean = true;
+        this.say("Blitzblank! Die Rakete glänzt wie neu.", 3);
+      }
+      return true;
+    }
     const z = this.zoomTarget();
     if (Math.abs(this.zoomF - z) > 1e-3) this.zoomF += Math.max(-0.06, Math.min(0.06, z - this.zoomF));
     const d = this.door;
@@ -5543,6 +5623,7 @@ class RocketScreen extends Screen {
     }
     if (this.phase === "countdown" && t >= this.countLen()) {
       this.setPhase("launch");
+      this.clean = false;
       this.app.sound.play("jet");
       this.say(this.stack() ? "Abheben!" : "Zündung – wir starten!", 2.5);
     } else if (this.phase === "launch" && t >= this.launchLen()) {
@@ -5583,6 +5664,130 @@ class RocketScreen extends Screen {
     const body = this.phase === "arrived" ? this.target : this.origin;
     const anim = (body.features || []).some(f => ["staubteufel", "ausbruch", "geysir", "nieselregen"].includes(f)) || this.inOrbit();
     return anim || tn < this.message[1] || Math.abs(this.zoomF - z) > 1e-3;
+  }
+
+  // --- Putzkolonne (Taste W, am Weltraumbahnhof) ---
+  washT() { return this.wash ? now() - this.wash.t0 : null; }
+
+  /** Taste W: Am Weltraumbahnhof rückt die Putzkolonne an und putzt die Rakete blitzeblank. */
+  washRocket() {
+    if (this.wash) this.say("Die Putzkolonne ist schon bei der Arbeit!", 2);
+    else if (!this.atEarth()) this.say("Die Putzkolonne gibt es nur am Weltraumbahnhof auf der Erde.", 2.5);
+    else if (this.door) this.say("Erst die Luke schließen: Taste Ö", 2);
+    else {
+      this.wash = { t0: now(), said: null };
+      this.app.sound.play("bus");
+    }
+    this.app.animate();
+  }
+
+  /** Stelle auf der Rakete (für Schmutz, Schaum und Glitzern), in Weltkoordinaten. */
+  washSpot(i, salt, base, top) {
+    const y = base + 2 + (top - base - 6) * rnd(i, salt);
+    let half = 4.2;
+    if (y > top - 16) half = 0.9 * noseR(34 + (y - (top - 16)));
+    return [(-1 + 2 * rnd(i, salt + 1)) * half, y];
+  }
+
+  /** Schmutz und Ruß auf der Rakete, beim Waschen Schaum. */
+  drawRocketDirt(c, V, st) {
+    const base = st.base, top = st.top;
+    if (base === null || !["pad", "countdown", "arrived"].includes(this.phase)) return;
+    const wt = this.washT();
+    const [, f, step] = wt !== null ? rocketWashPhase(wt) : ["", 0, -1];
+    if (!this.clean) {
+      const gone = step < 3 ? 0 : step === 3 ? f : 1;
+      for (let i = 0; i < 40; i++) {
+        if (rnd(i, 913) < gone) continue;
+        const [x, y] = this.washSpot(i, 911, base, top), r = (0.6 + 0.9 * rnd(i, 914)) * V.u, [px, py] = V.p(x, y);
+        c.oval(px - r, py - r * 0.8, px + r, py + r * 0.8, { fill: "#6B5A48" });
+      }
+      for (let k = 0; k < 10; k++) {                                         // Ruß über den Triebwerken
+        if (rnd(k, 915) < gone) continue;
+        const [px, py] = V.p(-3.6 + 0.8 * k, base + 1.5 + 2.5 * rnd(k, 916)), r = (1.0 + 0.8 * rnd(k, 917)) * V.u;
+        c.oval(px - r, py - r, px + r, py + r, { fill: "#3A332C" });
+      }
+    }
+    const amount = step === 2 ? f : step === 3 ? 1 : step === 4 ? 1 - f : 0;
+    for (let i = 0; i < 80; i++) {
+      if (rnd(i, 923) >= amount) continue;
+      const [x, y] = this.washSpot(i, 921, base, top), r = (1.1 + 1.3 * rnd(i, 924)) * V.u, [px, py] = V.p(x, y);
+      c.oval(px - r, py - r, px + r, py + r, { fill: "#FBFDFF", outline: "#D8E6F2" });
+    }
+    if (step === 5) {                                                        // Glitzern
+      for (let i = 0; i < 22; i++) {
+        const [x, y] = this.washSpot(i, 931, base, top), [px, py] = V.p(x, y);
+        const r = (1.2 + 1.8 * Math.abs(Math.sin(wt * 6 + i))) * V.u;
+        fpoly(c, [[px, py - r], [px + r * 0.25, py - r * 0.25], [px + r, py], [px + r * 0.25, py + r * 0.25],
+          [px, py + r], [px - r * 0.25, py + r * 0.25], [px - r, py], [px - r * 0.25, py - r * 0.25]], "#FFE27A");
+      }
+    }
+  }
+
+  /** Putzkolonne: Busse, Hebebühnen, Reinigungskräfte am Seil und am Boden. */
+  drawWashCrew(c, V, st) {
+    const wt = this.washT();
+    if (wt === null || st.base === null) return;
+    const base = st.base, top = st.top;
+    const [, , step] = rocketWashPhase(wt);
+    const working = step >= 2 && step <= 4;
+    const drive = -150 * (1 - smooth(wt / 3.5)) - 150 * smooth((wt - 18.5) / 2.5);
+    const h = 3.2 * V.u;
+    WASH_VANS.forEach((x, k) => drawWashVan(c, V, x + drive, k === 2 ? "tank" : "van"));
+    if (step === 2) {                                                        // Schaumkanone
+      const sx = WASH_VANS[2] + drive + 1, sy = 5.0;
+      for (let i = 0; i < 40; i++) {
+        const u = (rnd(i, 941) + wt * 0.8) % 1, ty = base + (top - base) * (0.1 + 0.5 * rnd(i, 942));
+        const [qx, qy] = V.p(sx + (-5 - sx) * u, sy + (ty - sy) * u + 25 * u * (1 - u)), r = (0.6 + 0.8 * rnd(i, 943)) * V.u;
+        c.oval(qx - r, qy - r, qx + r, qy + r, { fill: "#FBFDFF", outline: "#D8E6F2" });
+      }
+    }
+    const e = smooth((wt - 3.5) / 2.0) * (1 - smooth((wt - 15.5) / 2.0));   // Hebebühnen
+    WASH_LIFTS.forEach((tx, i) => {
+      const x = tx + drive, hi = base + (top - base) * (0.1 + 0.22 * i);
+      const bx = x + 1.5 + (-7.6 - x - 1.5) * e, by = 4.6 + (hi - 4.6) * e;
+      fline(c, [V.p(x - 1, 3.6), V.p(bx - 0.4, by)], "#F2B233", 0.9 * V.u);
+      fline(c, [V.p(x - 1, 3.6), V.p(bx - 0.4, by)], "#C98A12", 0.3 * V.u);
+      fpoly(c, [V.p(x - 4, 1.2), V.p(x + 2.4, 1.2), V.p(x + 2.4, 3.6), V.p(x - 4, 3.6)], "#E05A2B");
+      fpoly(c, [V.p(x + 2.4, 1.2), V.p(x + 4.6, 1.2), V.p(x + 4.6, 3.2), V.p(x + 3.6, 4.2), V.p(x + 2.4, 4.2)], "#E6E9EC");
+      fpoly(c, [V.p(x + 3.0, 2.7), V.p(x + 4.3, 2.7), V.p(x + 3.7, 3.7), V.p(x + 3.0, 3.7)], "#2B3A4A");
+      for (const wx of [x - 2.8, x + 3.2]) {
+        const [cx, cy] = V.p(wx, 0.7);
+        c.oval(cx - 0.75 * V.u, cy - 0.75 * V.u, cx + 0.75 * V.u, cy + 0.75 * V.u, { fill: "#2B2B2B" });
+      }
+      fpoly(c, [V.p(bx - 1.7, by - 0.2), V.p(bx + 1.7, by - 0.2), V.p(bx + 1.7, by + 0.2), V.p(bx - 1.7, by + 0.2)], "#C46A1E");
+      for (let k = 0; k < 2; k++) {
+        const [px, py] = V.p(bx - 0.75 + 1.5 * k, by + 0.2);
+        drawCleaner(c, px, py, h, 10 + 2 * i + k, wt, working, false, 1, 0.25 + 0.3 * k);
+      }
+      fpoly(c, [V.p(bx - 1.7, by + 0.2), V.p(bx + 1.7, by + 0.2), V.p(bx + 1.7, by + 1.2), V.p(bx - 1.7, by + 1.2)], "#F28C28",
+        "#C46A1E", Math.max(1, 0.15 * V.u));
+      if (step === 4) {                                                      // Wasserstrahl
+        for (let d = 0; d < 10; d++) {
+          const u = (d / 10 + wt * 1.5) % 1, [px, py] = V.p(bx + 1.7 + (-4.5 - bx - 1.7) * u, by + 1.8 + 0.8 * u * (1 - u)), r = 0.35 * V.u;
+          c.oval(px - r, py - r, px + r, py + r, { fill: "#7FC8F2" });
+        }
+      }
+    });
+    if (wt >= 3.5 && wt < 17.5) {                                            // Reinigungskräfte am Seil
+      const down = smooth((wt - 3.5) / 2.5) * (1 - smooth((wt - 15.5) / 2.0));
+      for (let j = 0; j < 5; j++) {
+        const y = top - 1 - (top - base - 12) * (0.12 + 0.17 * j) * down, x = 6.2 + 0.25 * Math.sin(wt * 2 + j);
+        const anchor = Math.min(top + 6, TOWER_TOP);
+        fline(c, [V.p(6.4, anchor), V.p(x, y + 2.2)], "#E53E3E", 0.12 * V.u);
+        const [px, py] = V.p(x, y);
+        drawCleaner(c, px, py, h, 30 + j, wt, working, false, -1, 0.1);
+      }
+    }
+    if (wt < 2.0 || wt > 19.5) return;
+    for (let k = 0; k < 7; k++) {                                            // Reinigungskräfte am Boden
+      const home = WASH_VANS[k % 3] + 2 + drive, work = -11 + 3.4 * k;
+      const goIn = smooth((wt - 2.5 - 0.15 * k) / 2.0), goOut = smooth((wt - 16 - 0.15 * k) / 2.0);
+      const x = goOut > 0 ? work + (home - work) * goOut : home + (work - home) * goIn;
+      const walking = (goIn > 0 && goIn < 1) || (goOut > 0 && goOut < 1);
+      const [px, py0] = V.p(x, 0), py = py0 + (0.8 + 0.8 * (k % 2)) * V.u;
+      drawCleaner(c, px, py, h, k, wt, working && !walking, walking, work < 0 ? 1 : -1, 0.7);
+    }
   }
 
   // --- Zeichnen ---
@@ -5702,6 +5907,9 @@ class RocketScreen extends Screen {
       }
     }
     if (earth(st.body) && st.arm === null) st.arm = [MOUNT_H + BOOSTER_PIN + 14, 62];
+    st.base = st.top = null;                                                 // Rakete von unten bis oben (zum Putzen)
+    if (st.stack) { st.base = st.booster[1]; st.top = st.base + BOOSTER_H + SHIP_H; }
+    else if (st.ship) { st.base = st.ship[1]; st.top = st.base + SHIP_H; }
     return st;
   }
 
@@ -5721,6 +5929,15 @@ class RocketScreen extends Screen {
         [fx, fy, ax, ay] = [14, 0, x1 + 0.42 * W, y1 + 0.9 * H];
       }
       V = new View(V.ax + (ax - V.ax) * z, V.ay + (ay - V.ay) * z, u + (uz - u) * z, V.fx + (fx - V.fx) * z, V.fy + (fy - V.fy) * z);
+    }
+    const wt = this.washT();
+    if (wt !== null && st.top !== null) {
+      // beim Putzen nah heran, langsam an der Rakete hinauf und wieder hinunter, zum Glitzern ganz heraus
+      const z = smooth(wt / 1.5) * (1 - smooth((wt - 15.5) / 1.5));
+      const pan = smooth((wt - 5) / 3) * (1 - smooth((wt - 11.5) / 3));
+      const uz = Math.min(0.85 * H / 72, W / 105);
+      const fx = -24, fy = Math.max(0, st.top - 0.8 * H / uz) * pan, ax = x1 + 0.56 * W, ay = y1 + 0.92 * H;
+      V = new View(V.ax + (ax - V.ax) * z, V.ay + (ay - V.ay) * z, V.u + (uz - V.u) * z, V.fx + (fx - V.fx) * z, V.fy + (fy - V.fy) * z);
     }
     return V;
   }
@@ -5814,8 +6031,9 @@ class RocketScreen extends Screen {
       }
       const door = this.door ? 1 : 0;
       drawShip(c, F, fl, tt, door, legs);
-      if (this.door && this.door.mode === "surface") this.drawSurfaceCrew(c, V, body);
     }
+    this.drawRocketDirt(c, V, st);
+    if (st.ship && this.door && this.door.mode === "surface") this.drawSurfaceCrew(c, V, body);
     if (st.dust > 0) {
       for (let i = 0; i < 22; i++) {
         const side = i % 2 ? 1 : -1, d = (6 + 34 * rnd(i, 551)) * st.dust, r = (3 + 5 * rnd(i, 552)) * V.u * st.dust;
@@ -5826,6 +6044,7 @@ class RocketScreen extends Screen {
     if (earthy) {                                    // Turm steht auch, wenn der Boden aus dem Bild ist
       drawTower(c, V, "front", st.arm[0], st.arm[1], st.crewArm);
       if (this.door && this.door.mode === "tower") this.drawTowerCrew(c, V, st.crewArm);
+      this.drawWashCrew(c, V, st);
     }
     if (feats.includes("nieselregen")) {
       for (let i = 0; i < 70; i++) {
@@ -6146,7 +6365,8 @@ class RocketScreen extends Screen {
     const buttons = [[this.phase === "cruise" ? "▶▶" : "▼", () => this.go(), this.phase === "pad" || this.phase === "cruise", "#F7D117", PANEL, 30],
       ["Ansage", () => this.announce(), true, "#3D8BD4", "white", 17],
       ["R", () => this.returnFlight(), this.phase === "arrived", "#8E6BBF", "white", 30],
-      ["Ö", () => this.toggleOpen(), ground, "#2BA59B", "white", 30]];
+      ["Ö", () => this.toggleOpen(), ground && !this.wash, "#2BA59B", "white", 30],
+      ["W", () => this.washRocket(), this.atEarth() && !this.door && !this.wash, "#3D8BD4", "white", 30]];
     const bgap = 12 * s, bsize = Math.min(84 * s, (pw - (buttons.length - 1) * bgap) / buttons.length);
     const by2 = h - 50 * s, btnY = by2 - bsize - 76 * s;
     let bx1 = (px1 + px2) / 2 - (buttons.length * bsize + (buttons.length - 1) * bgap) / 2;
@@ -6157,7 +6377,8 @@ class RocketScreen extends Screen {
       bx1 += bsize + bgap;
     }
     let label, cb = null;
-    if (this.phase === "pad") [label, cb] = [this.inOrbit() ? "🚀  Triebwerke zünden" : "🚀  Countdown starten", () => this.go()];
+    if (this.wash) label = "Die Putzkolonne putzt …";
+    else if (this.phase === "pad") [label, cb] = [this.inOrbit() ? "🚀  Triebwerke zünden" : "🚀  Countdown starten", () => this.go()];
     else if (this.phase === "arrived") [label, cb] = [this.direction === 0 ? "⟲  Rückflug zur Erde" : `🚀  Nochmal ${dest.to}`, () => this.returnFlight()];
     else label = "Guten Flug!";
     const rbw = px2 - px1 - 48 * s, rbh = 56 * s, rby = by2 - rbh;
@@ -6173,8 +6394,10 @@ class RocketScreen extends Screen {
         landing: tg.land ? "Landeanflug" : "Einschwenken in die Umlaufbahn",
         arrived: tg.land ? `Willkommen ${tg.at}!` : `In der Umlaufbahn um den ${tg.name}`,
       }[this.phase];
-      if (this.door) text = "Luke offen – Ö schließt sie";
+      if (this.wash) text = rocketWashPhase(this.washT())[0];
+      else if (this.door) text = "Luke offen – Ö schließt sie";
       else if (this.phase === "arrived") text += " V: Wissenswertes";
+      if (this.atEarth() && !this.wash && !this.door && !this.clean) text += " · W: Putzkolonne";
     }
     const boxY1 = y + 30 * s, boxY2 = btnY - 14 * s;
     if (boxY2 - boxY1 >= 40 * s) {
