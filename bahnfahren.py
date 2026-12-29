@@ -1069,6 +1069,7 @@ HELP_SECTIONS = [
                                         (["T"], "Durchsage, Schiffshorn"),
                                         (["R"], "Rückflug, Reise noch einmal"),
                                         (["H"], "Hangar (Flugzeug)"),
+                                        (["G"], "Wetter (Flugzeug)"),
                                         (["W"], "Im Hangar waschen")]),
     ("Rakete", "#3B2F7A", [(["Enter"], "Countdown, im All schneller"),
                            (["Ö"], "Astronauten raus und rein"),
@@ -3658,14 +3659,19 @@ def draw_weather(ride, c, app, x1, y1, x2, y2, now=None):
     """Regen oder Schnee vor der Scheibe (über der ganzen Landschaft im Fenster)."""
     if not outdoors(ride):
         return
-    s = app.s
+    draw_precipitation(c, app.s, ride.weather, x1, y1, x2, y2, ride.speed, now)
+
+
+def draw_precipitation(c, s, w, x1, y1, x2, y2, speed, now=None):
+    """Regen oder Schnee im Rechteck; speed (0 … 1) neigt die Tropfen."""
     now = time.monotonic() if now is None else now
     W, H = x2 - x1, y2 - y1
-    w = ride.weather
+    if H <= 0:
+        return
     if w in ("regen", "gewitter"):
         storm = w == "gewitter"
         n, L = (130 if storm else 80), H * (0.06 if storm else 0.045)
-        slant = (0.15 + 0.35 * ride.speed) * (1.5 if storm else 1.0)
+        slant = (0.15 + 0.35 * speed) * (1.5 if storm else 1.0)
         for i in range(n):
             fall = H * (1.3 + 0.7 * rnd(i, 301))
             y = y1 + (rnd(i, 302) * (H + L) + now * fall) % (H + L)
@@ -3674,7 +3680,7 @@ def draw_weather(ride, c, app, x1, y1, x2, y2, now=None):
     elif w == "schnee":
         for i in range(120):
             r = (1.6 + 2.6 * rnd(i, 311)) * s
-            fall = H * (0.12 + 0.14 * rnd(i, 312)) * (1 + 0.8 * ride.speed)
+            fall = H * (0.12 + 0.14 * rnd(i, 312)) * (1 + 0.8 * speed)
             y = y1 + (rnd(i, 313) * (H + 2 * r) + now * fall) % (H + 2 * r) - r
             x = x1 + (rnd(i, 314) * W + 18 * s * math.sin(now * (0.8 + rnd(i, 315)) + i)) % W
             c.create_oval(x - r, y - r, x + r, y + r, fill="white", outline="")
@@ -4303,6 +4309,21 @@ def takeoff_x(t):
     return 0.16 * t * t if t < tr else 0.16 * tr * tr + FLY_V * (t - tr)
 
 
+FLIGHT_WEATHER_TEXT = {"klar": "", "sonne": "In {name} scheint die Sonne.", "regen": "In {name} regnet es.",
+                       "gewitter": "In {name} gibt es ein Gewitter – es kann ein bisschen wackeln.",
+                       "schnee": "In {name} schneit es.", "regenbogen": "In {name} gibt es sogar einen Regenbogen."}
+FLIGHT_WEATHER_HERE = {"klar": "", "sonne": "Die Sonne scheint!", "regen": "Es regnet – Regenschirm nicht vergessen!",
+                       "gewitter": "Es gewittert!", "schnee": "Es schneit!", "regenbogen": "Schau mal, ein Regenbogen!"}
+
+
+def flight_weather(place, today, rng=random):
+    """Wetter an einem Flughafen auslosen; in warmen Ländern schneit es nicht."""
+    weather = rng.choices(WEATHERS, weights=weather_weights(today.month))[0]
+    if weather == "schnee" and abs(place.get("lat", 52)) < 35:
+        weather = "regen"
+    return weather
+
+
 def flight_state(phase, t):
     """(Weg, Höhe, Neigung in Grad, Tempo) – Weg in Fensterbreiten, Höhe in Bildhöhen."""
     if phase == "takeoff":
@@ -4559,6 +4580,8 @@ class FlightScreen(Screen):
         self.flight = app.data["flights"]["flights"][index]
         self.home = app.data["flights"]["home"]
         self.clean = False      # nach dem Waschen glänzt das Flugzeug, nach dem nächsten Flug ist es wieder schmutzig
+        self.weathers = {}      # Wetter je Flughafen (Taste G wechselt es)
+        self.wx_said = set()    # Wolken-Ansagen, die auf diesem Flug schon kamen
         self.start_gate()
 
     def start_gate(self):
@@ -4567,6 +4590,10 @@ class FlightScreen(Screen):
         self.boost = 0.0
         self.door = None        # offene Flugzeugtür mit Fluggästen auf der Treppe (Taste Ö)
         self.hangar = None      # im Hangar (Taste H), dort auch die Waschanlage (Taste W)
+        self.wx_said = set()
+        for place in (self.origin, self.target):
+            if place["code"] not in self.weathers:
+                self.weathers[place["code"]] = flight_weather(place, self.app.today)
         self.message = (f"Boarding nach {self.target['name']}! Drücke ▼ zum Abflug.", time.monotonic() + 4)
 
     # --- Zustand ---
@@ -4601,6 +4628,28 @@ class FlightScreen(Screen):
         if self.phase != "cruise" or self.flight["hours"] < 8:
             return 0.0
         return 0.85 * math.sin(math.pi * min(1.0, self.t / self.cruise_len())) ** 2
+
+    def wx_place(self):
+        """Wessen Wetter gerade zählt: am Start der Abflughafen, ab dem Reiseflug das Ziel."""
+        return self.origin if self.phase in ("gate", "takeoff") else self.target
+
+    @property
+    def weather(self):
+        return self.weathers.get(self.wx_place()["code"], "klar")
+
+    def change_weather(self):
+        """Taste G: anderes Wetter am Flughafen (im Reiseflug: am Ziel)."""
+        place = self.wx_place()
+        self.weathers[place["code"]] = random.choice([w for w in PHENOMENA if w != self.weather])
+        hint = " – zu sehen bei der Landung" if self.phase == "cruise" else ""
+        self.say(f"Wetter in {place['name']}: {WEATHER_NAMES[self.weather]}{hint}", 2.5)
+        self.app.redraw()
+        self.app.animate()
+
+    def low_weather(self):
+        """Wie stark Regenwetter zu sehen ist: 1 unter den Wolken, 0 darüber."""
+        A = flight_state(self.phase, self.t)[1]
+        return 1 - smooth((A - CLOUDS_A[0]) / (CLOUDS_A[1] - CLOUDS_A[0]))
 
     def at_airport(self):
         """Steht das Flugzeug am BER (dann kann man in Bahn und Bus umsteigen)?"""
@@ -4923,7 +4972,8 @@ class FlightScreen(Screen):
             self.app.animate()
             return
         if self.phase == "gate":
-            text = f"Willkommen an Bord! Flug nach {name}. Flugzeit etwa {hours_text(self.flight['hours'], True)}."
+            text = (f"Willkommen an Bord! Flug nach {name}. Flugzeit etwa {hours_text(self.flight['hours'], True)}. "
+                    + FLIGHT_WEATHER_TEXT[self.weathers[self.target["code"]]].format(name=name)).strip()
             show = f"Flug nach {name}"
         elif self.phase == "takeoff":
             text = show = "Wir starten! Bitte bleiben Sie angeschnallt."
@@ -4933,7 +4983,8 @@ class FlightScreen(Screen):
                     f"Noch etwa {hours_text(max(rest, 1 / 12), True)} bis {name}.")
             show = f"Noch {hours_text(max(rest, 1 / 12))} bis {name}"
         elif self.phase == "landing":
-            text = show = f"Wir landen gleich in {name}. Bitte anschnallen!"
+            show = f"Wir landen gleich in {name}. Bitte anschnallen!"
+            text = (show + " " + FLIGHT_WEATHER_TEXT[self.weather].format(name=name)).strip()
         else:
             text = self.welcome_text()
             show = f"Willkommen in {name}!"
@@ -4944,8 +4995,8 @@ class FlightScreen(Screen):
     def welcome_text(self):
         tg = self.target
         if self.direction == 1:
-            return "Willkommen zurück in Berlin! " + tg["fact"]
-        return f"Willkommen in {tg['name']}! {tg['hello']} {tg['fact']}"
+            return ("Willkommen zurück in Berlin! " + FLIGHT_WEATHER_HERE[self.weather] + " " + tg["fact"]).replace("  ", " ")
+        return f"Willkommen in {tg['name']}! {tg['hello']} {FLIGHT_WEATHER_HERE[self.weather]} {tg['fact']}".replace("  ", " ")
 
     def return_flight(self):
         """Taste R: am Ziel wieder zurück (bzw. in Berlin noch einmal hin)."""
@@ -4987,6 +5038,8 @@ class FlightScreen(Screen):
             self.app.animate()
         elif char in DOOR_KEYS or k == "odiaeresis":
             self.toggle_open()
+        elif ch == "g":
+            self.change_weather()
         elif k in KEYS_NEXT or k in KEYS_OK:
             self.go()
         elif k in KEYS_BACK:
@@ -5022,6 +5075,17 @@ class FlightScreen(Screen):
             if self.door["closing"] is not None and time.monotonic() - self.door["closing"] > 0.85:
                 self.door = None
             return True
+        if self.phase in ("takeoff", "landing"):
+            A = flight_state(self.phase, t)[1]
+            bad = self.weather in PRECIPITATION
+            if self.weather == "gewitter" and CLOUDS_A[0] - 0.3 < A < CLOUDS_A[1] and "wackel" + self.phase not in self.wx_said:
+                self.wx_said.add("wackel" + self.phase)
+                self.say("Turbulenzen! Es wackelt – bitte angeschnallt bleiben!", 3)
+                self.app.sound.speak("Turbulenzen! Bitte angeschnallt bleiben.")
+            elif self.phase == "takeoff" and bad and A > CLOUDS_A[1] + 0.05 and "sonne" not in self.wx_said:
+                self.wx_said.add("sonne")
+                self.say("Über den Wolken scheint immer die Sonne!", 3.5)
+                self.app.sound.speak("Über den Wolken scheint immer die Sonne!")
         if self.phase == "takeoff" and t >= TAKEOFF_T:
             self.set_phase("cruise")
             self.say("Reiseflughöhe erreicht. Gute Reise!", 3)
@@ -5033,7 +5097,8 @@ class FlightScreen(Screen):
             self.clean = False
             self.say(f"Willkommen in {self.target['name']}!", 4)
             self.app.sound.speak(self.welcome_text())
-        return self.phase in ("takeoff", "cruise", "landing") or time.monotonic() < self.message[1]
+        return (self.phase in ("takeoff", "cruise", "landing") or time.monotonic() < self.message[1]
+                or self.weather in PRECIPITATION)
 
     # --- Zeichnen ---
     def draw(self, c, w, h):
@@ -5075,6 +5140,8 @@ class FlightScreen(Screen):
         dest = f"{self.origin['name']} → {self.target['name']}"
         c.create_text(bx + bw + 30 * s, hh / 2, text=fit_text(tf, dest, w - (bx + bw + 60 * s)), anchor="w",
                       font=tf, fill=text_color_for(color))
+        if not (state and state[0] == "drin"):
+            draw_weather_button(self, c, app, w - panel_w - 20 * s, hh + 18 * s)
         self.draw_panel(c, w, h, w - panel_w, hh)
 
     def draw_scene(self, c, x1, y1, x2, y2, full_x2, plane_dx=0.0, hangar=None):
@@ -5091,8 +5158,13 @@ class FlightScreen(Screen):
 
         # Himmel: oben dunkler, in großer Höhe tiefblau, auf langen Flügen nachts
         hi = min(1.0, A / CRUISE_A)
-        top = mix(mix(ground_scene["sky"][0], "#2F6FC4", hi), "#0B1633", night)
-        bottom = mix(mix(ground_scene["sky"][1], "#9CCBF0", hi), "#3B3F6E", night)
+        weather, low = self.weather, self.low_weather()
+        sky0, sky1 = ground_scene["sky"]
+        tint_ = WEATHER_TINT.get(weather)
+        if tint_:                                # unter den Wolken grau, darüber blau
+            sky0, sky1 = (mix(col, tint_[0], tint_[1] * low) for col in (sky0, sky1))
+        top = mix(mix(sky0, "#2F6FC4", hi), "#0B1633", night)
+        bottom = mix(mix(sky1, "#9CCBF0", hi), "#3B3F6E", night)
         bands = 10
         for i in range(bands):
             c.create_rectangle(x1, y1 + H * i / bands, full_x2, y1 + H * (i + 1) / bands + 1,
@@ -5106,9 +5178,17 @@ class FlightScreen(Screen):
             c.create_oval(mx_ - 26 * s, my_ - 26 * s, mx_ + 26 * s, my_ + 26 * s, fill="#F4EFD2", outline="")
             c.create_oval(mx_ - 12 * s, my_ - 30 * s, mx_ + 36 * s, my_ + 18 * s, fill=mix(top, bottom, 0.15),
                           outline="")
-        else:
+        elif not (tint_ and low > 0.5):
             sx, sy = x1 + W * 0.86, y1 + H * 0.14 + cam * H * 0.05
-            c.create_oval(sx - 30 * s, sy - 30 * s, sx + 30 * s, sy + 30 * s, fill="#FFE27A", outline="")
+            if weather == "sonne" and low > 0.5:
+                draw_sun(c, sx, sy, 34 * s, s)
+            else:
+                c.create_oval(sx - 30 * s, sy - 30 * s, sx + 30 * s, sy + 30 * s, fill="#FFE27A", outline="")
+        deck_bottom = gy - CLOUDS_A[0] * H
+        if night < 0.35 and weather == "regenbogen" and deck_bottom < y2:
+            draw_rainbow(c, s, x1, gy - 0.75 * H, x1 + 1.3 * W, gy)
+        if weather == "gewitter" and deck_bottom < gy:
+            draw_lightning(c, s, x1, max(y1, deck_bottom), x2, gy, time.monotonic())
 
         # Boden: weiter Hintergrund mit Wahrzeichen, davor Wiese und Startbahn
         far_y = gy - 0.07 * H
@@ -5132,6 +5212,9 @@ class FlightScreen(Screen):
 
         # Wolken: einzelne Wolken und die Wolkendecke, durch die man beim Steigen fliegt
         cl_top, cl_bottom = mix("#FFFFFF", "#6B7398", night), mix("#E2E9F0", "#4E5679", night)
+        grey = {"regen": 0.35, "schnee": 0.15, "gewitter": 0.6}.get(weather, 0.0)
+        deck_fill = mix(mix("#F4F7FA", "#6E7684", grey * 0.6), "#5D6588", night)
+        cl_under = mix(cl_bottom, "#59606C", grey)
         first = math.floor((X * 0.7 - PLANE_X - 0.4) / 0.3)
         for i in range(first, first + int((full_x2 - x1) / W / 0.3) + 4):
             if rnd(i, 7) < 0.35:
@@ -5140,10 +5223,10 @@ class FlightScreen(Screen):
             cy = gy - ca * H
             if y1 - 0.1 * H < cy < y2 + 0.1 * H:
                 draw_cloud(c, x1 + (PLANE_X + i * 0.3 - X * 0.7) * W, cy, (0.035 + 0.03 * rnd(i, 6)) * H,
-                           cl_top, cl_bottom)
+                           mix(cl_top, "#8A919C", grey * 0.7), cl_under)
         deck_top, deck_bottom = gy - CLOUDS_A[1] * H, gy - CLOUDS_A[0] * H
         if deck_bottom > y1 and deck_top < y2:
-            c.create_rectangle(x1, deck_top, full_x2, deck_bottom, fill=mix("#F4F7FA", "#5D6588", night), outline="")
+            c.create_rectangle(x1, deck_top, full_x2, deck_bottom, fill=deck_fill, outline="")
             r = 0.06 * H
             first = math.floor((X * 0.85) / 0.12) - 2
             for i in range(first, first + int((full_x2 - x1) / W / 0.12) + 4):
@@ -5151,11 +5234,16 @@ class FlightScreen(Screen):
                 c.create_oval(px - r * 1.3, deck_top - r * (0.6 + 0.4 * rnd(i, 9)), px + r * 1.3, deck_top + r * 0.6,
                               fill=cl_top, outline="")
                 c.create_oval(px - r * 1.3, deck_bottom - r * 0.6, px + r * 1.3, deck_bottom + r * (0.5 + 0.4 * rnd(i, 8)),
-                              fill=cl_bottom, outline="")
+                              fill=cl_under, outline="")
 
         # Flugzeug
         length = min(0.36 * W, 0.7 * H)
         py = gy0 - min(A, CAM_LIMIT) * H - 0.121 * length
+        if weather == "gewitter" and A > 0.05 and self.phase in ("takeoff", "landing"):
+            shake = math.exp(-((A - sum(CLOUDS_A) / 2) / 0.45) ** 2)   # in den Gewitterwolken wackelt es
+            tt = time.monotonic()
+            py += shake * 0.025 * length * (math.sin(tt * 17) + 0.6 * math.sin(tt * 29 + 1))
+            pitch += shake * 3.5 * math.sin(tt * 13)
         if A > 1.2:
             # Kondensstreifen hinter den Triebwerken
             trail = mix(bottom, "#FFFFFF", 0.75)
@@ -5168,6 +5256,8 @@ class FlightScreen(Screen):
         if hangar is not None:
             self.draw_hangar_outside(c, x1, gy, H, W, full_x2, hangar, "vorn")
         self.geo = (x1 + PLANE_X * W, py, gy, length, W)
+        if weather in PRECIPITATION:             # Regen und Schnee fallen nur unter den Wolken
+            draw_precipitation(c, s, weather, x1, max(y1, deck_bottom), full_x2, y2, min(1.0, v / FLY_V))
 
         # Höhe und Tempo
         if self.phase in ("takeoff", "cruise", "landing"):

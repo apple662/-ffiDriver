@@ -815,6 +815,7 @@ const HELP_SECTIONS = [
                                       [["T"], "Durchsage, Schiffshorn"],
                                       [["R"], "Rückflug, Reise noch einmal"],
                                       [["H"], "Hangar (Flugzeug)"],
+                                      [["G"], "Wetter (Flugzeug)"],
                                       [["W"], "Im Hangar waschen"]]],
   ["Rakete", "#3B2F7A", [[["Enter"], "Countdown, im All schneller"],
                          [["Ö"], "Astronauten raus und rein"],
@@ -3435,11 +3436,17 @@ function drawSkyExtras(ride, c, app, x1, y1, x2, hy, t = now()) {
 /** Regen oder Schnee vor der Scheibe (über der ganzen Landschaft im Fenster). */
 function drawWeather(ride, c, app, x1, y1, x2, y2, t = now()) {
   if (!outdoors(ride)) return;
-  const s = app.s, W = x2 - x1, H = y2 - y1, w = ride.weather;
+  drawPrecipitation(c, app.s, ride.weather, x1, y1, x2, y2, ride.speed, t);
+}
+
+/** Regen oder Schnee im Rechteck; speed (0 … 1) neigt die Tropfen. */
+function drawPrecipitation(c, s, w, x1, y1, x2, y2, speed, t = now()) {
+  const W = x2 - x1, H = y2 - y1;
+  if (H <= 0) return;
   if (w === "regen" || w === "gewitter") {
     const storm = w === "gewitter";
     const n = storm ? 130 : 80, L = H * (storm ? 0.06 : 0.045);
-    const slant = (0.15 + 0.35 * ride.speed) * (storm ? 1.5 : 1.0);
+    const slant = (0.15 + 0.35 * speed) * (storm ? 1.5 : 1.0);
     for (let i = 0; i < n; i++) {
       const fall = H * (1.3 + 0.7 * rnd(i, 301));
       const y = y1 + pmod(rnd(i, 302) * (H + L) + t * fall, H + L);
@@ -3449,7 +3456,7 @@ function drawWeather(ride, c, app, x1, y1, x2, y2, t = now()) {
   } else if (w === "schnee") {
     for (let i = 0; i < 120; i++) {
       const r = (1.6 + 2.6 * rnd(i, 311)) * s;
-      const fall = H * (0.12 + 0.14 * rnd(i, 312)) * (1 + 0.8 * ride.speed);
+      const fall = H * (0.12 + 0.14 * rnd(i, 312)) * (1 + 0.8 * speed);
       const y = y1 + pmod(rnd(i, 313) * (H + 2 * r) + t * fall, H + 2 * r) - r;
       const x = x1 + pmod(rnd(i, 314) * W + 18 * s * Math.sin(t * (0.8 + rnd(i, 315)) + i), W);
       c.oval(x - r, y - r, x + r, y + r, { fill: "white" });
@@ -4046,6 +4053,18 @@ function takeoffX(t) {
 const deg = r => r * 180 / Math.PI;
 
 /** [Weg, Höhe, Neigung in Grad, Tempo] – Weg in Fensterbreiten, Höhe in Bildhöhen. */
+const FLIGHT_WEATHER_TEXT = { klar: "", sonne: "In {name} scheint die Sonne.", regen: "In {name} regnet es.",
+  gewitter: "In {name} gibt es ein Gewitter – es kann ein bisschen wackeln.",
+  schnee: "In {name} schneit es.", regenbogen: "In {name} gibt es sogar einen Regenbogen." };
+const FLIGHT_WEATHER_HERE = { klar: "", sonne: "Die Sonne scheint!", regen: "Es regnet – Regenschirm nicht vergessen!",
+  gewitter: "Es gewittert!", schnee: "Es schneit!", regenbogen: "Schau mal, ein Regenbogen!" };
+
+/** Wetter an einem Flughafen auslosen; in warmen Ländern schneit es nicht. */
+function flightWeather(place, today) {
+  const weather = WEATHERS[rollSea(weatherWeights(today.getMonth() + 1))];
+  return weather === "schnee" && Math.abs(place.lat !== undefined ? place.lat : 52) < 35 ? "regen" : weather;
+}
+
 function flightState(phase, t) {
   if (phase === "takeoff") {
     const alt = u => (u < 4 ? 0 : CRUISE_A * smooth((u - 4) / 5));
@@ -4265,6 +4284,8 @@ class FlightScreen extends Screen {
     this.flight = app.data.flights.flights[index];
     this.home = app.data.flights.home;
     this.clean = false;      // nach dem Waschen glänzt das Flugzeug, nach dem nächsten Flug ist es wieder schmutzig
+    this.weathers = {};      // Wetter je Flughafen (Taste G wechselt es)
+    this.wxSaid = new Set(); // Wolken-Ansagen, die auf diesem Flug schon kamen
     this.startGate();
   }
 
@@ -4274,6 +4295,10 @@ class FlightScreen extends Screen {
     this.boost = 0;
     this.door = null;        // offene Flugzeugtür mit Fluggästen auf der Treppe (Taste Ö)
     this.hangar = null;      // im Hangar (Taste H), dort auch die Waschanlage (Taste W)
+    this.wxSaid = new Set();
+    for (const place of [this.origin, this.target]) {
+      if (!(place.code in this.weathers)) this.weathers[place.code] = flightWeather(place, this.app.today);
+    }
     this.message = [`Boarding nach ${this.target.name}! Drücke ▼ zum Abflug.`, now() + 4];
   }
 
@@ -4299,6 +4324,25 @@ class FlightScreen extends Screen {
   }
 
   /** Steht das Flugzeug am BER (dann kann man in Bahn und Bus umsteigen)? */
+  /** Wessen Wetter gerade zählt: am Start der Abflughafen, ab dem Reiseflug das Ziel. */
+  wxPlace() { return this.phase === "gate" || this.phase === "takeoff" ? this.origin : this.target; }
+  get weather() { return this.weathers[this.wxPlace().code] || "klar"; }
+
+  /** Taste G: anderes Wetter am Flughafen (im Reiseflug: am Ziel). */
+  changeWeather() {
+    const place = this.wxPlace(), options = PHENOMENA.filter(w => w !== this.weather);
+    this.weathers[place.code] = options[Math.floor(Math.random() * options.length)];
+    this.say(`Wetter in ${place.name}: ${WEATHER_NAMES[this.weather]}${this.phase === "cruise" ? " – zu sehen bei der Landung" : ""}`, 2.5);
+    this.app.redraw();
+    this.app.animate();
+  }
+
+  /** Wie stark Regenwetter zu sehen ist: 1 unter den Wolken, 0 darüber. */
+  lowWeather() {
+    const A = flightState(this.phase, this.t)[1];
+    return 1 - smooth((A - CLOUDS_A[0]) / (CLOUDS_A[1] - CLOUDS_A[0]));
+  }
+
   atAirport() {
     return (this.phase === "gate" && this.direction === 0) || (this.phase === "arrived" && this.direction === 1);
   }
@@ -4610,7 +4654,8 @@ class FlightScreen extends Screen {
     if (this.hangar) {
       text = show = "Wir sind im Hangar. Hier wird das Flugzeug geprüft und gewaschen.";
     } else if (this.phase === "gate") {
-      text = `Willkommen an Bord! Flug nach ${name}. Flugzeit etwa ${hoursText(this.flight.hours, true)}.`;
+      text = (`Willkommen an Bord! Flug nach ${name}. Flugzeit etwa ${hoursText(this.flight.hours, true)}. `
+        + FLIGHT_WEATHER_TEXT[this.weathers[this.target.code]].replace("{name}", name)).trim();
       show = `Flug nach ${name}`;
     } else if (this.phase === "takeoff") {
       text = show = "Wir starten! Bitte bleiben Sie angeschnallt.";
@@ -4619,7 +4664,8 @@ class FlightScreen extends Screen {
       text = `Hier spricht Ihr Kapitän. Wir fliegen in elftausend Metern Höhe. Noch etwa ${hoursText(rest, true)} bis ${name}.`;
       show = `Noch ${hoursText(rest)} bis ${name}`;
     } else if (this.phase === "landing") {
-      text = show = `Wir landen gleich in ${name}. Bitte anschnallen!`;
+      show = `Wir landen gleich in ${name}. Bitte anschnallen!`;
+      text = (show + " " + FLIGHT_WEATHER_TEXT[this.weather].replace("{name}", name)).trim();
     } else {
       text = this.welcomeText();
       show = `Willkommen in ${name}!`;
@@ -4631,8 +4677,8 @@ class FlightScreen extends Screen {
 
   welcomeText() {
     const tg = this.target;
-    if (this.direction === 1) return "Willkommen zurück in Berlin! " + tg.fact;
-    return `Willkommen in ${tg.name}! ${tg.hello} ${tg.fact}`;
+    if (this.direction === 1) return ("Willkommen zurück in Berlin! " + FLIGHT_WEATHER_HERE[this.weather] + " " + tg.fact).replace("  ", " ");
+    return `Willkommen in ${tg.name}! ${tg.hello} ${FLIGHT_WEATHER_HERE[this.weather]} ${tg.fact}`.replace("  ", " ");
   }
 
   /** Taste R: am Ziel wieder zurück (bzw. in Berlin noch einmal hin). */
@@ -4678,6 +4724,7 @@ class FlightScreen extends Screen {
       this.say("Wir sind im Hangar – W: waschen, H: hinausrollen", 2.5);
       this.app.animate();
     } else if (DOOR_KEYS.has(char)) this.toggleOpen();
+    else if (ch === "g") this.changeWeather();
     else if (KEYS_NEXT.has(k) || KEYS_OK.has(k)) this.go();
     else if (KEYS_BACK.has(k)) this.back();
     else if (ch === "t") this.doors();
@@ -4713,6 +4760,18 @@ class FlightScreen extends Screen {
       if (this.door.closing !== null && now() - this.door.closing > 0.85) this.door = null;
       return true;
     }
+    if (this.phase === "takeoff" || this.phase === "landing") {
+      const A = flightState(this.phase, t)[1], bad = PRECIPITATION.includes(this.weather);
+      if (this.weather === "gewitter" && CLOUDS_A[0] - 0.3 < A && A < CLOUDS_A[1] && !this.wxSaid.has("wackel" + this.phase)) {
+        this.wxSaid.add("wackel" + this.phase);
+        this.say("Turbulenzen! Es wackelt – bitte angeschnallt bleiben!", 3);
+        this.app.sound.speak("Turbulenzen! Bitte angeschnallt bleiben.");
+      } else if (this.phase === "takeoff" && bad && A > CLOUDS_A[1] + 0.05 && !this.wxSaid.has("sonne")) {
+        this.wxSaid.add("sonne");
+        this.say("Über den Wolken scheint immer die Sonne!", 3.5);
+        this.app.sound.speak("Über den Wolken scheint immer die Sonne!");
+      }
+    }
     if (this.phase === "takeoff" && t >= TAKEOFF_T) {
       this.setPhase("cruise");
       this.say("Reiseflughöhe erreicht. Gute Reise!", 3);
@@ -4725,7 +4784,7 @@ class FlightScreen extends Screen {
       this.say(`Willkommen in ${this.target.name}!`, 4);
       this.app.sound.speak(this.welcomeText());
     }
-    return ["takeoff", "cruise", "landing"].includes(this.phase) || now() < this.message[1];
+    return ["takeoff", "cruise", "landing"].includes(this.phase) || now() < this.message[1] || PRECIPITATION.includes(this.weather);
   }
 
   // --- Zeichnen ---
@@ -4762,14 +4821,14 @@ class FlightScreen extends Screen {
     const tf = app.font(28, "bold");
     c.text(bx + bw + 30 * s, hh / 2, fitText(tf, `${this.origin.name} → ${this.target.name}`, w - (bx + bw + 60 * s)),
       tf, textColorFor(color), "w");
+    if (!(state && state[0] === "drin")) drawWeatherButton(this, c, app, w - panelW - 20 * s, hh + 18 * s);
     this.drawPanel(c, w, h, w - panelW, hh);
   }
 
   drawScene(c, x1, y1, x2, y2, fullX2, planeDx = 0, hangar = null) {
     const app = this.app, s = app.s;
     const W = x2 - x1, H = y2 - y1;
-    const [X, A, pitch] = flightState(this.phase, this.t);
-    const v = flightState(this.phase, this.t)[3];
+    let [X, A, pitch, v] = flightState(this.phase, this.t);
     const gs = ["gate", "takeoff", "cruise"].includes(this.phase) ? this.origin : this.target;
     const cam = Math.max(0, A - CAM_LIMIT);
     const gy0 = y1 + 0.8 * H;
@@ -4779,8 +4838,11 @@ class FlightScreen extends Screen {
 
     // Himmel: oben dunkler, in großer Höhe tiefblau, auf langen Flügen nachts
     const hi = Math.min(1, A / CRUISE_A);
-    const top = mix(mix(gs.sky[0], "#2F6FC4", hi), "#0B1633", night);
-    const bottom = mix(mix(gs.sky[1], "#9CCBF0", hi), "#3B3F6E", night);
+    const weather = this.weather, low = this.lowWeather(), tint = WEATHER_TINT[weather];
+    let [sky0, sky1] = gs.sky;
+    if (tint) [sky0, sky1] = [sky0, sky1].map(col => mix(col, tint[0], tint[1] * low));   // unter den Wolken grau, darüber blau
+    const top = mix(mix(sky0, "#2F6FC4", hi), "#0B1633", night);
+    const bottom = mix(mix(sky1, "#9CCBF0", hi), "#3B3F6E", night);
     const bands = 10;
     for (let i = 0; i < bands; i++) c.rect(x1, y1 + H * i / bands, fullX2, y1 + H * (i + 1) / bands + 1, mix(top, bottom, i / (bands - 1)));
     if (night > 0.35) {
@@ -4791,10 +4853,14 @@ class FlightScreen extends Screen {
       const mx = x1 + W * 0.82, my = y1 + H * 0.16;
       c.oval(mx - 26 * s, my - 26 * s, mx + 26 * s, my + 26 * s, { fill: "#F4EFD2" });
       c.oval(mx - 12 * s, my - 30 * s, mx + 36 * s, my + 18 * s, { fill: mix(top, bottom, 0.15) });
-    } else {
+    } else if (!(tint && low > 0.5)) {
       const sx = x1 + W * 0.86, sy = y1 + H * 0.14 + cam * H * 0.05;
-      c.oval(sx - 30 * s, sy - 30 * s, sx + 30 * s, sy + 30 * s, { fill: "#FFE27A" });
+      if (weather === "sonne" && low > 0.5) drawSun(c, sx, sy, 34 * s);
+      else c.oval(sx - 30 * s, sy - 30 * s, sx + 30 * s, sy + 30 * s, { fill: "#FFE27A" });
     }
+    const deckTop = gy - CLOUDS_A[1] * H, deckBottom = gy - CLOUDS_A[0] * H;
+    if (night < 0.35 && weather === "regenbogen" && deckBottom < y2) drawRainbow(c, x1, gy - 0.75 * H, x1 + 1.3 * W, gy);
+    if (weather === "gewitter" && deckBottom < gy) drawLightning(c, s, x1, Math.max(y1, deckBottom), x2, gy, now());
 
     // Boden: weiter Hintergrund mit Wahrzeichen, davor Wiese und Startbahn
     const farY = gy - 0.07 * H;
@@ -4817,28 +4883,34 @@ class FlightScreen extends Screen {
 
     // Wolken: einzelne Wolken und die Wolkendecke, durch die man beim Steigen fliegt
     const clTop = mix("#FFFFFF", "#6B7398", night), clBottom = mix("#E2E9F0", "#4E5679", night);
+    const grey = { regen: 0.35, schnee: 0.15, gewitter: 0.6 }[weather] || 0;
+    const deckFill = mix(mix("#F4F7FA", "#6E7684", grey * 0.6), "#5D6588", night), clUnder = mix(clBottom, "#59606C", grey);
     let first = Math.floor((X * 0.7 - PLANE_X - 0.4) / 0.3);
     for (let i = first; i < first + Math.floor((fullX2 - x1) / W / 0.3) + 4; i++) {
       if (rnd(i, 7) < 0.35) continue;
       const cy = gy - (0.55 + 0.4 * rnd(i, 5)) * H;
       if (cy > y1 - 0.1 * H && cy < y2 + 0.1 * H) {
-        drawCloud(c, x1 + (PLANE_X + i * 0.3 - X * 0.7) * W, cy, (0.035 + 0.03 * rnd(i, 6)) * H, clTop, clBottom);
+        drawCloud(c, x1 + (PLANE_X + i * 0.3 - X * 0.7) * W, cy, (0.035 + 0.03 * rnd(i, 6)) * H, mix(clTop, "#8A919C", grey * 0.7), clUnder);
       }
     }
-    const deckTop = gy - CLOUDS_A[1] * H, deckBottom = gy - CLOUDS_A[0] * H;
     if (deckBottom > y1 && deckTop < y2) {
-      c.rect(x1, deckTop, fullX2, deckBottom, mix("#F4F7FA", "#5D6588", night));
+      c.rect(x1, deckTop, fullX2, deckBottom, deckFill);
       const r = 0.06 * H;
       first = Math.floor(X * 0.85 / 0.12) - 2;
       for (let i = first; i < first + Math.floor((fullX2 - x1) / W / 0.12) + 4; i++) {
         const px = x1 + (i * 0.12 - X * 0.85) * W;
         c.oval(px - r * 1.3, deckTop - r * (0.6 + 0.4 * rnd(i, 9)), px + r * 1.3, deckTop + r * 0.6, { fill: clTop });
-        c.oval(px - r * 1.3, deckBottom - r * 0.6, px + r * 1.3, deckBottom + r * (0.5 + 0.4 * rnd(i, 8)), { fill: clBottom });
+        c.oval(px - r * 1.3, deckBottom - r * 0.6, px + r * 1.3, deckBottom + r * (0.5 + 0.4 * rnd(i, 8)), { fill: clUnder });
       }
     }
 
     // Flugzeug
-    const py = gy0 - Math.min(A, CAM_LIMIT) * H - 0.121 * length;
+    let py = gy0 - Math.min(A, CAM_LIMIT) * H - 0.121 * length;
+    if (weather === "gewitter" && A > 0.05 && (this.phase === "takeoff" || this.phase === "landing")) {
+      const shake = Math.exp(-(((A - (CLOUDS_A[0] + CLOUDS_A[1]) / 2) / 0.45) ** 2)), tt = now();   // in den Gewitterwolken wackelt es
+      py += shake * 0.025 * length * (Math.sin(tt * 17) + 0.6 * Math.sin(tt * 29 + 1));
+      pitch += shake * 3.5 * Math.sin(tt * 13);
+    }
     if (A > 1.2) {
       // Kondensstreifen hinter den Triebwerken
       const trail = mix(bottom, "#FFFFFF", 0.75);
@@ -4848,6 +4920,9 @@ class FlightScreen extends Screen {
     if (hangar !== null) this.drawHangarOutside(c, x1, gy, H, W, fullX2, hangar, "hinten");
     drawPlane(c, x1 + (PLANE_X + planeDx) * W, py, length, pitch, false, A < 0.6);
     if (hangar !== null) this.drawHangarOutside(c, x1, gy, H, W, fullX2, hangar, "vorn");
+    if (PRECIPITATION.includes(weather)) {     // Regen und Schnee fallen nur unter den Wolken
+      drawPrecipitation(c, s, weather, x1, Math.max(y1, deckBottom), fullX2, y2, Math.min(1, v / FLY_V));
+    }
 
     // Höhe und Tempo
     if (["takeoff", "cruise", "landing"].includes(this.phase)) {

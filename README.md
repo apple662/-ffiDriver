@@ -257,6 +257,7 @@ Wetter: **Sonnenschein** (mit Sonne am Himmel), **Regen**, **Gewitter**,
 das aktuelle Wetter mit Symbol, z. B. „G Regen“. Antippen wechselt das Wetter
 ebenso. Die Anzeige an der Decke meldet „Wetter: Schnee“. In der normalen
 Ansicht geht die Taste auch; zu sehen ist das Wetter aber nur im Cockpit.
+Auch beim **Flugzeug** gibt es Wetter (siehe dort).
 
 **Vom 20. bis 27. Dezember** fliegt ab und zu der **Weihnachtsmann** mit
 seinem Rentierschlitten (Rudolph mit roter Nase vorneweg) über den Himmel,
@@ -417,6 +418,22 @@ echte Flugzeit da. Die Flüge im Spiel dauern nur 25 bis 40 Sekunden.
 | `Ö` | Ö | am Boden: Tür auf, Fluggäste steigen über die Treppe ein bzw. aus |
 | `H` | H | am Boden: in den Hangar rollen und wieder hinaus |
 | `W` | W | im Hangar: durch die Flugzeug-Waschanlage |
+
+### Wetter beim Fliegen
+
+Jeder Flughafen hat sein eigenes **Wetter**, passend zur Jahreszeit (in warmen
+Ländern schneit es nicht). Oben rechts zeigt ein Knopf das Wetter, Taste `G`
+wechselt es: am Gate und beim Start für den Abflughafen, ab dem Reiseflug für
+das Ziel („zu sehen bei der Landung“).
+
+- **Regen, Gewitter, Schnee** gibt es nur **unter den Wolken**: Der Himmel ist
+  grau, die Wolkendecke dunkel. Beim Steigflug geht es durch die Wolken – und
+  darüber heißt es „Über den Wolken scheint immer die Sonne!“.
+- Bei **Gewitter** blitzt es, und in den Wolken gibt es **Turbulenzen**: Das
+  Flugzeug wackelt, und der Kapitän bittet, angeschnallt zu bleiben.
+- **Sonnenschein** und **Regenbogen** sieht man am Flughafen.
+- Die Ansagen verraten das Wetter am Ziel („In Palma de Mallorca regnet es.“),
+  und bei der Ankunft heißt es z. B. „Es regnet – Regenschirm nicht vergessen!“.
 
 ### Hangar und Flugzeug-Waschanlage
 
