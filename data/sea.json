@@ -1,0 +1,2500 @@
+{
+ "home": {
+  "code": "KIEL",
+  "name": "Kiel",
+  "to": "nach Kiel",
+  "at": "in Kiel",
+  "depth": 12,
+  "temp": "10 °C",
+  "kind": "U-Boot-Hafen an der Ostsee",
+  "water": ["#4E9DB0", "#2C6878"],
+  "ground": "#8C8260",
+  "top": 10,
+  "floor": [[0, 26.5], [0.3, 25.5], [0.6, 26.5], [1, 25]],
+  "static": [
+   { "shape": "algen", "x": 0.06, "size": 2.5 },
+   { "shape": "fels1", "x": 0.14, "size": 3 },
+   { "shape": "algen", "x": 0.5, "size": 2 },
+   { "shape": "seestern", "x": 0.58, "size": 1 },
+   { "shape": "fels2", "x": 0.66, "size": 2.5 }
+  ],
+  "swim": [
+   { "shape": "fisch_silber", "y": 19, "size": 0.6, "speed": -1.2, "x": 0.2, "n": 9, "spread": 2.2 },
+   { "shape": "qualle", "y": 14, "size": 1.2, "speed": 0.15, "x": 0.75 }
+  ],
+  "facts": [
+   "Kiel liegt an der Ostsee. Hier gibt es einen großen Marinehafen und die Kieler Woche, das größte Segelfest der Welt."
+  ]
+ },
+ "targets": [
+  {
+   "code": "WRACK",
+   "name": "Ostsee-Wrack",
+   "to": "zum Wrack in der Ostsee",
+   "at": "am Wrack in der Ostsee",
+   "kind": "ein altes Holzschiff auf dem Meeresgrund",
+   "km": 120,
+   "depth": 30,
+   "temp": "6 °C",
+   "color": "#4F7F6A",
+   "water": ["#3E7F7A", "#1E4A4C"],
+   "ground": "#7A7258",
+   "top": null,
+   "light": 0.6,
+   "floor": [[0, 25], [0.4, 26], [0.75, 25.5], [1, 26]],
+   "static": [
+    { "shape": "wrack", "x": 0.72, "size": 22 },
+    { "shape": "algen", "x": 0.12, "size": 2.2 },
+    { "shape": "fels1", "x": 0.22, "size": 2.5 },
+    { "shape": "seestern", "x": 0.4, "size": 1 },
+    { "shape": "algen", "x": 0.95, "size": 2.5 },
+    { "shape": "dorsch", "x": 0.66, "size": 1.6, "y": 21.5 }
+   ],
+   "swim": [
+    { "shape": "dorsch", "y": 18, "size": 1.4, "speed": 0.7, "x": 0.1 },
+    { "shape": "dorsch", "y": 15, "size": 1.2, "speed": 0.9, "x": 0.5 },
+    { "shape": "fisch_silber", "y": 9, "size": 0.6, "speed": -1.5, "x": 0.3, "n": 10, "spread": 2.5 },
+    { "shape": "qualle", "y": 6, "size": 1.3, "speed": 0.15, "x": 0.85 }
+   ],
+   "facts": [
+    "In der Ostsee lebt fast kein Schiffsbohrwurm. Darum bleiben alte Holzschiffe hier oft Hunderte Jahre erhalten.",
+    "Das Wasser der Ostsee ist nur ein bisschen salzig – viel weniger als im Atlantik.",
+    "Dorsche verstecken sich gern im Wrack. Für sie ist es wie ein Haus."
+   ]
+  },
+  {
+   "code": "HELGO",
+   "name": "Helgoland",
+   "to": "nach Helgoland",
+   "at": "vor Helgoland",
+   "kind": "die Felseninsel in der Nordsee",
+   "km": 210,
+   "depth": 20,
+   "temp": "12 °C",
+   "color": "#B5452B",
+   "water": ["#4C9A9A", "#25605E"],
+   "ground": "#8A8168",
+   "top": 4,
+   "light": 0.8,
+   "floor": [[0, 22], [0.25, 26], [0.55, 25], [0.8, 18], [1, 14]],
+   "static": [
+    { "shape": "fels2", "x": 0.9, "size": 8 },
+    { "shape": "fels1", "x": 0.78, "size": 5 },
+    { "shape": "algen", "x": 0.68, "size": 3 },
+    { "shape": "algen", "x": 0.97, "size": 2.5, "y": 14 },
+    { "shape": "hummer", "x": 0.52, "size": 2 },
+    { "shape": "seestern", "x": 0.35, "size": 1 },
+    { "shape": "fels1", "x": 0.1, "size": 3 },
+    { "shape": "algen", "x": 0.2, "size": 2.5 }
+   ],
+   "swim": [
+    { "shape": "robbe", "y": 12, "size": 2.6, "speed": 0.9, "x": 0.2 },
+    { "shape": "robbe", "y": 16, "size": 2.4, "speed": -0.7, "x": 0.7 },
+    { "shape": "fisch_silber", "y": 8, "size": 0.6, "speed": -1.5, "x": 0.3, "n": 8, "spread": 2 }
+   ],
+   "facts": [
+    "Helgoland ist Deutschlands einzige Hochseeinsel – mitten in der Nordsee.",
+    "Unter Wasser leben hier Hummer mit großen Scheren. Sie sind blau, erst beim Kochen werden sie rot.",
+    "Kegelrobben sind die größten Raubtiere Deutschlands. Unter Wasser sind sie blitzschnell."
+   ]
+  },
+  {
+   "code": "NORDPOL",
+   "name": "Nordpol",
+   "to": "zum Nordpol",
+   "at": "unter dem Nordpol",
+   "kind": "unter dem dicken Eis der Arktis",
+   "km": 3700,
+   "depth": 60,
+   "temp": "−2 °C",
+   "color": "#5FA8D3",
+   "water": ["#2E6E8E", "#0F3550"],
+   "ground": "#4A5560",
+   "top": 5,
+   "ice": true,
+   "light": 0.45,
+   "floor": [[0, 31], [1, 31]],
+   "static": [
+    { "shape": "eisbaer", "x": 0.72, "size": 2.6, "y": 3.8 }
+   ],
+   "swim": [
+    { "shape": "narwal", "y": 15, "size": 6, "speed": 0.6, "x": 0.1 },
+    { "shape": "narwal", "y": 19, "size": 5, "speed": 0.6, "x": 0.35 },
+    { "shape": "narwal", "y": 12, "size": 5.5, "speed": -0.5, "x": 0.75 },
+    { "shape": "fisch_silber", "y": 23, "size": 0.5, "speed": -1.2, "x": 0.5, "n": 8, "spread": 2 }
+   ],
+   "facts": [
+    "Am Nordpol gibt es kein Land – nur Meer, auf dem eine dicke Eisschicht schwimmt.",
+    "Narwale haben einen langen Zahn, der wie ein Horn aussieht. Er kann fast drei Meter lang werden.",
+    "1958 fuhr zum ersten Mal ein U-Boot unter dem Eis bis zum Nordpol.",
+    "Das Meerwasser hier ist kälter als null Grad – und friert trotzdem nicht, weil es salzig ist."
+   ]
+  },
+  {
+   "code": "KELP",
+   "name": "Kelpwald",
+   "to": "zum Kelpwald",
+   "at": "im Kelpwald",
+   "kind": "ein Unterwasserwald in Kalifornien",
+   "km": 16500,
+   "depth": 15,
+   "temp": "14 °C",
+   "color": "#8E6A1C",
+   "water": ["#4FA39A", "#22665E"],
+   "ground": "#9A8A60",
+   "top": 3,
+   "light": 0.9,
+   "floor": [[0, 26], [0.5, 25], [1, 26]],
+   "static": [
+    { "shape": "kelp", "x": 0.04, "size": 23 },
+    { "shape": "kelp", "x": 0.13, "size": 24 },
+    { "shape": "kelp", "x": 0.55, "size": 22 },
+    { "shape": "kelp", "x": 0.66, "size": 23.5 },
+    { "shape": "kelp", "x": 0.78, "size": 22.5 },
+    { "shape": "kelp", "x": 0.9, "size": 23 },
+    { "shape": "kelp", "x": 0.98, "size": 22 },
+    { "shape": "fels1", "x": 0.6, "size": 2.5 },
+    { "shape": "seestern", "x": 0.25, "size": 1 }
+   ],
+   "swim": [
+    { "shape": "seeotter", "y": 3, "size": 2.6, "speed": 0.25, "x": 0.3 },
+    { "shape": "fisch", "y": 12, "size": 0.8, "speed": 1.0, "x": 0.1, "n": 6, "spread": 1.5 },
+    { "shape": "fisch_blau", "y": 18, "size": 0.7, "speed": -0.8, "x": 0.6, "n": 7, "spread": 1.6 },
+    { "shape": "robbe", "y": 9, "size": 2.4, "speed": -0.8, "x": 0.8 }
+   ],
+   "facts": [
+    "Kelp ist eine Riesenalge. Sie kann an einem Tag einen halben Meter wachsen.",
+    "Seeotter halten sich beim Schlafen an den Pfoten oder wickeln sich in Kelp, damit sie nicht wegtreiben.",
+    "Seeotter knacken Muscheln mit einem Stein auf ihrem Bauch."
+   ]
+  },
+  {
+   "code": "RIFF",
+   "name": "Korallenriff",
+   "to": "zum Korallenriff",
+   "at": "am Korallenriff",
+   "kind": "das Great Barrier Reef in Australien",
+   "km": 24000,
+   "depth": 12,
+   "temp": "26 °C",
+   "color": "#F27BA0",
+   "water": ["#3CC3D8", "#1B83A8"],
+   "ground": "#E8D9A8",
+   "top": 3,
+   "light": 1.0,
+   "floor": [[0, 25], [0.3, 23], [0.6, 25], [1, 23]],
+   "static": [
+    { "shape": "koralle_ast", "x": 0.08, "size": 5 },
+    { "shape": "koralle_hirn", "x": 0.18, "size": 3 },
+    { "shape": "koralle_faecher", "x": 0.3, "size": 5 },
+    { "shape": "anemone", "x": 0.52, "size": 2.4 },
+    { "shape": "koralle_gelb", "x": 0.62, "size": 4.5 },
+    { "shape": "koralle_hirn", "x": 0.72, "size": 2.5 },
+    { "shape": "koralle_faecher", "x": 0.83, "size": 4 },
+    { "shape": "koralle_ast", "x": 0.94, "size": 4 },
+    { "shape": "seestern", "x": 0.42, "size": 1 }
+   ],
+   "swim": [
+    { "shape": "clownfisch", "y": 21, "size": 1.0, "speed": 0.5, "x": 0.5 },
+    { "shape": "clownfisch", "y": 20, "size": 0.8, "speed": -0.4, "x": 0.56 },
+    { "shape": "schildkroete", "y": 10, "size": 3.2, "speed": 0.5, "x": 0.3 },
+    { "shape": "fisch_blau", "y": 15, "size": 0.7, "speed": -1.0, "x": 0.7, "n": 8, "spread": 1.8 },
+    { "shape": "fisch", "y": 7, "size": 0.7, "speed": 1.2, "x": 0.1, "n": 6, "spread": 1.5 },
+    { "shape": "hai", "y": 5, "size": 4.5, "speed": -0.6, "x": 0.9 }
+   ],
+   "facts": [
+    "Das Great Barrier Reef ist so groß, dass man es sogar aus dem Weltall sehen kann.",
+    "Korallen sehen aus wie Pflanzen, sind aber winzige Tiere.",
+    "Clownfische wohnen in Seeanemonen. Deren Nesseln tun ihnen nichts.",
+    "Meeresschildkröten können sehr alt werden – manche über 80 Jahre."
+   ]
+  },
+  {
+   "code": "GALAP",
+   "name": "Galápagos",
+   "to": "zu den Galápagos-Inseln",
+   "at": "bei den Galápagos-Inseln",
+   "kind": "Inseln mit ganz besonderen Tieren",
+   "km": 11500,
+   "depth": 18,
+   "temp": "22 °C",
+   "color": "#3B6E3A",
+   "water": ["#3FA6B8", "#1D6A84"],
+   "ground": "#3A3634",
+   "top": 3,
+   "light": 0.9,
+   "floor": [[0, 24], [0.35, 26], [0.7, 24], [1, 22]],
+   "static": [
+    { "shape": "lava", "x": 0.15, "size": 5 },
+    { "shape": "lava", "x": 0.82, "size": 6 },
+    { "shape": "lava", "x": 0.95, "size": 4 },
+    { "shape": "algen", "x": 0.6, "size": 2 },
+    { "shape": "seestern", "x": 0.4, "size": 1 }
+   ],
+   "swim": [
+    { "shape": "meerechse", "y": 21, "size": 2.4, "speed": 0.4, "x": 0.55 },
+    { "shape": "hammerhai", "y": 9, "size": 5, "speed": 0.6, "x": 0.2 },
+    { "shape": "hammerhai", "y": 13, "size": 4.5, "speed": 0.6, "x": 0.45 },
+    { "shape": "seeloewe", "y": 6, "size": 2.4, "speed": -1.0, "x": 0.7 },
+    { "shape": "pinguin", "y": 5, "size": 1.2, "speed": 1.6, "x": 0.1 },
+    { "shape": "fisch", "y": 16, "size": 0.7, "speed": -1.1, "x": 0.8, "n": 7, "spread": 1.5 }
+   ],
+   "facts": [
+    "Meerechsen sind die einzigen Echsen der Welt, die im Meer tauchen und Algen fressen.",
+    "Hammerhaie haben ihre Augen ganz außen am breiten Kopf – so sehen sie fast rundherum.",
+    "Hier schwimmen sogar Pinguine – direkt am Äquator!"
+   ]
+  },
+  {
+   "code": "ANTARKTIS",
+   "name": "Antarktis",
+   "to": "in die Antarktis",
+   "at": "in der Antarktis",
+   "kind": "das Eismeer am Südpol",
+   "km": 15500,
+   "depth": 40,
+   "temp": "−1 °C",
+   "color": "#7FB2D0",
+   "water": ["#3A7FA0", "#123E5C"],
+   "ground": "#4E5862",
+   "top": 4,
+   "light": 0.6,
+   "floor": [[0, 29], [1, 29]],
+   "static": [
+    { "shape": "eisberg", "x": 0.75, "size": 22, "y": 4 }
+   ],
+   "swim": [
+    { "shape": "pinguin", "y": 9, "size": 1.3, "speed": 2.2, "x": 0.1 },
+    { "shape": "pinguin", "y": 11, "size": 1.2, "speed": 2.0, "x": 0.18 },
+    { "shape": "pinguin", "y": 13, "size": 1.3, "speed": 2.4, "x": 0.05 },
+    { "shape": "krill", "y": 20, "size": 0.35, "speed": -0.6, "x": 0.4, "n": 16, "spread": 2.5 },
+    { "shape": "krill", "y": 24, "size": 0.35, "speed": 0.5, "x": 0.75, "n": 14, "spread": 2.2 },
+    { "shape": "robbe", "y": 17, "size": 3, "speed": -0.8, "x": 0.6 }
+   ],
+   "facts": [
+    "Pinguine können nicht fliegen – aber unter Wasser flitzen sie wie Torpedos.",
+    "Krill sind kleine Krebse. Es gibt so viele davon, dass Blauwale fast nur Krill fressen.",
+    "Von einem Eisberg sieht man nur die Spitze – der größte Teil ist unter Wasser."
+   ]
+  },
+  {
+   "code": "POTTWAL",
+   "name": "Pottwale",
+   "to": "zu den Pottwalen",
+   "at": "bei den Pottwalen",
+   "kind": "Riesen der Tiefsee bei den Azoren",
+   "km": 3600,
+   "depth": 1000,
+   "temp": "6 °C",
+   "color": "#4A4F5A",
+   "water": ["#0E2A4A", "#061528"],
+   "ground": "#2E3340",
+   "top": null,
+   "light": 0.05,
+   "floor": [[0, 30], [1, 30]],
+   "static": [],
+   "swim": [
+    { "shape": "pottwal", "y": 9, "size": 16, "speed": 0.6, "x": 0.0 },
+    { "shape": "kalmar", "y": 21, "size": 9, "speed": -0.5, "x": 0.55 },
+    { "shape": "laternenfisch", "y": 15, "size": 0.7, "speed": -1.0, "x": 0.7, "n": 6, "spread": 2 },
+    { "shape": "leuchtqualle", "y": 6, "size": 1.4, "speed": 0.2, "x": 0.85 }
+   ],
+   "facts": [
+    "Pottwale tauchen über 1000 Meter tief und können dabei mehr als eine Stunde die Luft anhalten.",
+    "Pottwale haben das größte Gehirn aller Tiere.",
+    "Sie jagen Riesenkalmare – die können so lang werden wie ein Bus.",
+    "Pottwale schlafen senkrecht im Wasser, wie aufgestellte Baumstämme."
+   ]
+  },
+  {
+   "code": "TIEFSEE",
+   "name": "Tiefsee",
+   "to": "in die Tiefsee",
+   "at": "in der Tiefsee",
+   "kind": "wo die Tiere selbst leuchten",
+   "km": 2500,
+   "depth": 2000,
+   "temp": "3 °C",
+   "color": "#1E2F5A",
+   "water": ["#081B36", "#030A18"],
+   "ground": "#2A2E38",
+   "top": null,
+   "light": 0.0,
+   "floor": [[0, 27], [0.5, 28], [1, 26.5]],
+   "static": [
+    { "shape": "seegurke", "x": 0.7, "size": 1.6 },
+    { "shape": "fels1", "x": 0.9, "size": 3 },
+    { "shape": "fels1", "x": 0.15, "size": 2.5 }
+   ],
+   "swim": [
+    { "shape": "anglerfisch", "y": 18, "size": 2.4, "speed": 0.3, "x": 0.62 },
+    { "shape": "leuchtqualle", "y": 8, "size": 1.6, "speed": 0.15, "x": 0.2 },
+    { "shape": "leuchtqualle", "y": 13, "size": 1.2, "speed": -0.12, "x": 0.8 },
+    { "shape": "laternenfisch", "y": 22, "size": 0.7, "speed": -0.9, "x": 0.3, "n": 7, "spread": 2 },
+    { "shape": "laternenfisch", "y": 5, "size": 0.6, "speed": 1.0, "x": 0.6, "n": 5, "spread": 1.5 }
+   ],
+   "facts": [
+    "In dieser Tiefe kommt kein Sonnenlicht mehr an. Es ist stockdunkel.",
+    "Viele Tiere hier leuchten selbst. Das nennt man Biolumineszenz.",
+    "Der Anglerfisch hat eine leuchtende Angel am Kopf. Damit lockt er kleine Fische an."
+   ]
+  },
+  {
+   "code": "RAUCHER",
+   "name": "Schwarze Raucher",
+   "to": "zu den Schwarzen Rauchern",
+   "at": "bei den Schwarzen Rauchern",
+   "kind": "heiße Quellen am Grund des Pazifiks",
+   "km": 12000,
+   "depth": 2500,
+   "temp": "2 °C – aus den Schloten über 350 °C",
+   "color": "#2A2522",
+   "water": ["#0A1A30", "#040A16"],
+   "ground": "#3A302A",
+   "top": null,
+   "light": 0.0,
+   "floor": [[0, 27], [0.4, 26], [0.7, 27.5], [1, 26]],
+   "static": [
+    { "shape": "raucher", "x": 0.62, "size": 12 },
+    { "shape": "raucher", "x": 0.86, "size": 8 },
+    { "shape": "raucher", "x": 0.18, "size": 6 },
+    { "shape": "roehrenwurm", "x": 0.5, "size": 2.6 },
+    { "shape": "roehrenwurm", "x": 0.53, "size": 3.2 },
+    { "shape": "roehrenwurm", "x": 0.56, "size": 2.4 },
+    { "shape": "roehrenwurm", "x": 0.7, "size": 3 },
+    { "shape": "roehrenwurm", "x": 0.73, "size": 2.5 },
+    { "shape": "roehrenwurm", "x": 0.76, "size": 3.3 },
+    { "shape": "roehrenwurm", "x": 0.94, "size": 2.4 },
+    { "shape": "roehrenwurm", "x": 0.97, "size": 3 }
+   ],
+   "swim": [
+    { "shape": "leuchtqualle", "y": 8, "size": 1.3, "speed": 0.12, "x": 0.3 },
+    { "shape": "schneckenfisch", "y": 20, "size": 1.2, "speed": -0.4, "x": 0.35 }
+   ],
+   "facts": [
+    "Aus den Schornsteinen am Meeresboden strömt Wasser, das heißer als 350 Grad ist.",
+    "Es kocht trotzdem nicht, weil das Wasser hier unten so stark zusammengedrückt wird.",
+    "Die Riesen-Röhrenwürmer haben keinen Mund und keinen Magen. Bakterien in ihrem Körper machen ihnen das Essen."
+   ]
+  },
+  {
+   "code": "TITANIC",
+   "name": "Titanic",
+   "to": "zur Titanic",
+   "at": "an der Titanic",
+   "kind": "das berühmte Schiffswrack im Atlantik",
+   "km": 4800,
+   "depth": 3800,
+   "temp": "1 °C",
+   "color": "#7A2A22",
+   "water": ["#081A30", "#030912"],
+   "ground": "#4A4238",
+   "top": null,
+   "light": 0.0,
+   "floor": [[0, 27], [1, 27.5]],
+   "static": [
+    { "shape": "titanic", "x": 0.66, "size": 34 },
+    { "shape": "fels1", "x": 0.08, "size": 2 }
+   ],
+   "sub_v": 8,
+   "swim": [
+    { "shape": "laternenfisch", "y": 8, "size": 0.6, "speed": -0.8, "x": 0.3, "n": 5, "spread": 1.5 },
+    { "shape": "leuchtqualle", "y": 6, "size": 1.2, "speed": 0.12, "x": 0.15 }
+   ],
+   "facts": [
+    "Die Titanic ist 1912 auf ihrer ersten Fahrt gegen einen Eisberg gestoßen und gesunken.",
+    "Das Wrack liegt fast vier Kilometer tief und wurde erst 1985 gefunden.",
+    "Bakterien fressen ganz langsam das Eisen – darum hängen am Wrack rostige Zapfen."
+   ]
+  },
+  {
+   "code": "MARIANEN",
+   "name": "Marianengraben",
+   "to": "zum Marianengraben",
+   "at": "im Marianengraben",
+   "kind": "die tiefste Stelle aller Meere",
+   "km": 22000,
+   "depth": 10935,
+   "temp": "1 °C",
+   "color": "#14213D",
+   "water": ["#050E1E", "#01040A"],
+   "ground": "#3E3A36",
+   "top": null,
+   "light": 0.0,
+   "floor": [[0, -2], [0.08, 6], [0.14, 18], [0.22, 27], [0.78, 28], [0.86, 17], [0.93, 5], [1, -2]],
+   "static": [
+    { "shape": "seegurke", "x": 0.55, "size": 1.6 },
+    { "shape": "seegurke", "x": 0.7, "size": 1.3, "flip": true }
+   ],
+   "swim": [
+    { "shape": "schneckenfisch", "y": 23, "size": 1.4, "speed": 0.35, "x": 0.4 },
+    { "shape": "flohkrebs", "y": 25, "size": 0.5, "speed": -0.3, "x": 0.6, "n": 6, "spread": 1.2 },
+    { "shape": "leuchtqualle", "y": 10, "size": 1.0, "speed": 0.1, "x": 0.5 }
+   ],
+   "facts": [
+    "Der Marianengraben ist fast elf Kilometer tief. Der Mount Everest würde ganz hineinpassen!",
+    "Hier unten drückt das Wasser über tausendmal so stark wie die Luft an Land.",
+    "Schneckenfische leben noch in über 8000 Metern Tiefe.",
+    "1960 tauchten zum ersten Mal zwei Menschen hier hinunter – im Tauchboot Trieste."
+   ]
+  }
+ ],
+ "shapes": {
+  "fisch": {
+   "parts": [
+    {
+     "fill": "#E08A1E",
+     "pts": [[-0.28, 0], [-0.5, -0.2], [-0.44, 0], [-0.5, 0.2]]
+    },
+    {
+     "fill": "#E08A1E",
+     "pts": [[0.05, -0.18], [-0.12, -0.3], [-0.18, -0.15]]
+    },
+    {
+     "fill": "#F2B233",
+     "pts": [[0.5, 0], [0.38, -0.14], [0.15, -0.2], [-0.15, -0.16], [-0.32, -0.05], [-0.32, 0.05], [-0.15, 0.16], [0.15, 0.2], [0.38, 0.14]]
+    },
+    {
+     "fill": "#F8D77A",
+     "pts": [[0.42, 0.1], [0.15, 0.17], [-0.15, 0.13], [0.1, 0.08]]
+    },
+    {
+     "fill": "#E08A1E",
+     "pts": [[0.12, 0.04], [-0.02, 0.14], [0.0, 0.03]]
+    },
+    {
+     "fill": "#FFFFFF",
+     "oval": [0.27, -0.09, 0.39, 0.03]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.31, -0.06, 0.37, 0.0]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.15, "dir": -1, "amp": 0.3, "k": 0, "speed": 6 },
+   "name": "einen Fischschwarm"
+  },
+  "fisch_blau": {
+   "parts": [
+    {
+     "fill": "#2B6CB0",
+     "pts": [[-0.28, 0], [-0.5, -0.2], [-0.44, 0], [-0.5, 0.2]]
+    },
+    {
+     "fill": "#2B6CB0",
+     "pts": [[0.05, -0.18], [-0.12, -0.3], [-0.18, -0.15]]
+    },
+    {
+     "fill": "#3D8BD4",
+     "pts": [[0.5, 0], [0.38, -0.14], [0.15, -0.2], [-0.15, -0.16], [-0.32, -0.05], [-0.32, 0.05], [-0.15, 0.16], [0.15, 0.2], [0.38, 0.14]]
+    },
+    {
+     "fill": "#9CCBF2",
+     "pts": [[0.42, 0.1], [0.15, 0.17], [-0.15, 0.13], [0.1, 0.08]]
+    },
+    {
+     "fill": "#2B6CB0",
+     "pts": [[0.12, 0.04], [-0.02, 0.14], [0.0, 0.03]]
+    },
+    {
+     "fill": "#FFFFFF",
+     "oval": [0.27, -0.09, 0.39, 0.03]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.31, -0.06, 0.37, 0.0]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.15, "dir": -1, "amp": 0.3, "k": 0, "speed": 6 },
+   "name": "einen Fischschwarm"
+  },
+  "fisch_silber": {
+   "parts": [
+    {
+     "fill": "#7D93A6",
+     "pts": [[-0.28, 0], [-0.5, -0.2], [-0.44, 0], [-0.5, 0.2]]
+    },
+    {
+     "fill": "#7D93A6",
+     "pts": [[0.05, -0.18], [-0.12, -0.3], [-0.18, -0.15]]
+    },
+    {
+     "fill": "#AFC3D1",
+     "pts": [[0.5, 0], [0.38, -0.14], [0.15, -0.2], [-0.15, -0.16], [-0.32, -0.05], [-0.32, 0.05], [-0.15, 0.16], [0.15, 0.2], [0.38, 0.14]]
+    },
+    {
+     "fill": "#E6EEF3",
+     "pts": [[0.42, 0.1], [0.15, 0.17], [-0.15, 0.13], [0.1, 0.08]]
+    },
+    {
+     "fill": "#7D93A6",
+     "pts": [[0.12, 0.04], [-0.02, 0.14], [0.0, 0.03]]
+    },
+    {
+     "fill": "#FFFFFF",
+     "oval": [0.27, -0.09, 0.39, 0.03]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.31, -0.06, 0.37, 0.0]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.15, "dir": -1, "amp": 0.3, "k": 0, "speed": 6 },
+   "name": "einen Heringsschwarm"
+  },
+  "dorsch": {
+   "parts": [
+    {
+     "fill": "#6E6C44",
+     "pts": [[-0.28, 0], [-0.5, -0.2], [-0.44, 0], [-0.5, 0.2]]
+    },
+    {
+     "fill": "#6E6C44",
+     "pts": [[0.05, -0.18], [-0.12, -0.3], [-0.18, -0.15]]
+    },
+    {
+     "fill": "#8C8A5A",
+     "pts": [[0.5, 0], [0.38, -0.14], [0.15, -0.2], [-0.15, -0.16], [-0.32, -0.05], [-0.32, 0.05], [-0.15, 0.16], [0.15, 0.2], [0.38, 0.14]]
+    },
+    {
+     "fill": "#D9D6B0",
+     "pts": [[0.42, 0.1], [0.15, 0.17], [-0.15, 0.13], [0.1, 0.08]]
+    },
+    {
+     "fill": "#6E6C44",
+     "pts": [[0.12, 0.04], [-0.02, 0.14], [0.0, 0.03]]
+    },
+    {
+     "fill": "#6E6C44",
+     "line": [[0.42, 0.13], [0.4, 0.24]],
+     "w": 0.02
+    },
+    {
+     "fill": "#FFFFFF",
+     "oval": [0.27, -0.09, 0.39, 0.03]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.31, -0.06, 0.37, 0.0]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.15, "dir": -1, "amp": 0.2, "k": 0, "speed": 4 },
+   "name": "einen Dorsch"
+  },
+  "clownfisch": {
+   "parts": [
+    {
+     "fill": "#1A1A1A",
+     "pts": [[-0.28, 0], [-0.5, -0.2], [-0.44, 0], [-0.5, 0.2]]
+    },
+    {
+     "fill": "#1A1A1A",
+     "pts": [[0.05, -0.18], [-0.12, -0.3], [-0.18, -0.15]]
+    },
+    {
+     "fill": "#F28C28",
+     "pts": [[0.5, 0], [0.38, -0.14], [0.15, -0.2], [-0.15, -0.16], [-0.32, -0.05], [-0.32, 0.05], [-0.15, 0.16], [0.15, 0.2], [0.38, 0.14]]
+    },
+    {
+     "fill": "#F7B267",
+     "pts": [[0.42, 0.1], [0.15, 0.17], [-0.15, 0.13], [0.1, 0.08]]
+    },
+    {
+     "fill": "#1A1A1A",
+     "pts": [[0.12, 0.04], [-0.02, 0.14], [0.0, 0.03]]
+    },
+    {
+     "fill": "#FFFFFF",
+     "pts": [[0.2, -0.19], [0.28, -0.17], [0.28, 0.17], [0.2, 0.19]]
+    },
+    {
+     "fill": "#FFFFFF",
+     "pts": [[-0.06, -0.18], [0.03, -0.19], [0.03, 0.19], [-0.06, 0.18]]
+    },
+    {
+     "fill": "#FFFFFF",
+     "pts": [[-0.3, -0.06], [-0.25, -0.1], [-0.25, 0.1], [-0.3, 0.06]]
+    },
+    {
+     "fill": "#FFFFFF",
+     "oval": [0.27, -0.09, 0.39, 0.03]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.31, -0.06, 0.37, 0.0]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.15, "dir": -1, "amp": 0.3, "k": 0, "speed": 6 },
+   "name": "einen Clownfisch"
+  },
+  "schneckenfisch": {
+   "parts": [
+    {
+     "fill": "#E3AEB9",
+     "pts": [[-0.28, 0], [-0.5, -0.2], [-0.44, 0], [-0.5, 0.2]]
+    },
+    {
+     "fill": "#E3AEB9",
+     "pts": [[0.05, -0.18], [-0.12, -0.3], [-0.18, -0.15]]
+    },
+    {
+     "fill": "#F2CFD6",
+     "pts": [[0.5, 0], [0.38, -0.14], [0.15, -0.2], [-0.15, -0.16], [-0.32, -0.05], [-0.32, 0.05], [-0.15, 0.16], [0.15, 0.2], [0.38, 0.14]]
+    },
+    {
+     "fill": "#FBE6EA",
+     "pts": [[0.42, 0.1], [0.15, 0.17], [-0.15, 0.13], [0.1, 0.08]]
+    },
+    {
+     "fill": "#E3AEB9",
+     "pts": [[0.12, 0.04], [-0.02, 0.14], [0.0, 0.03]]
+    },
+    {
+     "fill": "#FFFFFF",
+     "oval": [0.27, -0.09, 0.39, 0.03]
+    },
+    {
+     "fill": "#3A2A30",
+     "oval": [0.31, -0.06, 0.37, 0.0]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.15, "dir": -1, "amp": 0.4, "k": 0, "speed": 3 },
+   "name": "einen Schneckenfisch"
+  },
+  "laternenfisch": {
+   "parts": [
+    {
+     "fill": "#243040",
+     "pts": [[-0.28, 0], [-0.5, -0.2], [-0.44, 0], [-0.5, 0.2]]
+    },
+    {
+     "fill": "#243040",
+     "pts": [[0.05, -0.18], [-0.12, -0.3], [-0.18, -0.15]]
+    },
+    {
+     "fill": "#2E3A4A",
+     "pts": [[0.5, 0], [0.38, -0.14], [0.15, -0.2], [-0.15, -0.16], [-0.32, -0.05], [-0.32, 0.05], [-0.15, 0.16], [0.15, 0.2], [0.38, 0.14]]
+    },
+    {
+     "fill": "#45566B",
+     "pts": [[0.42, 0.1], [0.15, 0.17], [-0.15, 0.13], [0.1, 0.08]]
+    },
+    {
+     "fill": "#243040",
+     "pts": [[0.12, 0.04], [-0.02, 0.14], [0.0, 0.03]]
+    },
+    {
+     "fill": "#7FF7FF",
+     "oval": [-0.175, 0.1, -0.125, 0.15],
+     "glow": true
+    },
+    {
+     "fill": "#7FF7FF",
+     "oval": [-0.075, 0.1, -0.025, 0.15],
+     "glow": true
+    },
+    {
+     "fill": "#7FF7FF",
+     "oval": [0.025, 0.1, 0.075, 0.15],
+     "glow": true
+    },
+    {
+     "fill": "#7FF7FF",
+     "oval": [0.125, 0.1, 0.175, 0.15],
+     "glow": true
+    },
+    {
+     "fill": "#7FF7FF",
+     "oval": [0.225, 0.1, 0.275, 0.15],
+     "glow": true
+    },
+    {
+     "fill": "#FFFFFF",
+     "oval": [0.27, -0.09, 0.39, 0.03]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.31, -0.06, 0.37, 0.0]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.15, "dir": -1, "amp": 0.3, "k": 0, "speed": 6 },
+   "name": "Laternenfische"
+  },
+  "anglerfisch": {
+   "parts": [
+    {
+     "fill": "#3B3340",
+     "pts": [[-0.3, 0], [-0.5, -0.2], [-0.5, 0.2]]
+    },
+    {
+     "fill": "#3B3340",
+     "pts": [[0.36, -0.05], [0.25, -0.3], [0, -0.38], [-0.25, -0.28], [-0.36, -0.05], [-0.28, 0.2], [0, 0.3], [0.25, 0.25], [0.4, 0.14]]
+    },
+    {
+     "fill": "#1A1418",
+     "pts": [[0.4, 0.14], [0.1, 0.05], [0.3, 0.24]]
+    },
+    {
+     "fill": "#F2F2F2",
+     "pts": [[0.18, 0.07], [0.2, 0.15], [0.23, 0.08]]
+    },
+    {
+     "fill": "#F2F2F2",
+     "pts": [[0.27, 0.1], [0.29, 0.18], [0.32, 0.11]]
+    },
+    {
+     "fill": "#F2F2F2",
+     "pts": [[0.33, 0.13], [0.34, 0.2], [0.37, 0.14]]
+    },
+    {
+     "fill": "#5A4E60",
+     "line": [[0.05, -0.36], [0.2, -0.62], [0.42, -0.55]],
+     "w": 0.025
+    },
+    {
+     "fill": "#C8FF9E",
+     "oval": [0.37, -0.6, 0.49, -0.48],
+     "glow": true
+    },
+    {
+     "fill": "#DDE8A0",
+     "oval": [0.15, -0.15, 0.25, -0.05],
+     "glow": true
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.25, "dir": -1, "amp": 0.25, "k": 0, "speed": 3 },
+   "name": "einen Anglerfisch"
+  },
+  "qualle": {
+   "parts": [
+    {
+     "fill": "#F7CBE3",
+     "line": [[-0.18, 0.02], [-0.155, 0.15], [-0.153, 0.28], [-0.176, 0.41], [-0.203, 0.54], [-0.209, 0.67]],
+     "w": 0.025
+    },
+    {
+     "fill": "#F7CBE3",
+     "line": [[-0.06, 0.02], [-0.035, 0.15], [-0.033, 0.28], [-0.056, 0.41], [-0.083, 0.54], [-0.089, 0.67]],
+     "w": 0.025
+    },
+    {
+     "fill": "#F7CBE3",
+     "line": [[0.06, 0.02], [0.085, 0.15], [0.087, 0.28], [0.064, 0.41], [0.037, 0.54], [0.031, 0.67]],
+     "w": 0.025
+    },
+    {
+     "fill": "#F7CBE3",
+     "line": [[0.18, 0.02], [0.205, 0.15], [0.207, 0.28], [0.184, 0.41], [0.157, 0.54], [0.151, 0.67]],
+     "w": 0.025
+    },
+    {
+     "fill": "#F4B6D8",
+     "pts": [[-0.3, 0], [-0.28, -0.2], [-0.15, -0.33], [0, -0.36], [0.15, -0.33], [0.28, -0.2], [0.3, 0], [0.2, 0.04], [0.1, 0], [0, 0.04], [-0.1, 0], [-0.2, 0.04]]
+    },
+    {
+     "fill": "#FBDDEB",
+     "oval": [-0.15, -0.28, 0.05, -0.18]
+    }
+   ],
+   "sway": { "axis": "y", "frm": 0, "dir": 1, "amp": 0.25, "k": 6, "speed": 3 },
+   "name": "eine Qualle"
+  },
+  "leuchtqualle": {
+   "parts": [
+    {
+     "fill": "#9FF2FF",
+     "line": [[-0.18, 0.02], [-0.155, 0.15], [-0.153, 0.28], [-0.176, 0.41], [-0.203, 0.54], [-0.209, 0.67]],
+     "w": 0.025
+    },
+    {
+     "fill": "#9FF2FF",
+     "line": [[-0.06, 0.02], [-0.035, 0.15], [-0.033, 0.28], [-0.056, 0.41], [-0.083, 0.54], [-0.089, 0.67]],
+     "w": 0.025
+    },
+    {
+     "fill": "#9FF2FF",
+     "line": [[0.06, 0.02], [0.085, 0.15], [0.087, 0.28], [0.064, 0.41], [0.037, 0.54], [0.031, 0.67]],
+     "w": 0.025
+    },
+    {
+     "fill": "#9FF2FF",
+     "line": [[0.18, 0.02], [0.205, 0.15], [0.207, 0.28], [0.184, 0.41], [0.157, 0.54], [0.151, 0.67]],
+     "w": 0.025
+    },
+    {
+     "fill": "#8FE9FF",
+     "pts": [[-0.3, 0], [-0.28, -0.2], [-0.15, -0.33], [0, -0.36], [0.15, -0.33], [0.28, -0.2], [0.3, 0], [0.2, 0.04], [0.1, 0], [0, 0.04], [-0.1, 0], [-0.2, 0.04]],
+     "glow": true
+    },
+    {
+     "fill": "#E0FBFF",
+     "oval": [-0.15, -0.28, 0.05, -0.18],
+     "glow": true
+    }
+   ],
+   "sway": { "axis": "y", "frm": 0, "dir": 1, "amp": 0.25, "k": 6, "speed": 3 },
+   "name": "eine leuchtende Qualle"
+  },
+  "delfin": {
+   "parts": [
+    {
+     "fill": "#7D93AB",
+     "pts": [[-0.4, 0], [-0.5, -0.13], [-0.46, 0], [-0.5, 0.13]]
+    },
+    {
+     "fill": "#7D93AB",
+     "pts": [[0.02, -0.15], [-0.1, -0.32], [-0.14, -0.13]]
+    },
+    {
+     "fill": "#7D93AB",
+     "pts": [[0.5, 0.02], [0.4, -0.02], [0.3, -0.1], [0.1, -0.16], [-0.15, -0.13], [-0.35, -0.05], [-0.42, 0], [-0.35, 0.04], [-0.1, 0.1], [0.15, 0.12], [0.35, 0.06], [0.46, 0.05]]
+    },
+    {
+     "fill": "#D9E3EC",
+     "pts": [[0.42, 0.045], [0.15, 0.11], [-0.1, 0.085], [0.1, 0.05], [0.35, 0.03]]
+    },
+    {
+     "fill": "#6A7F96",
+     "pts": [[0.12, 0.1], [0.02, 0.24], [0.0, 0.1]]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.31, -0.06, 0.345, -0.025]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.2, "dir": -1, "amp": 0.35, "k": 0, "speed": 5 },
+   "name": "Delfine"
+  },
+  "hai": {
+   "parts": [
+    {
+     "fill": "#6E7E8C",
+     "pts": [[-0.36, 0], [-0.5, -0.3], [-0.44, 0], [-0.49, 0.16]]
+    },
+    {
+     "fill": "#6E7E8C",
+     "pts": [[0.08, -0.12], [-0.06, -0.36], [-0.12, -0.1]]
+    },
+    {
+     "fill": "#6E7E8C",
+     "pts": [[0.5, 0.02], [0.38, -0.08], [0.15, -0.13], [-0.2, -0.1], [-0.38, -0.03], [-0.38, 0.03], [-0.15, 0.09], [0.15, 0.11], [0.4, 0.07]]
+    },
+    {
+     "fill": "#E4E9EE",
+     "pts": [[0.44, 0.055], [0.15, 0.1], [-0.15, 0.075], [0.1, 0.04], [0.38, 0.03]]
+    },
+    {
+     "fill": "#5D6C79",
+     "pts": [[0.18, 0.08], [0.04, 0.26], [0.04, 0.08]]
+    },
+    {
+     "fill": "#4E5B66",
+     "line": [[0.24, -0.05], [0.23, 0.04]],
+     "w": 0.008
+    },
+    {
+     "fill": "#4E5B66",
+     "line": [[0.27, -0.05], [0.26, 0.04]],
+     "w": 0.008
+    },
+    {
+     "fill": "#4E5B66",
+     "line": [[0.3, -0.05], [0.29, 0.04]],
+     "w": 0.008
+    },
+    {
+     "fill": "#4E5B66",
+     "line": [[0.46, 0.05], [0.38, 0.06]],
+     "w": 0.01
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.35, -0.06, 0.38, -0.03]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.2, "dir": -1, "amp": 0.3, "k": 0, "speed": 3 },
+   "name": "einen Hai"
+  },
+  "hammerhai": {
+   "parts": [
+    {
+     "fill": "#6E7E8C",
+     "pts": [[-0.36, 0], [-0.5, -0.3], [-0.44, 0], [-0.49, 0.16]]
+    },
+    {
+     "fill": "#6E7E8C",
+     "pts": [[0.08, -0.12], [-0.06, -0.36], [-0.12, -0.1]]
+    },
+    {
+     "fill": "#6E7E8C",
+     "pts": [[0.5, 0.02], [0.38, -0.08], [0.15, -0.13], [-0.2, -0.1], [-0.38, -0.03], [-0.38, 0.03], [-0.15, 0.09], [0.15, 0.11], [0.4, 0.07]]
+    },
+    {
+     "fill": "#E4E9EE",
+     "pts": [[0.44, 0.055], [0.15, 0.1], [-0.15, 0.075], [0.1, 0.04], [0.38, 0.03]]
+    },
+    {
+     "fill": "#5D6C79",
+     "pts": [[0.18, 0.08], [0.04, 0.26], [0.04, 0.08]]
+    },
+    {
+     "fill": "#4E5B66",
+     "line": [[0.24, -0.05], [0.23, 0.04]],
+     "w": 0.008
+    },
+    {
+     "fill": "#4E5B66",
+     "line": [[0.27, -0.05], [0.26, 0.04]],
+     "w": 0.008
+    },
+    {
+     "fill": "#4E5B66",
+     "line": [[0.3, -0.05], [0.29, 0.04]],
+     "w": 0.008
+    },
+    {
+     "fill": "#4E5B66",
+     "line": [[0.46, 0.05], [0.38, 0.06]],
+     "w": 0.01
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.35, -0.06, 0.38, -0.03]
+    },
+    {
+     "fill": "#6E7E8C",
+     "pts": [[0.42, -0.06], [0.5, -0.07], [0.53, -0.04], [0.5, 0.03], [0.44, 0.03]]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.49, -0.06, 0.52, -0.03]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.2, "dir": -1, "amp": 0.3, "k": 0, "speed": 3 },
+   "name": "einen Hammerhai"
+  },
+  "wal": {
+   "parts": [
+    {
+     "fill": "#4B5D73",
+     "pts": [[-0.4, 0], [-0.5, -0.15], [-0.47, 0], [-0.5, 0.15]]
+    },
+    {
+     "fill": "#4B5D73",
+     "pts": [[0.5, 0.02], [0.42, -0.06], [0.25, -0.11], [0.0, -0.12], [-0.25, -0.08], [-0.42, -0.02], [-0.42, 0.02], [-0.2, 0.07], [0.05, 0.12], [0.3, 0.12], [0.45, 0.08]]
+    },
+    {
+     "fill": "#C9D3DE",
+     "pts": [[0.45, 0.08], [0.3, 0.12], [0.1, 0.12], [0.2, 0.07], [0.42, 0.04]]
+    },
+    {
+     "fill": "#9AA8B8",
+     "line": [[0.4, 0.06], [0.25, 0.105]],
+     "w": 0.006
+    },
+    {
+     "fill": "#9AA8B8",
+     "line": [[0.34, 0.072], [0.2, 0.105]],
+     "w": 0.006
+    },
+    {
+     "fill": "#9AA8B8",
+     "line": [[0.28, 0.084], [0.15, 0.105]],
+     "w": 0.006
+    },
+    {
+     "fill": "#4B5D73",
+     "pts": [[-0.15, -0.09], [-0.22, -0.15], [-0.25, -0.07]]
+    },
+    {
+     "fill": "#C9D3DE",
+     "pts": [[0.22, 0.1], [0.02, 0.32], [-0.03, 0.3], [0.12, 0.09]]
+    },
+    {
+     "fill": "#6E8096",
+     "oval": [0.428, -0.075, 0.452, -0.05]
+    },
+    {
+     "fill": "#6E8096",
+     "oval": [0.388, -0.065, 0.412, -0.04]
+    },
+    {
+     "fill": "#6E8096",
+     "oval": [0.348, -0.055, 0.372, -0.03]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.32, 0.02, 0.345, 0.045]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.25, "dir": -1, "amp": 0.3, "k": 0, "speed": 1.6 },
+   "name": "einen Buckelwal"
+  },
+  "pottwal": {
+   "parts": [
+    {
+     "fill": "#4A4F5A",
+     "pts": [[-0.4, 0], [-0.5, -0.15], [-0.47, 0], [-0.5, 0.15]]
+    },
+    {
+     "fill": "#4A4F5A",
+     "pts": [[0.5, -0.12], [0.5, 0.06], [0.42, 0.1], [0.2, 0.1], [0.0, 0.1], [-0.25, 0.06], [-0.42, 0.02], [-0.42, -0.02], [-0.2, -0.08], [0.05, -0.13], [0.3, -0.14]]
+    },
+    {
+     "fill": "#D9D9D9",
+     "pts": [[0.42, 0.1], [0.15, 0.1], [0.1, 0.12], [0.38, 0.12]]
+    },
+    {
+     "fill": "#4A4F5A",
+     "pts": [[-0.12, -0.1], [-0.18, -0.15], [-0.24, -0.07]]
+    },
+    {
+     "fill": "#3D424C",
+     "pts": [[0.12, 0.08], [0.04, 0.17], [0.02, 0.08]]
+    },
+    {
+     "fill": "#3D424C",
+     "line": [[0.0, -0.11], [-0.03, -0.03]],
+     "w": 0.006
+    },
+    {
+     "fill": "#3D424C",
+     "line": [[-0.06, -0.11], [-0.09, -0.03]],
+     "w": 0.006
+    },
+    {
+     "fill": "#3D424C",
+     "line": [[-0.12, -0.11], [-0.15, -0.03]],
+     "w": 0.006
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.3, 0.0, 0.325, 0.025]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.25, "dir": -1, "amp": 0.3, "k": 0, "speed": 1.4 },
+   "name": "einen Pottwal"
+  },
+  "narwal": {
+   "parts": [
+    {
+     "fill": "#F2EAD3",
+     "line": [[0.48, -0.02], [0.95, -0.12]],
+     "w": 0.022
+    },
+    {
+     "fill": "#C9CFC8",
+     "pts": [[-0.4, 0], [-0.5, -0.14], [-0.47, 0], [-0.5, 0.14]]
+    },
+    {
+     "fill": "#C9CFC8",
+     "pts": [[0.5, 0], [0.4, -0.1], [0.1, -0.14], [-0.25, -0.09], [-0.42, -0.02], [-0.42, 0.02], [-0.2, 0.08], [0.15, 0.12], [0.42, 0.08]]
+    },
+    {
+     "fill": "#6E7A7E",
+     "oval": [0.175, -0.108, 0.225, -0.072]
+    },
+    {
+     "fill": "#6E7A7E",
+     "oval": [0.025, -0.098, 0.075, -0.062]
+    },
+    {
+     "fill": "#6E7A7E",
+     "oval": [-0.125, -0.078, -0.075, -0.042]
+    },
+    {
+     "fill": "#6E7A7E",
+     "oval": [0.095, -0.058, 0.145, -0.022]
+    },
+    {
+     "fill": "#6E7A7E",
+     "oval": [-0.245, -0.058, -0.195, -0.022]
+    },
+    {
+     "fill": "#6E7A7E",
+     "oval": [0.255, -0.068, 0.305, -0.032]
+    },
+    {
+     "fill": "#6E7A7E",
+     "oval": [-0.045, -0.038, 0.005, -0.002]
+    },
+    {
+     "fill": "#9AA39C",
+     "pts": [[0.2, 0.09], [0.1, 0.2], [0.08, 0.09]]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.38, -0.03, 0.405, -0.005]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.25, "dir": -1, "amp": 0.3, "k": 0, "speed": 2 },
+   "name": "einen Narwal"
+  },
+  "robbe": {
+   "parts": [
+    {
+     "fill": "#7B7468",
+     "pts": [[-0.38, 0], [-0.5, -0.1], [-0.5, 0.1]]
+    },
+    {
+     "fill": "#7B7468",
+     "pts": [[0.5, 0.0], [0.45, -0.07], [0.32, -0.1], [0.1, -0.13], [-0.2, -0.1], [-0.35, -0.04], [-0.42, 0], [-0.35, 0.05], [-0.1, 0.1], [0.2, 0.1], [0.4, 0.06]]
+    },
+    {
+     "fill": "#5B554B",
+     "oval": [0.08, -0.095, 0.12, -0.065]
+    },
+    {
+     "fill": "#5B554B",
+     "oval": [-0.07, -0.075, -0.03, -0.045]
+    },
+    {
+     "fill": "#5B554B",
+     "oval": [0.2, -0.065, 0.24, -0.035]
+    },
+    {
+     "fill": "#5B554B",
+     "oval": [-0.2, -0.055, -0.16, -0.025]
+    },
+    {
+     "fill": "#6A6358",
+     "pts": [[0.15, 0.08], [0.05, 0.2], [0.02, 0.08]]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.47, -0.03, 0.51, 0.01]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.38, -0.065, 0.41, -0.035]
+    },
+    {
+     "fill": "#E8E2D0",
+     "line": [[0.47, 0.0], [0.55, -0.03]],
+     "w": 0.004
+    },
+    {
+     "fill": "#E8E2D0",
+     "line": [[0.47, 0.01], [0.55, 0.02]],
+     "w": 0.004
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.25, "dir": -1, "amp": 0.35, "k": 0, "speed": 3 },
+   "name": "eine Kegelrobbe"
+  },
+  "seeloewe": {
+   "parts": [
+    {
+     "fill": "#7B7468",
+     "pts": [[-0.38, 0], [-0.5, -0.1], [-0.5, 0.1]]
+    },
+    {
+     "fill": "#7B7468",
+     "pts": [[0.5, 0.0], [0.45, -0.07], [0.32, -0.1], [0.1, -0.13], [-0.2, -0.1], [-0.35, -0.04], [-0.42, 0], [-0.35, 0.05], [-0.1, 0.1], [0.2, 0.1], [0.4, 0.06]]
+    },
+    {
+     "fill": "#5B554B",
+     "oval": [0.08, -0.095, 0.12, -0.065]
+    },
+    {
+     "fill": "#5B554B",
+     "oval": [-0.07, -0.075, -0.03, -0.045]
+    },
+    {
+     "fill": "#5B554B",
+     "oval": [0.2, -0.065, 0.24, -0.035]
+    },
+    {
+     "fill": "#5B554B",
+     "oval": [-0.2, -0.055, -0.16, -0.025]
+    },
+    {
+     "fill": "#6A6358",
+     "pts": [[0.15, 0.08], [0.05, 0.2], [0.02, 0.08]]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.47, -0.03, 0.51, 0.01]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.38, -0.065, 0.41, -0.035]
+    },
+    {
+     "fill": "#E8E2D0",
+     "line": [[0.47, 0.0], [0.55, -0.03]],
+     "w": 0.004
+    },
+    {
+     "fill": "#E8E2D0",
+     "line": [[0.47, 0.01], [0.55, 0.02]],
+     "w": 0.004
+    }
+   ],
+   "recolor": { "#7B7468": "#8B6B4A", "#5B554B": "#8B6B4A", "#6A6358": "#6E5238" },
+   "sway": { "axis": "x", "frm": -0.25, "dir": -1, "amp": 0.35, "k": 0, "speed": 3 },
+   "name": "einen Seelöwen"
+  },
+  "schildkroete": {
+   "parts": [
+    {
+     "fill": "#A7B26A",
+     "pts": [[-0.25, 0.05], [-0.4, 0.16], [-0.42, 0.1], [-0.3, 0.02]]
+    },
+    {
+     "fill": "#A7B26A",
+     "oval": [0.22, -0.08, 0.44, 0.06]
+    },
+    {
+     "fill": "#6B7F3A",
+     "oval": [-0.32, -0.2, 0.28, 0.12]
+    },
+    {
+     "fill": "#8A9E4E",
+     "oval": [-0.19, -0.13, -0.05, -0.03]
+    },
+    {
+     "fill": "#8A9E4E",
+     "oval": [-0.01, -0.13, 0.13, -0.03]
+    },
+    {
+     "fill": "#8A9E4E",
+     "oval": [-0.1, -0.03, 0.04, 0.07]
+    },
+    {
+     "fill": "#8A9E4E",
+     "oval": [-0.27, -0.05, -0.13, 0.05]
+    },
+    {
+     "fill": "#8A9E4E",
+     "oval": [0.08, -0.05, 0.22, 0.05]
+    },
+    {
+     "fill": "#A7B26A",
+     "pts": [[0.12, 0.05], [0.02, 0.32], [-0.1, 0.3], [0.0, 0.05]]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.35, -0.045, 0.38, -0.015]
+    }
+   ],
+   "sway": { "axis": "y", "frm": 0.06, "dir": 1, "amp": 0.6, "k": 0, "speed": 2.5 },
+   "name": "eine Meeresschildkröte"
+  },
+  "kalmar": {
+   "parts": [
+    {
+     "fill": "#C0453A",
+     "line": [[0.18, -0.06], [0.24, -0.08], [0.3, -0.1], [0.36, -0.12], [0.42, -0.14], [0.48, -0.16]],
+     "w": 0.02
+    },
+    {
+     "fill": "#C0453A",
+     "line": [[0.18, -0.03], [0.24, -0.04], [0.3, -0.05], [0.36, -0.06], [0.42, -0.07], [0.48, -0.08]],
+     "w": 0.02
+    },
+    {
+     "fill": "#C0453A",
+     "line": [[0.18, 0.0], [0.24, 0.0], [0.3, 0.0], [0.36, 0.0], [0.42, 0.0], [0.48, 0.0]],
+     "w": 0.02
+    },
+    {
+     "fill": "#C0453A",
+     "line": [[0.18, 0.03], [0.24, 0.04], [0.3, 0.05], [0.36, 0.06], [0.42, 0.07], [0.48, 0.08]],
+     "w": 0.02
+    },
+    {
+     "fill": "#C0453A",
+     "line": [[0.18, 0.06], [0.24, 0.08], [0.3, 0.1], [0.36, 0.12], [0.42, 0.14], [0.48, 0.16]],
+     "w": 0.02
+    },
+    {
+     "fill": "#C0453A",
+     "line": [[0.18, -0.02], [0.27, 0.01], [0.36, 0.04], [0.45, 0.07], [0.54, 0.1], [0.63, 0.13], [0.72, 0.16], [0.81, 0.19]],
+     "w": 0.012
+    },
+    {
+     "fill": "#C0453A",
+     "line": [[0.18, 0.02], [0.27, -0.01], [0.36, -0.04], [0.45, -0.07], [0.54, -0.1], [0.63, -0.13], [0.72, -0.16], [0.81, -0.19]],
+     "w": 0.012
+    },
+    {
+     "fill": "#C0453A",
+     "pts": [[-0.45, -0.04], [-0.5, -0.16], [-0.33, -0.07]]
+    },
+    {
+     "fill": "#C0453A",
+     "pts": [[-0.45, 0.04], [-0.5, 0.16], [-0.33, 0.07]]
+    },
+    {
+     "fill": "#C0453A",
+     "pts": [[-0.5, 0], [-0.4, -0.08], [0.0, -0.1], [0.12, -0.07], [0.12, 0.07], [0.0, 0.1], [-0.4, 0.08]]
+    },
+    {
+     "fill": "#D4685D",
+     "oval": [0.08, -0.07, 0.22, 0.07]
+    },
+    {
+     "fill": "#F2F2F2",
+     "oval": [0.11, -0.045, 0.18, 0.025]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.135, -0.025, 0.165, 0.005]
+    }
+   ],
+   "sway": { "axis": "x", "frm": 0.2, "dir": 1, "amp": 0.25, "k": 10, "speed": 3 },
+   "name": "einen Riesenkalmar"
+  },
+  "pinguin": {
+   "parts": [
+    {
+     "fill": "#F2A93B",
+     "pts": [[-0.4, 0], [-0.52, -0.05], [-0.52, 0.05]]
+    },
+    {
+     "fill": "#1E2228",
+     "pts": [[0.5, 0], [0.4, -0.08], [0.1, -0.15], [-0.25, -0.1], [-0.42, 0], [-0.25, 0.08], [0.1, 0.13], [0.4, 0.07]]
+    },
+    {
+     "fill": "#FFFFFF",
+     "pts": [[0.38, 0.055], [0.1, 0.115], [-0.25, 0.065], [0.0, 0.035], [0.3, 0.02]]
+    },
+    {
+     "fill": "#F2A93B",
+     "pts": [[0.47, -0.03], [0.6, 0.0], [0.47, 0.02]]
+    },
+    {
+     "fill": "#2E333B",
+     "pts": [[0.1, -0.02], [-0.18, 0.2], [-0.08, 0.0]]
+    },
+    {
+     "fill": "#FFFFFF",
+     "oval": [0.36, -0.06, 0.41, -0.02]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.375, -0.05, 0.4, -0.025]
+    }
+   ],
+   "sway": { "axis": "x", "frm": 0.0, "dir": -1, "amp": 0.15, "k": 0, "speed": 8 },
+   "name": "Pinguine"
+  },
+  "meerechse": {
+   "parts": [
+    {
+     "fill": "#2E2E2B",
+     "line": [[0.2, 0.05], [0.15, 0.14]],
+     "w": 0.025
+    },
+    {
+     "fill": "#2E2E2B",
+     "line": [[-0.15, 0.04], [-0.22, 0.12]],
+     "w": 0.025
+    },
+    {
+     "fill": "#3B3B38",
+     "pts": [[0.5, 0.0], [0.42, -0.06], [0.3, -0.07], [0.1, -0.08], [-0.1, -0.06], [-0.3, -0.02], [-0.5, 0.0], [-0.3, 0.03], [-0.1, 0.06], [0.1, 0.07], [0.3, 0.06], [0.42, 0.05]]
+    },
+    {
+     "fill": "#5A5A52",
+     "pts": [[0.32, -0.07], [0.3, -0.12], [0.28, -0.065]]
+    },
+    {
+     "fill": "#5A5A52",
+     "pts": [[0.26, -0.07], [0.24, -0.12], [0.22, -0.065]]
+    },
+    {
+     "fill": "#5A5A52",
+     "pts": [[0.2, -0.07], [0.18, -0.12], [0.16, -0.065]]
+    },
+    {
+     "fill": "#5A5A52",
+     "pts": [[0.14, -0.07], [0.12, -0.12], [0.1, -0.065]]
+    },
+    {
+     "fill": "#5A5A52",
+     "pts": [[0.08, -0.07], [0.06, -0.12], [0.04, -0.065]]
+    },
+    {
+     "fill": "#5A5A52",
+     "pts": [[0.02, -0.07], [0.0, -0.12], [-0.02, -0.065]]
+    },
+    {
+     "fill": "#5A5A52",
+     "pts": [[-0.04, -0.07], [-0.06, -0.12], [-0.08, -0.065]]
+    },
+    {
+     "fill": "#B0503A",
+     "oval": [0.36, -0.05, 0.4, -0.015]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.1, "dir": -1, "amp": 0.3, "k": 4, "speed": 3 },
+   "name": "eine Meerechse"
+  },
+  "seeotter": {
+   "parts": [
+    {
+     "fill": "#7A5536",
+     "pts": [[-0.45, 0], [-0.3, -0.08], [0.0, -0.1], [0.3, -0.08], [0.42, -0.02], [0.3, 0.05], [0, 0.06], [-0.3, 0.05]]
+    },
+    {
+     "fill": "#C9A27E",
+     "oval": [0.28, -0.16, 0.5, 0.02]
+    },
+    {
+     "fill": "#8C8C8C",
+     "oval": [0.0, -0.2, 0.1, -0.11]
+    },
+    {
+     "fill": "#7A5536",
+     "line": [[0.15, -0.08], [0.08, -0.16]],
+     "w": 0.04
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.46, -0.1, 0.49, -0.07]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.38, -0.12, 0.405, -0.095]
+    }
+   ],
+   "sway": { "axis": "x", "frm": 0.0, "dir": -1, "amp": 0.08, "k": 0, "speed": 1.5 },
+   "name": "einen Seeotter"
+  },
+  "flohkrebs": {
+   "parts": [
+    {
+     "fill": "#E6D8C4",
+     "line": [[-0.2, -0.12], [-0.15, 0.05]],
+     "w": 0.03
+    },
+    {
+     "fill": "#E6D8C4",
+     "line": [[0, -0.12], [0.05, 0.05]],
+     "w": 0.03
+    },
+    {
+     "fill": "#E6D8C4",
+     "line": [[0.2, -0.12], [0.25, 0.05]],
+     "w": 0.03
+    },
+    {
+     "fill": "#F3E9DC",
+     "pts": [[0.5, 0], [0.3, -0.25], [0, -0.32], [-0.3, -0.25], [-0.5, 0], [-0.3, -0.1], [0, -0.15], [0.3, -0.1]]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.3, -0.22, 0.36, -0.16]
+    }
+   ],
+   "sway": { "axis": "y", "frm": -0.1, "dir": 1, "amp": 0.5, "k": 8, "speed": 8 },
+   "name": "Flohkrebse"
+  },
+  "krill": {
+   "parts": [
+    {
+     "fill": "#E6D8C4",
+     "line": [[-0.2, -0.12], [-0.15, 0.05]],
+     "w": 0.03
+    },
+    {
+     "fill": "#E6D8C4",
+     "line": [[0, -0.12], [0.05, 0.05]],
+     "w": 0.03
+    },
+    {
+     "fill": "#E6D8C4",
+     "line": [[0.2, -0.12], [0.25, 0.05]],
+     "w": 0.03
+    },
+    {
+     "fill": "#F3E9DC",
+     "pts": [[0.5, 0], [0.3, -0.25], [0, -0.32], [-0.3, -0.25], [-0.5, 0], [-0.3, -0.1], [0, -0.15], [0.3, -0.1]]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.3, -0.22, 0.36, -0.16]
+    }
+   ],
+   "recolor": { "#F3E9DC": "#F48A8A", "#E6D8C4": "#F4A6A6" },
+   "sway": { "axis": "y", "frm": -0.1, "dir": 1, "amp": 0.5, "k": 8, "speed": 8 },
+   "name": "Krill"
+  },
+  "hummer": {
+   "parts": [
+    {
+     "fill": "#24405E",
+     "line": [[-0.15, -0.05], [-0.12, 0]],
+     "w": 0.015
+    },
+    {
+     "fill": "#24405E",
+     "line": [[-0.05, -0.05], [-0.02, 0]],
+     "w": 0.015
+    },
+    {
+     "fill": "#24405E",
+     "line": [[0.05, -0.05], [0.08, 0]],
+     "w": 0.015
+    },
+    {
+     "fill": "#24405E",
+     "line": [[0.15, -0.05], [0.18, 0]],
+     "w": 0.015
+    },
+    {
+     "fill": "#B5452B",
+     "line": [[0.25, -0.1], [0.55, -0.3], [0.8, -0.25]],
+     "w": 0.008
+    },
+    {
+     "fill": "#B5452B",
+     "line": [[0.25, -0.09], [0.6, -0.2], [0.85, -0.12]],
+     "w": 0.008
+    },
+    {
+     "fill": "#2D4B6E",
+     "pts": [[0.25, -0.1], [0.1, -0.14], [-0.2, -0.12], [-0.4, -0.08], [-0.5, -0.02], [-0.4, -0.04], [-0.2, -0.04], [0.1, -0.04], [0.25, -0.05]]
+    },
+    {
+     "fill": "#2D4B6E",
+     "pts": [[0.2, -0.1], [0.42, -0.24], [0.56, -0.2], [0.44, -0.15], [0.54, -0.1], [0.38, -0.07]]
+    },
+    {
+     "fill": "#24405E",
+     "line": [[-0.25, -0.12], [-0.25, -0.04]],
+     "w": 0.006
+    },
+    {
+     "fill": "#24405E",
+     "line": [[-0.15, -0.12], [-0.15, -0.04]],
+     "w": 0.006
+    },
+    {
+     "fill": "#24405E",
+     "line": [[-0.05, -0.12], [-0.05, -0.04]],
+     "w": 0.006
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.2, -0.15, 0.235, -0.115]
+    }
+   ],
+   "name": "einen Hummer"
+  },
+  "seestern": {
+   "parts": [
+    {
+     "fill": "#E8673B",
+     "pts": [[0.0, -0.28], [-0.118, -0.253], [-0.476, -0.183], [-0.19, -0.097], [-0.294, -0.027], [-0.0, 0.0], [0.294, -0.027], [0.19, -0.097], [0.476, -0.183], [0.118, -0.253]]
+    },
+    {
+     "fill": "#F29A6E",
+     "oval": [-0.08, -0.18, 0.08, -0.1]
+    }
+   ],
+   "name": "einen Seestern"
+  },
+  "seegurke": {
+   "parts": [
+    {
+     "fill": "#B8847A",
+     "oval": [-0.5, -0.28, 0.5, 0.0]
+    },
+    {
+     "fill": "#9C6A60",
+     "oval": [-0.34, -0.3, -0.26, -0.22]
+    },
+    {
+     "fill": "#9C6A60",
+     "oval": [-0.14, -0.3, -0.06, -0.22]
+    },
+    {
+     "fill": "#9C6A60",
+     "oval": [0.06, -0.3, 0.14, -0.22]
+    },
+    {
+     "fill": "#9C6A60",
+     "oval": [0.26, -0.3, 0.34, -0.22]
+    },
+    {
+     "fill": "#E8C8C0",
+     "line": [[0.48, -0.14], [0.58, -0.2]],
+     "w": 0.012
+    },
+    {
+     "fill": "#E8C8C0",
+     "line": [[0.48, -0.14], [0.58, -0.14]],
+     "w": 0.012
+    },
+    {
+     "fill": "#E8C8C0",
+     "line": [[0.48, -0.14], [0.58, -0.08]],
+     "w": 0.012
+    }
+   ],
+   "sway": { "axis": "x", "frm": 0.0, "dir": 1, "amp": 0.03, "k": 2, "speed": 1 },
+   "name": "eine Seegurke"
+  },
+  "eisbaer": {
+   "parts": [
+    {
+     "fill": "#F2EFE6",
+     "pts": [[-0.38, -0.3], [-0.26, -0.3], [-0.25, 0], [-0.39, 0]]
+    },
+    {
+     "fill": "#F2EFE6",
+     "pts": [[-0.21, -0.3], [-0.09, -0.3], [-0.08, 0], [-0.22, 0]]
+    },
+    {
+     "fill": "#F2EFE6",
+     "pts": [[0.06, -0.3], [0.18, -0.3], [0.19, 0], [0.05, 0]]
+    },
+    {
+     "fill": "#F2EFE6",
+     "pts": [[0.22, -0.3], [0.34, -0.3], [0.35, 0], [0.21, 0]]
+    },
+    {
+     "fill": "#F7F4EC",
+     "pts": [[-0.45, -0.3], [-0.4, -0.52], [-0.1, -0.6], [0.25, -0.55], [0.38, -0.45], [0.42, -0.3], [0.35, -0.2], [-0.4, -0.2]]
+    },
+    {
+     "fill": "#F7F4EC",
+     "pts": [[0.32, -0.45], [0.45, -0.52], [0.58, -0.45], [0.62, -0.38], [0.55, -0.34], [0.38, -0.33]]
+    },
+    {
+     "fill": "#F7F4EC",
+     "oval": [0.4, -0.58, 0.47, -0.5]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.6, -0.42, 0.64, -0.37]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.5, -0.47, 0.53, -0.44]
+    }
+   ],
+   "name": "einen Eisbären"
+  },
+  "algen": {
+   "parts": [
+    {
+     "fill": "#3E7F33",
+     "pts": [[-0.31, -0.0], [-0.312, -0.1], [-0.319, -0.2], [-0.331, -0.3], [-0.347, -0.4], [-0.369, -0.5], [-0.394, -0.6], [-0.425, -0.7], [-0.46, -0.8], [-0.447, -0.8], [-0.398, -0.7], [-0.354, -0.6], [-0.315, -0.5], [-0.281, -0.4], [-0.251, -0.3], [-0.226, -0.2], [-0.206, -0.1], [-0.19, -0.0]]
+    },
+    {
+     "fill": "#4E8F3A",
+     "pts": [[-0.07, -0.0], [-0.068, -0.125], [-0.064, -0.25], [-0.056, -0.375], [-0.045, -0.5], [-0.031, -0.625], [-0.014, -0.75], [0.007, -0.875], [0.03, -1.0], [0.046, -1.0], [0.038, -0.875], [0.033, -0.75], [0.031, -0.625], [0.033, -0.5], [0.037, -0.375], [0.045, -0.25], [0.056, -0.125], [0.07, -0.0]]
+    },
+    {
+     "fill": "#5FA346",
+     "pts": [[0.16, -0.0], [0.162, -0.087], [0.169, -0.175], [0.181, -0.262], [0.198, -0.35], [0.219, -0.438], [0.244, -0.525], [0.275, -0.612], [0.31, -0.7], [0.323, -0.7], [0.302, -0.612], [0.284, -0.525], [0.272, -0.438], [0.264, -0.35], [0.261, -0.262], [0.263, -0.175], [0.269, -0.087], [0.28, -0.0]]
+    }
+   ],
+   "sway": { "axis": "y", "frm": 0, "dir": -1, "amp": 0.15, "k": 3, "speed": 1.4 }
+  },
+  "kelp": {
+   "parts": [
+    {
+     "fill": "#7A5A18",
+     "line": [[0.0, 0.0], [0.031, -0.083], [0.039, -0.167], [0.017, -0.25], [-0.018, -0.333], [-0.039, -0.417], [-0.031, -0.5], [0.001, -0.583], [0.032, -0.667], [0.039, -0.75], [0.016, -0.833], [-0.018, -0.917], [-0.039, -1.0]],
+     "w": 0.025
+    },
+    {
+     "fill": "#A57C24",
+     "pts": [[0.031, -0.083], [0.171, -0.113], [0.251, -0.153], [0.111, -0.133]]
+    },
+    {
+     "fill": "#C49A3A",
+     "oval": [0.016, -0.098, 0.046, -0.068]
+    },
+    {
+     "fill": "#A57C24",
+     "pts": [[0.039, -0.167], [-0.101, -0.197], [-0.181, -0.237], [-0.041, -0.217]]
+    },
+    {
+     "fill": "#C49A3A",
+     "oval": [0.024, -0.182, 0.054, -0.152]
+    },
+    {
+     "fill": "#8E6A1C",
+     "pts": [[0.017, -0.25], [0.157, -0.28], [0.237, -0.32], [0.097, -0.3]]
+    },
+    {
+     "fill": "#C49A3A",
+     "oval": [0.002, -0.265, 0.032, -0.235]
+    },
+    {
+     "fill": "#A57C24",
+     "pts": [[-0.018, -0.333], [-0.158, -0.363], [-0.238, -0.403], [-0.098, -0.383]]
+    },
+    {
+     "fill": "#C49A3A",
+     "oval": [-0.033, -0.348, -0.003, -0.318]
+    },
+    {
+     "fill": "#A57C24",
+     "pts": [[-0.039, -0.417], [0.101, -0.447], [0.181, -0.487], [0.041, -0.467]]
+    },
+    {
+     "fill": "#C49A3A",
+     "oval": [-0.054, -0.432, -0.024, -0.402]
+    },
+    {
+     "fill": "#8E6A1C",
+     "pts": [[-0.031, -0.5], [-0.171, -0.53], [-0.251, -0.57], [-0.111, -0.55]]
+    },
+    {
+     "fill": "#C49A3A",
+     "oval": [-0.046, -0.515, -0.016, -0.485]
+    },
+    {
+     "fill": "#A57C24",
+     "pts": [[0.001, -0.583], [0.141, -0.613], [0.221, -0.653], [0.081, -0.633]]
+    },
+    {
+     "fill": "#C49A3A",
+     "oval": [-0.014, -0.598, 0.016, -0.568]
+    },
+    {
+     "fill": "#A57C24",
+     "pts": [[0.032, -0.667], [-0.108, -0.697], [-0.188, -0.737], [-0.048, -0.717]]
+    },
+    {
+     "fill": "#C49A3A",
+     "oval": [0.017, -0.682, 0.047, -0.652]
+    },
+    {
+     "fill": "#8E6A1C",
+     "pts": [[0.039, -0.75], [0.179, -0.78], [0.259, -0.82], [0.119, -0.8]]
+    },
+    {
+     "fill": "#C49A3A",
+     "oval": [0.024, -0.765, 0.054, -0.735]
+    },
+    {
+     "fill": "#A57C24",
+     "pts": [[0.016, -0.833], [-0.124, -0.863], [-0.204, -0.903], [-0.064, -0.883]]
+    },
+    {
+     "fill": "#C49A3A",
+     "oval": [0.001, -0.848, 0.031, -0.818]
+    },
+    {
+     "fill": "#A57C24",
+     "pts": [[-0.018, -0.917], [0.122, -0.947], [0.202, -0.987], [0.062, -0.967]]
+    },
+    {
+     "fill": "#C49A3A",
+     "oval": [-0.033, -0.932, -0.003, -0.902]
+    }
+   ],
+   "sway": { "axis": "y", "frm": 0, "dir": -1, "amp": 0.06, "k": 2.5, "speed": 1.0 }
+  },
+  "anemone": {
+   "parts": [
+    {
+     "fill": "#F28CB1",
+     "line": [[-0.24, -0.25], [-0.467, -0.75], [-0.5, -1.0]],
+     "w": 0.06
+    },
+    {
+     "fill": "#F28CB1",
+     "line": [[-0.12, -0.25], [-0.245, -0.75], [-0.25, -1.0]],
+     "w": 0.06
+    },
+    {
+     "fill": "#F28CB1",
+     "line": [[0.0, -0.25], [0.0, -0.75], [0.0, -1.0]],
+     "w": 0.06
+    },
+    {
+     "fill": "#F28CB1",
+     "line": [[0.12, -0.25], [0.245, -0.75], [0.25, -1.0]],
+     "w": 0.06
+    },
+    {
+     "fill": "#F28CB1",
+     "line": [[0.24, -0.25], [0.467, -0.75], [0.5, -1.0]],
+     "w": 0.06
+    },
+    {
+     "fill": "#D9467A",
+     "pts": [[-0.3, 0], [-0.25, -0.3], [0.25, -0.3], [0.3, 0]]
+    }
+   ],
+   "sway": { "axis": "y", "frm": -0.3, "dir": -1, "amp": 0.2, "k": 5, "speed": 2.2 }
+  },
+  "koralle_ast": {
+   "parts": [
+    {
+     "fill": "#F27BA0",
+     "line": [[0, 0], [0.0, -0.35]],
+     "w": 0.06666666666666667
+    },
+    {
+     "fill": "#F27BA0",
+     "line": [[0.0, -0.35], [-0.11, -0.577]],
+     "w": 0.05500000000000001
+    },
+    {
+     "fill": "#F27BA0",
+     "line": [[-0.11, -0.577], [-0.252, -0.69]],
+     "w": 0.043333333333333335
+    },
+    {
+     "fill": "#F27BA0",
+     "line": [[-0.252, -0.69], [-0.379, -0.718]],
+     "w": 0.03166666666666667
+    },
+    {
+     "fill": "#F27BA0",
+     "line": [[-0.252, -0.69], [-0.301, -0.807]],
+     "w": 0.03166666666666667
+    },
+    {
+     "fill": "#F27BA0",
+     "line": [[-0.11, -0.577], [-0.101, -0.753]],
+     "w": 0.043333333333333335
+    },
+    {
+     "fill": "#F27BA0",
+     "line": [[-0.101, -0.753], [-0.15, -0.87]],
+     "w": 0.03166666666666667
+    },
+    {
+     "fill": "#F27BA0",
+     "line": [[-0.101, -0.753], [-0.036, -0.858]],
+     "w": 0.03166666666666667
+    },
+    {
+     "fill": "#F27BA0",
+     "line": [[0.0, -0.35], [0.117, -0.565]],
+     "w": 0.05500000000000001
+    },
+    {
+     "fill": "#F27BA0",
+     "line": [[0.117, -0.565], [0.126, -0.741]],
+     "w": 0.043333333333333335
+    },
+    {
+     "fill": "#F27BA0",
+     "line": [[0.126, -0.741], [0.077, -0.858]],
+     "w": 0.03166666666666667
+    },
+    {
+     "fill": "#F27BA0",
+     "line": [[0.126, -0.741], [0.191, -0.846]],
+     "w": 0.03166666666666667
+    },
+    {
+     "fill": "#F27BA0",
+     "line": [[0.117, -0.565], [0.262, -0.658]],
+     "w": 0.043333333333333335
+    },
+    {
+     "fill": "#F27BA0",
+     "line": [[0.262, -0.658], [0.326, -0.763]],
+     "w": 0.03166666666666667
+    },
+    {
+     "fill": "#F27BA0",
+     "line": [[0.262, -0.658], [0.382, -0.666]],
+     "w": 0.03166666666666667
+    }
+   ]
+  },
+  "koralle_gelb": {
+   "parts": [
+    {
+     "fill": "#F2B233",
+     "line": [[0, 0], [0.033, -0.328]],
+     "w": 0.06666666666666667
+    },
+    {
+     "fill": "#F2B233",
+     "line": [[0.033, -0.328], [-0.049, -0.552]],
+     "w": 0.05500000000000001
+    },
+    {
+     "fill": "#F2B233",
+     "line": [[-0.049, -0.552], [-0.171, -0.671]],
+     "w": 0.043333333333333335
+    },
+    {
+     "fill": "#F2B233",
+     "line": [[-0.171, -0.671], [-0.288, -0.71]],
+     "w": 0.03166666666666667
+    },
+    {
+     "fill": "#F2B233",
+     "line": [[-0.171, -0.671], [-0.207, -0.785]],
+     "w": 0.03166666666666667
+    },
+    {
+     "fill": "#F2B233",
+     "line": [[-0.049, -0.552], [-0.024, -0.716]],
+     "w": 0.043333333333333335
+    },
+    {
+     "fill": "#F2B233",
+     "line": [[-0.024, -0.716], [-0.059, -0.83]],
+     "w": 0.03166666666666667
+    },
+    {
+     "fill": "#F2B233",
+     "line": [[-0.024, -0.716], [0.047, -0.809]],
+     "w": 0.03166666666666667
+    },
+    {
+     "fill": "#F2B233",
+     "line": [[0.033, -0.328], [0.163, -0.519]],
+     "w": 0.05500000000000001
+    },
+    {
+     "fill": "#F2B233",
+     "line": [[0.163, -0.519], [0.188, -0.683]],
+     "w": 0.043333333333333335
+    },
+    {
+     "fill": "#F2B233",
+     "line": [[0.188, -0.683], [0.153, -0.798]],
+     "w": 0.03166666666666667
+    },
+    {
+     "fill": "#F2B233",
+     "line": [[0.188, -0.683], [0.259, -0.776]],
+     "w": 0.03166666666666667
+    },
+    {
+     "fill": "#F2B233",
+     "line": [[0.163, -0.519], [0.307, -0.592]],
+     "w": 0.043333333333333335
+    },
+    {
+     "fill": "#F2B233",
+     "line": [[0.307, -0.592], [0.378, -0.685]],
+     "w": 0.03166666666666667
+    },
+    {
+     "fill": "#F2B233",
+     "line": [[0.307, -0.592], [0.421, -0.589]],
+     "w": 0.03166666666666667
+    }
+   ]
+  },
+  "koralle_hirn": {
+   "parts": [
+    {
+     "fill": "#D9A24A",
+     "pts": [[-0.5, 0], [-0.45, -0.25], [-0.25, -0.42], [0, -0.46], [0.25, -0.42], [0.45, -0.25], [0.5, 0]]
+    },
+    {
+     "fill": "#B07E2E",
+     "line": [[-0.38, -0.05], [-0.33, -0.12], [-0.393, -0.19], [-0.426, -0.26], [-0.355, -0.33], [-0.34, -0.4]],
+     "w": 0.015
+    },
+    {
+     "fill": "#B07E2E",
+     "line": [[-0.148, -0.05], [-0.169, -0.12], [-0.238, -0.19], [-0.199, -0.26], [-0.14, -0.33], [-0.194, -0.4]],
+     "w": 0.015
+    },
+    {
+     "fill": "#B07E2E",
+     "line": [[0.045, -0.05], [-0.026, -0.12], [-0.039, -0.19], [0.036, -0.26], [0.029, -0.33], [-0.044, -0.4]],
+     "w": 0.015
+    },
+    {
+     "fill": "#B07E2E",
+     "line": [[0.197, -0.05], [0.14, -0.12], [0.196, -0.19], [0.238, -0.26], [0.172, -0.33], [0.146, -0.4]],
+     "w": 0.015
+    },
+    {
+     "fill": "#B07E2E",
+     "line": [[0.342, -0.05], [0.352, -0.12], [0.425, -0.19], [0.396, -0.26], [0.331, -0.33], [0.377, -0.4]],
+     "w": 0.015
+    }
+   ]
+  },
+  "koralle_faecher": {
+   "parts": [
+    {
+     "fill": "#9B5DE5",
+     "pts": [[0, 0], [-0.48, -0.55], [-0.38, -0.85], [0, -1.0], [0.38, -0.85], [0.48, -0.55]]
+    },
+    {
+     "fill": "#7B3FC4",
+     "line": [[0, 0], [-0.4, -0.75]],
+     "w": 0.012
+    },
+    {
+     "fill": "#7B3FC4",
+     "line": [[0, 0], [-0.3, -0.8]],
+     "w": 0.012
+    },
+    {
+     "fill": "#7B3FC4",
+     "line": [[0, 0], [-0.2, -0.85]],
+     "w": 0.012
+    },
+    {
+     "fill": "#7B3FC4",
+     "line": [[0, 0], [-0.1, -0.9]],
+     "w": 0.012
+    },
+    {
+     "fill": "#7B3FC4",
+     "line": [[0, 0], [0.0, -0.95]],
+     "w": 0.012
+    },
+    {
+     "fill": "#7B3FC4",
+     "line": [[0, 0], [0.1, -0.9]],
+     "w": 0.012
+    },
+    {
+     "fill": "#7B3FC4",
+     "line": [[0, 0], [0.2, -0.85]],
+     "w": 0.012
+    },
+    {
+     "fill": "#7B3FC4",
+     "line": [[0, 0], [0.3, -0.8]],
+     "w": 0.012
+    },
+    {
+     "fill": "#7B3FC4",
+     "line": [[0, 0], [0.4, -0.75]],
+     "w": 0.012
+    },
+    {
+     "fill": "#7B3FC4",
+     "line": [[-0.178, -0.226], [0, -0.392], [0.178, -0.226]],
+     "w": 0.01
+    },
+    {
+     "fill": "#7B3FC4",
+     "line": [[-0.305, -0.388], [0, -0.672], [0.305, -0.388]],
+     "w": 0.01
+    },
+    {
+     "fill": "#7B3FC4",
+     "line": [[-0.432, -0.55], [0, -0.952], [0.432, -0.55]],
+     "w": 0.01
+    }
+   ],
+   "sway": { "axis": "y", "frm": 0, "dir": -1, "amp": 0.05, "k": 1, "speed": 1.2 }
+  },
+  "fels1": {
+   "parts": [
+    {
+     "fill": "#6F6A64",
+     "pts": [[-0.5, 0], [-0.42, -0.3], [-0.15, -0.5], [0.2, -0.45], [0.45, -0.25], [0.5, 0]]
+    },
+    {
+     "fill": "#8A847C",
+     "pts": [[-0.38, -0.3], [-0.15, -0.46], [0.15, -0.42], [-0.05, -0.32]]
+    }
+   ]
+  },
+  "fels2": {
+   "parts": [
+    {
+     "fill": "#5E5A55",
+     "pts": [[-0.5, 0], [-0.35, -0.6], [-0.05, -0.85], [0.25, -0.7], [0.4, -0.4], [0.5, 0]]
+    },
+    {
+     "fill": "#78736C",
+     "pts": [[-0.3, -0.55], [-0.05, -0.8], [0.18, -0.68], [0.0, -0.55]]
+    }
+   ]
+  },
+  "lava": {
+   "parts": [
+    {
+     "fill": "#2F2B2A",
+     "pts": [[-0.5, 0], [-0.4, -0.35], [-0.1, -0.55], [0.25, -0.5], [0.45, -0.3], [0.5, 0]]
+    },
+    {
+     "fill": "#45403E",
+     "pts": [[-0.32, -0.32], [-0.1, -0.5], [0.15, -0.45], [-0.02, -0.33]]
+    }
+   ]
+  },
+  "wrack": {
+   "parts": [
+    {
+     "fill": "#5A3E24",
+     "pts": [[-0.5, 0], [-0.48, -0.18], [-0.3, -0.26], [0.2, -0.28], [0.42, -0.36], [0.5, -0.3], [0.45, -0.1], [0.35, 0]]
+    },
+    {
+     "fill": "#3E2A18",
+     "line": [[-0.35, -0.27], [-0.33, -0.02]],
+     "w": 0.012
+    },
+    {
+     "fill": "#3E2A18",
+     "line": [[-0.2, -0.27], [-0.18, -0.02]],
+     "w": 0.012
+    },
+    {
+     "fill": "#3E2A18",
+     "line": [[-0.05, -0.27], [-0.03, -0.02]],
+     "w": 0.012
+    },
+    {
+     "fill": "#3E2A18",
+     "line": [[0.1, -0.27], [0.12, -0.02]],
+     "w": 0.012
+    },
+    {
+     "fill": "#3E2A18",
+     "line": [[0.25, -0.27], [0.27, -0.02]],
+     "w": 0.012
+    },
+    {
+     "fill": "#7A5A3A",
+     "line": [[-0.48, -0.18], [0.42, -0.36]],
+     "w": 0.012
+    },
+    {
+     "fill": "#3E2A18",
+     "pts": [[-0.42, -0.2], [-0.3, -0.2], [-0.32, -0.12], [-0.44, -0.12]]
+    },
+    {
+     "fill": "#6B4B2E",
+     "line": [[0.0, -0.28], [-0.12, -0.62]],
+     "w": 0.022
+    },
+    {
+     "fill": "#6B4B2E",
+     "line": [[-0.12, -0.62], [-0.08, -0.7]],
+     "w": 0.012
+    },
+    {
+     "fill": "#6B4B2E",
+     "line": [[-0.08, -0.5], [0.1, -0.45]],
+     "w": 0.01
+    },
+    {
+     "fill": "#4C4C4C",
+     "line": [[0.45, -0.33], [0.55, -0.25], [0.53, -0.1]],
+     "w": 0.012
+    },
+    {
+     "fill": "#4C4C4C",
+     "pts": [[0.5, -0.12], [0.58, -0.05], [0.52, 0.0], [0.46, -0.06]]
+    }
+   ],
+   "name": "das alte Holzschiff"
+  },
+  "titanic": {
+   "parts": [
+    {
+     "fill": "#1F1F22",
+     "pts": [[-0.5, 0], [-0.48, -0.32], [-0.45, -0.36], [-0.4, -0.31], [-0.36, -0.38], [-0.3, -0.33], [0.38, -0.36], [0.5, -0.42], [0.48, -0.25], [0.4, -0.08], [0.3, 0]]
+    },
+    {
+     "fill": "#7A2A22",
+     "pts": [[-0.5, 0], [-0.49, -0.06], [0.35, -0.06], [0.3, 0]]
+    },
+    {
+     "fill": "#D8D2C4",
+     "pts": [[-0.3, -0.33], [0.25, -0.35], [0.25, -0.44], [-0.05, -0.44], [-0.05, -0.5], [-0.3, -0.5]]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [-0.408, -0.25, -0.392, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [-0.358, -0.25, -0.342, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [-0.308, -0.25, -0.292, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [-0.258, -0.25, -0.242, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [-0.208, -0.25, -0.192, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [-0.158, -0.25, -0.142, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [-0.108, -0.25, -0.092, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [-0.058, -0.25, -0.042, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [-0.008, -0.25, 0.008, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [0.042, -0.25, 0.058, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [0.092, -0.25, 0.108, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [0.142, -0.25, 0.158, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [0.192, -0.25, 0.208, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [0.242, -0.25, 0.258, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [0.292, -0.25, 0.308, -0.235]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [0.342, -0.25, 0.358, -0.235]
+    },
+    {
+     "fill": "#C7C1B3",
+     "line": [[-0.3, -0.38], [0.38, -0.39], [0.5, -0.45]],
+     "w": 0.004
+    },
+    {
+     "fill": "#C7C1B3",
+     "line": [[-0.25, -0.36], [-0.25, -0.39]],
+     "w": 0.003
+    },
+    {
+     "fill": "#C7C1B3",
+     "line": [[-0.2, -0.36], [-0.2, -0.39]],
+     "w": 0.003
+    },
+    {
+     "fill": "#C7C1B3",
+     "line": [[-0.15, -0.36], [-0.15, -0.39]],
+     "w": 0.003
+    },
+    {
+     "fill": "#C7C1B3",
+     "line": [[-0.1, -0.36], [-0.1, -0.39]],
+     "w": 0.003
+    },
+    {
+     "fill": "#C7C1B3",
+     "line": [[-0.05, -0.36], [-0.05, -0.39]],
+     "w": 0.003
+    },
+    {
+     "fill": "#C7C1B3",
+     "line": [[0.0, -0.36], [0.0, -0.39]],
+     "w": 0.003
+    },
+    {
+     "fill": "#C7C1B3",
+     "line": [[0.05, -0.36], [0.05, -0.39]],
+     "w": 0.003
+    },
+    {
+     "fill": "#C7C1B3",
+     "line": [[0.1, -0.36], [0.1, -0.39]],
+     "w": 0.003
+    },
+    {
+     "fill": "#C7C1B3",
+     "line": [[0.15, -0.36], [0.15, -0.39]],
+     "w": 0.003
+    },
+    {
+     "fill": "#C7C1B3",
+     "line": [[0.2, -0.36], [0.2, -0.39]],
+     "w": 0.003
+    },
+    {
+     "fill": "#C7C1B3",
+     "line": [[0.25, -0.36], [0.25, -0.39]],
+     "w": 0.003
+    },
+    {
+     "fill": "#C7C1B3",
+     "line": [[0.3, -0.36], [0.3, -0.39]],
+     "w": 0.003
+    },
+    {
+     "fill": "#C7C1B3",
+     "line": [[0.35, -0.36], [0.35, -0.39]],
+     "w": 0.003
+    },
+    {
+     "fill": "#8A8478",
+     "line": [[0.3, -0.37], [0.36, -0.55]],
+     "w": 0.008
+    },
+    {
+     "fill": "#A0522D",
+     "line": [[-0.42, -0.3], [-0.416, -0.2]],
+     "w": 0.01
+    },
+    {
+     "fill": "#A0522D",
+     "line": [[-0.35, -0.28], [-0.346, -0.17]],
+     "w": 0.01
+    },
+    {
+     "fill": "#A0522D",
+     "line": [[-0.28, -0.26], [-0.276, -0.14]],
+     "w": 0.01
+    },
+    {
+     "fill": "#A0522D",
+     "line": [[-0.21, -0.3], [-0.206, -0.11]],
+     "w": 0.01
+    },
+    {
+     "fill": "#A0522D",
+     "line": [[-0.14, -0.28], [-0.136, -0.2]],
+     "w": 0.01
+    },
+    {
+     "fill": "#A0522D",
+     "line": [[-0.07, -0.26], [-0.066, -0.17]],
+     "w": 0.01
+    },
+    {
+     "fill": "#A0522D",
+     "line": [[0.0, -0.3], [0.004, -0.14]],
+     "w": 0.01
+    },
+    {
+     "fill": "#A0522D",
+     "line": [[0.07, -0.28], [0.074, -0.11]],
+     "w": 0.01
+    },
+    {
+     "fill": "#A0522D",
+     "line": [[0.14, -0.26], [0.144, -0.2]],
+     "w": 0.01
+    },
+    {
+     "fill": "#A0522D",
+     "line": [[0.21, -0.3], [0.214, -0.17]],
+     "w": 0.01
+    },
+    {
+     "fill": "#A0522D",
+     "line": [[0.28, -0.28], [0.284, -0.14]],
+     "w": 0.01
+    },
+    {
+     "fill": "#A0522D",
+     "line": [[0.35, -0.26], [0.354, -0.11]],
+     "w": 0.01
+    },
+    {
+     "fill": "#8B4A2B",
+     "oval": [-0.23, -0.38, -0.17, -0.33]
+    },
+    {
+     "fill": "#8B4A2B",
+     "oval": [-0.03, -0.38, 0.03, -0.33]
+    },
+    {
+     "fill": "#8B4A2B",
+     "oval": [0.15, -0.38, 0.21, -0.33]
+    }
+   ],
+   "name": "das Wrack der Titanic"
+  },
+  "raucher": {
+   "parts": [
+    {
+     "fill": "#2A2522",
+     "pts": [[-0.5, 0], [-0.3, -0.35], [-0.22, -0.7], [-0.12, -1.0], [0.12, -1.0], [0.2, -0.6], [0.35, -0.3], [0.5, 0]]
+    },
+    {
+     "fill": "#4A3F38",
+     "pts": [[-0.25, -0.5], [-0.12, -0.95], [0.0, -0.95], [-0.08, -0.5]]
+    },
+    {
+     "fill": "#C26A2C",
+     "pts": [[-0.12, -1.0], [0.12, -1.0], [0.1, -0.96], [-0.1, -0.96]]
+    }
+   ],
+   "emit": { "x": 0, "y": -1.0, "kind": "rauch" },
+   "name": "einen Schwarzen Raucher"
+  },
+  "roehrenwurm": {
+   "parts": [
+    {
+     "fill": "#EDE6D6",
+     "pts": [[-0.08, 0], [-0.06, -0.8], [0.06, -0.8], [0.08, 0]]
+    },
+    {
+     "fill": "#D7263D",
+     "oval": [-0.13, -1.0, 0.13, -0.74]
+    },
+    {
+     "fill": "#F05A6E",
+     "oval": [-0.06, -0.97, 0.04, -0.86]
+    }
+   ],
+   "sway": { "axis": "y", "frm": 0, "dir": -1, "amp": 0.08, "k": 2, "speed": 1.5 },
+   "name": "Riesen-Röhrenwürmer"
+  },
+  "eisberg": {
+   "parts": [
+    {
+     "fill": "#CFEAF7",
+     "pts": [[-0.4, 0], [-0.5, 0.25], [-0.35, 0.6], [-0.05, 0.9], [0.3, 0.7], [0.5, 0.3], [0.42, 0]]
+    },
+    {
+     "fill": "#E8F6FC",
+     "pts": [[-0.3, 0], [-0.38, 0.22], [-0.25, 0.5], [-0.05, 0.62], [-0.1, 0.3], [0.0, 0]]
+    },
+    {
+     "fill": "#FFFFFF",
+     "pts": [[-0.32, 0], [-0.2, -0.18], [-0.05, -0.15], [0.05, -0.28], [0.25, -0.12], [0.36, 0]]
+    }
+   ],
+   "name": "einen Eisberg"
+  }
+ },
+ "cruise": {
+  "flach": [
+   { "shape": "fisch_silber", "size": 0.6, "n": 10, "spread": 2.5 },
+   { "shape": "qualle", "size": 1.4 },
+   { "shape": "delfin", "size": 3, "n": 3, "spread": 3 },
+   { "shape": "hai", "size": 4.5 },
+   { "shape": "fisch", "size": 0.7, "n": 8, "spread": 2 },
+   { "shape": "schildkroete", "size": 2.8 }
+  ],
+  "mittel": [
+   { "shape": "wal", "size": 16 },
+   { "shape": "fisch_blau", "size": 0.7, "n": 8, "spread": 2 },
+   { "shape": "qualle", "size": 1.4 },
+   { "shape": "hai", "size": 5 },
+   { "shape": "kalmar", "size": 8 }
+  ],
+  "tief": [
+   { "shape": "anglerfisch", "size": 2.2 },
+   { "shape": "leuchtqualle", "size": 1.5 },
+   { "shape": "laternenfisch", "size": 0.7, "n": 6, "spread": 2 },
+   { "shape": "pottwal", "size": 15 },
+   { "shape": "kalmar", "size": 8 }
+  ]
+ }
+}

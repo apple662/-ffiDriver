@@ -51,7 +51,7 @@ python3 tools/build_web.py
 
 | Bildschirm | Bedienung |
 |---|---|
-| **1. Verkehrsmittel** – S-Bahn, U-Bahn, Straßenbahn, Bus, Bus Brandenburg, Regionalbahn, ICE, Fähre, Flugzeug, Kreuzfahrt oder Rakete, darunter „Starte in …“, „Fahrt nach …“, „Nach Hause von …“ und „Suchen“ | Pfeiltasten + Enter, oder anklicken (Tasten 1–9 und 0 gehen für die ersten zehn auch). Einfach einen Buchstaben tippen öffnet die Suche, `?` zeigt die Tastenbelegung |
+| **1. Verkehrsmittel** – S-Bahn, U-Bahn, Straßenbahn, Bus, Bus Brandenburg, Regionalbahn, ICE, Fähre, Flugzeug, Kreuzfahrt, Rakete oder U-Boot, darunter „Starte in …“, „Fahrt nach …“, „Nach Hause von …“ und „Suchen“ | Pfeiltasten + Enter, oder anklicken (Tasten 1–9 und 0 gehen für die ersten zehn auch). Einfach einen Buchstaben tippen öffnet die Suche, `?` zeigt die Tastenbelegung |
 | **2. Linie** – Linienschild (z. B. U8, M77) mit Start- und Endhaltestelle | Pfeiltasten + Enter, oder anklicken. Liniennummer tippen (z. B. `100`) springt direkt dahin |
 | **3. Fahren** – Stationsliste mit allen Umsteigemöglichkeiten und Netzplan | ↓/→ nächste Station, ↑/← zurück, `T` oder Knopf „Türen“: Türgeräusch, `V` oder Knopf „Ansage“: Station ansagen, `U`: umsteigen, `R` oder Knopf: andere Richtung, `F`: Cockpit-Ansicht, `Ö`: Türen auf und zu (Blick in den Innenraum), an der Endhaltestelle `B`: Betriebshof (Bus, Tram) bzw. Bootshaus (Fähre) oder `A`: Abstellgleis (Bahnen), dort `W`: Waschanlage, `E`: Linie endet hier |
 
@@ -513,6 +513,38 @@ Pluto, der riesige Jupiter oder Saturn mit seinen Ringen am Himmel.
 Rechts zeigt eine kleine Karte des Sonnensystems den Weg; darunter stehen
 Entfernung, Reisezeit mit heutigen Raketen, Schwerkraft und Temperatur. Die
 Ziele stehen in `data/space.json`.
+
+## U-Boot
+
+Mit dem gelben Forschungs-U-Boot „U-Berlin“ geht es vom U-Boot-Hafen in Kiel
+zu zwölf Zielen unter Wasser: Ostsee-Wrack, Helgoland, Nordpol (unter dem Eis),
+Kelpwald, Korallenriff, Galápagos, Antarktis, Pottwale, Tiefsee, Schwarze
+Raucher, Titanic und Marianengraben.
+
+- **Im Hafen:** Mit `Ö` klettert die Mannschaft über den Steg in den Turm.
+  `▼` taucht ab: „Luken dicht! Fluten!“ – die Tanks füllen sich, es blubbert,
+  und das U-Boot verlässt den Hafen.
+- **Tauchfahrt:** Unterwegs ziehen Fischschwärme, Quallen, Delfine, Haie, Wale
+  und Riesenkalmare vorbei – oben im Meer andere Tiere als in der Tiefsee.
+  Je tiefer, desto dunkler wird das Wasser; ab 300 Metern gehen die
+  Scheinwerfer von selbst an. `▼` fährt schneller.
+- **Am Ziel:** Jedes Ziel sieht anders aus – Korallen und Clownfische, Kelp
+  mit Seeottern, Narwale unter dem Eis und oben ein Eisbär, Pinguine und ein
+  Eisberg, rauchende Schlote mit Röhrenwürmern, das Wrack der Titanic oder die
+  steilen Wände des Marianengrabens.
+- `Ö`: Bis 60 Meter Tiefe schwimmen zwei Taucher durch die Taucherschleuse
+  hinaus, tiefer fährt der Tauchroboter an seinem Kabel bis zum Meeresboden.
+- `L`: Scheinwerfer an und aus. In der Tiefsee ist es ohne Licht stockdunkel –
+  dann sieht man nur die Tiere, die selbst leuchten.
+- `S`: Sonar. Es macht „Ping!“, und das Echo verrät, welches Tier in der Nähe ist.
+- `V`: sagt an, was das Ziel ausmacht, wie stark das Wasser drückt und wie
+  viele Berliner Fernsehtürme übereinander in die Tiefe passen würden.
+- `R`: zurück nach Kiel – am Ende wird „angeblasen“, und das U-Boot taucht im
+  Hafen auf.
+
+Rechts zeigt ein Querschnitt, wie tief es unterwegs hinuntergeht. Ziele, Tiere
+und Kulissen stehen in `data/sea.json` (die Tiere als Umrisse, die Python- und
+Browser-Version gleichermaßen zeichnen).
 
 ## Kreuzfahrt
 

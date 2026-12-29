@@ -2,7 +2,8 @@
 """Bereitet die Browser-Version in ``web/`` vor.
 
 - ``web/data.js``    Fahrplandaten aus ``data/berlin_lines.json``, Flüge aus ``data/flights.json``,
-                     Kreuzfahrten aus ``data/cruises.json``, Raketenziele aus ``data/space.json``
+                     Kreuzfahrten aus ``data/cruises.json``, Raketenziele aus ``data/space.json``,
+                     U-Boot-Ziele aus ``data/sea.json``
 - ``web/sounds.js``  Türsignale und Flugzeuggeräusche aus ``sounds/*.wav`` (eingebettet)
 - ``web/berlin-faehrt.html``  alles in einer einzigen Datei, zum Weitergeben
   (z. B. per Mail oder USB-Stick; öffnet sich per Doppelklick im Browser)
@@ -38,6 +39,9 @@ def main():
     space = ROOT / "data" / "space.json"
     if space.exists():
         data["space"] = json.loads(space.read_text(encoding="utf-8"))
+    sea = ROOT / "data" / "sea.json"
+    if sea.exists():
+        data["sea"] = json.loads(sea.read_text(encoding="utf-8"))
     data_js = "window.BERLIN_DATA = " + js_value(data) + ";\n"
     (WEB / "data.js").write_text(data_js, encoding="utf-8")
 

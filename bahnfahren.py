@@ -68,6 +68,7 @@ MODES = [
     ("flug", "Flugzeug", "#1C6DD0", ("#FFFFFF", "#1C6DD0")),
     ("schiff", "Kreuzfahrt", "#1F3A68", ("#FFFFFF", "#1F3A68")),
     ("rakete", "Rakete", "#3B2F7A", ("#C9CED6", "#2A2B30")),    # Edelstahl und schwarze Hitzeschutzkacheln
+    ("uboot", "U-Boot", "#0B5E86", ("#F7C325", "#D9930A")),     # gelbes Forschungs-U-Boot
 ]
 MODE = {m[0]: m for m in MODES}
 
@@ -123,6 +124,8 @@ def draw_vehicle(c, kind, cx, cy, length, flip=False):
         return draw_ferry(c, cx, cy, length, flip=flip)
     if kind == "rakete":
         return draw_rocket_icon(c, cx, cy, length)
+    if kind == "uboot":
+        return draw_sub_icon(c, cx, cy, length)
     if kind == "schiff":
         wy = cy + 0.12 * length
         draw_cruise_ship(c, cx, wy, length, flip=flip)
@@ -267,6 +270,14 @@ def draw_mode_sign(c, app, kind, cx, cy, size):
     elif kind == "schiff":
         round_rect(c, cx - r, cy - r, cx + r, cy + r, size * 0.22, fill=color, outline="")
         draw_anchor(c, cx, cy, r, "white", max(2, size * 0.07))
+    elif kind == "uboot":
+        # gelbes U-Boot unter Wasser mit Luftblasen
+        round_rect(c, cx - r, cy - r, cx + r, cy + r, size * 0.22, fill=color, outline="")
+        c.create_line(cx - r, cy - 0.45 * r, cx + r, cy - 0.45 * r, fill="#5FB4DA", width=max(1, size * 0.03))
+        for bx, by, br in ((0.42, -0.28, 0.06), (0.52, -0.5, 0.045), (0.38, -0.7, 0.035)):
+            c.create_oval(cx + (bx - br) * r, cy + (by - br) * r, cx + (bx + br) * r, cy + (by + br) * r, fill="", outline="white",
+                          width=max(1, size * 0.015))
+        draw_sub(c, cx - 0.05 * r, cy + 0.2 * r, 1.55 * r, crew=False)
     elif kind == "rakete":
         # weiße Rakete mit Flamme, schräg nach oben, und ein paar Sterne
         round_rect(c, cx - r, cy - r, cx + r, cy + r, size * 0.22, fill=color, outline="")
@@ -1064,6 +1075,12 @@ HELP_SECTIONS = [
                            (["V"], "Wissenswertes zum Ziel"),
                            (["R"], "Rückflug zur Erde"),
                            (["W"], "Putzkolonne (auf der Erde)")]),
+    ("U-Boot", "#0B5E86", [(["Enter"], "Abtauchen, unterwegs schneller"),
+                           (["Ö"], "Mannschaft, Taucher, Tauchroboter"),
+                           (["L"], "Scheinwerfer an und aus"),
+                           (["S"], "Sonar: Ping!"),
+                           (["V"], "Wissenswertes zum Ziel"),
+                           (["R"], "Zurück nach Kiel")]),
     ("Überall", "#5A5A5A", [(["Esc"], "Einen Schritt zurück"),
                             (["F11"], "Vollbild"),
                             (["F10"], "Eltern: Startbahnhof")]),
@@ -1248,7 +1265,7 @@ class LinesScreen(Screen):
         if self.kind == "bbus" and self.region:
             label = self.app.data["regions"][self.region]["name"]
         question = {"flug": "Wohin fliegst du?", "schiff": "Welche Reise machst du?",
-                    "rakete": "Wohin fliegt die Rakete?"}.get(self.kind,
+                    "rakete": "Wohin fliegt die Rakete?", "uboot": "Wohin taucht das U-Boot?"}.get(self.kind,
                                                                                          "Welche Linie nimmst du?")
         return f"{label}: {question}"
 
@@ -1258,7 +1275,15 @@ class LinesScreen(Screen):
         stations = app.data["stations"]
         first, last = line["directions"][0][0], line["directions"][0][-1]
         if True:
-            if self.kind == "rakete":
+            if self.kind == "uboot":
+                tg = app.data["sea"]["targets"][self.indices[i]]
+                kind = tg["kind"][0].upper() + tg["kind"][1:]
+                c.create_text(tx, y1 + 40 * s, text=fit_text(name_font, tg["name"], tw), anchor="w", font=name_font, fill=TEXT)
+                c.create_text(tx, y1 + 66 * s, text=fit_text(small_font, kind, tw), anchor="w", font=small_font, fill=MUTED)
+                c.create_text(tx, y1 + 92 * s, text=fit_text(small_font, f"{depth_text(tg['depth'])} tief · "
+                                                              f"Fahrt ca. {sea_travel_text(tg['km'])}", tw),
+                              anchor="w", font=small_font, fill=TEXT)
+            elif self.kind == "rakete":
                 tg = app.data["space"]["targets"][self.indices[i]]
                 kind = tg["kind"][0].upper() + tg["kind"][1:]
                 c.create_text(tx, y1 + 40 * s, text=fit_text(name_font, tg["name"], tw), anchor="w", font=name_font, fill=TEXT)
@@ -1315,6 +1340,8 @@ class LinesScreen(Screen):
             self.app.show(FlightScreen(self.app, gi, 0, self))
         elif self.kind == "rakete":
             self.app.show(RocketScreen(self.app, gi, 0, self))
+        elif self.kind == "uboot":
+            self.app.show(SubmarineScreen(self.app, gi, 0, self))
         elif self.kind == "schiff":
             self.app.show(CruiseScreen(self.app, gi, 0, self))
         else:
@@ -6964,6 +6991,1050 @@ class RocketScreen(Screen):
 
 
 # --------------------------------------------------------------------------
+# U-Boot: gelbes Forschungs-U-Boot ab Kiel zu Riffen, Wracks und in die Tiefsee
+# --------------------------------------------------------------------------
+
+SEA_FILE = BASE / "data" / "sea.json"
+SUB_START_T = 6.0       # Abtauchen bzw. Losfahren am Ziel
+SUB_ARRIVE_T = 6.0      # Ankommen bzw. Auftauchen in Kiel
+SUB_L = 12.0            # Länge des U-Boots in Bild-Einheiten (1 Einheit ≈ 1 m)
+VIEW_UNITS = 30.0       # so viele Einheiten ist das Bild hoch
+SUB_KMH = 30            # Reisetempo
+DIVE_MAX = 60           # bis hierhin steigen Taucher aus, tiefer fährt der Tauchroboter hinaus
+DEPTH_COLORS = ((0, "#5AB8D6"), (30, "#2E86B0"), (150, "#1B5584"), (500, "#0E2D55"), (1500, "#06142A"),
+                (5000, "#030A16"), (11000, "#01040A"))
+SKY = ("#7CC4EE", "#D6EEF9")
+DIVER_SUIT, DIVER_TANK = "#1F2A36", "#F2B233"
+SUB_YELLOW, SUB_DARK, SUB_GLASS = "#F7C325", "#D9930A", "#9FD8F2"
+BIG_ANIMALS = {"wal", "pottwal", "hai", "hammerhai", "delfin", "kalmar", "schildkroete", "narwal", "anglerfisch"}
+
+
+def ellipse_pts(x1, y1, x2, y2, n=16):
+    cx, cy, rx, ry = (x1 + x2) / 2, (y1 + y2) / 2, (x2 - x1) / 2, (y2 - y1) / 2
+    return [(cx + rx * math.cos(2 * math.pi * i / n), cy + ry * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
+def add_sea(data):
+    """U-Boot-Fahrten aus ``data/sea.json``: von Kiel zu jedem Ziel und zurück. Formen werden vorbereitet."""
+    if "uboot" in data["lines"]:
+        return
+    try:
+        sea = json.loads(SEA_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        sea = {"home": None, "targets": [], "shapes": {}, "cruise": {}}
+    for shp in sea["shapes"].values():
+        recolor = shp.get("recolor", {})
+        parts = []
+        for p in shp["parts"]:
+            q = {"fill": recolor.get(p["fill"], p["fill"]), "glow": p.get("glow", False), "line": "line" in p,
+                 "w": p.get("w", 0.0)}
+            q["pts"] = ellipse_pts(*p["oval"]) if "oval" in p else [tuple(v) for v in (p.get("pts") or p["line"])]
+            parts.append(q)
+        shp["parts"] = parts
+    data["sea"] = sea
+    stations = data["stations"]
+    lines = []
+    if sea["home"]:
+        home = "SEA:" + sea["home"]["code"]
+        stations[home] = "U-Boot-Hafen Kiel"
+        for tg in sea["targets"]:
+            key = "SEA:" + tg["code"]
+            stations[key] = tg["name"]
+            lines.append({"name": tg["name"], "color": tg["color"], "directions": [[home, key], [key, home]]})
+    data["lines"]["uboot"] = lines
+
+
+def sea_travel_text(km, spoken=False):
+    hours = km / SUB_KMH
+    if hours < 20:
+        n = max(1, round(hours))
+        return f"{n} Stunde{'n' if n != 1 else ''}"
+    days = max(1, round(hours / 24))
+    return f"{days} Tag{'e' if days != 1 else ''}"
+
+
+def sea_km_text(km):
+    return f"{km} km" if km < 1000 else km_text(km)
+
+
+def depth_text(m, spoken=False):
+    m = int(round(m))
+    return (f"{m:,}".replace(",", ".") + (" Meter" if spoken else " m"))
+
+
+def depth_color(d):
+    for (d1, c1), (d2, c2) in zip(DEPTH_COLORS, DEPTH_COLORS[1:]):
+        if d <= d2:
+            return mix(c1, c2, max(0.0, (d - d1) / (d2 - d1)))
+    return DEPTH_COLORS[-1][1]
+
+
+def draw_shape(c, shp, x, y, L, flip=False, t=0.0, phase=0.0, dark=0.0, bg="#000000"):
+    """Form aus ``sea.json``: Teile in Einheiten der Länge ``L`` (nach rechts, y nach unten), schwankt nach ``sway``."""
+    sw = shp.get("sway")
+    sgn = -1 if flip else 1
+    for p in shp["parts"]:
+        pts = p["pts"]
+        if sw:
+            out = []
+            for px, py in pts:
+                if sw["axis"] == "x":
+                    d = (px - sw["frm"]) * sw["dir"]
+                    if d > 0:
+                        py += sw["amp"] * d * math.sin(t * sw["speed"] + phase + sw["k"] * d)
+                else:
+                    d = (py - sw["frm"]) * sw["dir"]
+                    if d > 0:
+                        px += sw["amp"] * d * math.sin(t * sw["speed"] + phase + sw["k"] * d)
+                out.append((px, py))
+            pts = out
+        flat = [v for px, py in pts for v in (x + sgn * px * L, y + py * L)]
+        if p["glow"]:
+            col = p["fill"]
+            if dark > 0.3 and not p["line"]:
+                xs, ys = flat[0::2], flat[1::2]
+                cx, cy = sum(xs) / len(xs), sum(ys) / len(ys)
+                r = max(max(xs) - min(xs), max(ys) - min(ys)) * 0.9 + 2
+                for k, f in ((1.0, 0.88), (0.65, 0.72)):
+                    c.create_oval(cx - r * k, cy - r * k, cx + r * k, cy + r * k, fill=mix(col, bg, f), outline="")
+        else:
+            col = mix(p["fill"], bg, dark * 0.85) if dark > 0 else p["fill"]
+        if p["line"]:
+            c.create_line(flat, fill=col, width=max(1, p["w"] * L), capstyle="round", smooth=True)
+        else:
+            c.create_polygon(flat, fill=col, outline="")
+
+
+class SubFrame:
+    """U-Boot-Koordinaten: Länge 1, nach rechts, y nach unten, gedreht um ``angle`` Grad (positiv: Bug nach unten)."""
+
+    def __init__(self, x, y, L, angle=0.0):
+        self.x, self.y, self.L = x, y, L
+        self.ca, self.sa = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+
+    def p(self, px, py):
+        return (self.x + (px * self.ca - py * self.sa) * self.L, self.y + (px * self.sa + py * self.ca) * self.L)
+
+    def flat(self, pts):
+        return [v for q in pts for v in self.p(*q)]
+
+
+SUB_HULL = [(0.5, 0.0), (0.48, -0.06), (0.42, -0.1), (0.3, -0.115), (-0.2, -0.115), (-0.36, -0.08), (-0.46, -0.03),
+            (-0.46, 0.03), (-0.36, 0.08), (-0.2, 0.115), (0.3, 0.115), (0.42, 0.1), (0.48, 0.06)]
+SUB_TOWER = [(0.02, -0.11), (0.05, -0.23), (0.22, -0.23), (0.25, -0.11)]
+SUB_WINDOWS = (-0.22, -0.08, 0.06, 0.2)
+SUB_HATCH = (0.135, -0.23)          # Turmluke
+SUB_LOCK = (-0.1, 0.115)            # Taucherschleuse unten
+
+
+def draw_sub(c, x, y, L, t=0.0, prop=0.0, lights=False, crew=True, hatch=0.0, lock=0.0, angle=0.0, s=1.0):
+    """Gelbes Forschungs-U-Boot, Bug rechts; (x, y) = Mitte des Rumpfs."""
+    F = SubFrame(x, y, L, angle)
+    w = max(1, L / 160)
+    # Ruder und Tiefenruder hinten
+    c.create_polygon(F.flat([(-0.36, -0.07), (-0.47, -0.17), (-0.48, -0.03)]), fill=SUB_DARK, outline="")
+    c.create_polygon(F.flat([(-0.36, 0.07), (-0.47, 0.17), (-0.48, 0.03)]), fill=SUB_DARK, outline="")
+    # Propeller
+    hx, hy = F.p(-0.49, 0)
+    a = t * prop * 14
+    for k in range(3):
+        h = 0.11 * math.cos(a + k * 2.094)
+        c.create_polygon(F.flat([(-0.5, 0), (-0.52, h * 0.5), (-0.505, h), (-0.49, h * 0.5)]), fill="#9AA4AE", outline="")
+    c.create_oval(hx - 0.02 * L, hy - 0.02 * L, hx + 0.02 * L, hy + 0.02 * L, fill="#6E7780", outline="")
+    # Turm mit Periskop
+    px1, py1 = F.p(0.18, -0.23)
+    c.create_line(F.flat([(0.18, -0.23), (0.18, -0.33), (0.22, -0.33)]), fill="#5A636C", width=max(2, L * 0.012))
+    c.create_polygon(F.flat(SUB_TOWER), fill=SUB_YELLOW, outline=SUB_DARK, width=w)
+    c.create_polygon(F.flat([(0.09, -0.2), (0.19, -0.2), (0.19, -0.16), (0.09, -0.16)]), fill=SUB_GLASS, outline="#5A636C", width=w)
+    hx, hy = F.p(*SUB_HATCH)
+    if hatch > 0:
+        c.create_polygon(F.flat([(0.095, -0.23), (0.095 - 0.03 * hatch, -0.23 - 0.05 * hatch), (0.105 - 0.03 * hatch, -0.235 - 0.05 * hatch),
+                                 (0.105, -0.23)]), fill="#8A939C", outline="")
+    c.create_line(F.flat([(0.1, -0.232), (0.17, -0.232)]), fill="#5A636C" if hatch <= 0 else "#1A1A1A", width=max(2, L * 0.01))
+    # Rumpf
+    c.create_polygon(F.flat(SUB_HULL), fill=SUB_YELLOW, outline=SUB_DARK, width=w)
+    c.create_polygon(F.flat([(0.44, 0.08), (0.3, 0.115), (-0.2, 0.115), (-0.36, 0.08), (-0.4, 0.06), (0.47, 0.05)]), fill=SUB_DARK,
+                     outline="")
+    c.create_line(F.flat([(-0.32, -0.085), (0.36, -0.085)]), fill="#FFE27A", width=max(1, L * 0.008))
+    # Bullaugen mit Mannschaft
+    for i, wx in enumerate(SUB_WINDOWS):
+        cx, cy = F.p(wx, -0.01)
+        r = 0.04 * L
+        c.create_oval(cx - r * 1.25, cy - r * 1.25, cx + r * 1.25, cy + r * 1.25, fill="#6E7780", outline="")
+        c.create_oval(cx - r, cy - r, cx + r, cy + r, fill=SUB_GLASS, outline="")
+        if crew and i % 2 == 0 or crew and i == 3:
+            look = cleaner_look(70 + i)
+            fr = 0.55 * r
+            c.create_oval(cx - fr, cy - fr * 0.6, cx + fr, cy + fr * 1.3, fill=look["skin"], outline="")
+            c.create_oval(cx - fr, cy - fr * 0.8, cx + fr, cy + fr * 0.1, fill=look["hair"], outline="")
+            for ex in (-0.35, 0.35):
+                c.create_oval(cx + ex * fr - 0.12 * fr, cy + 0.25 * fr, cx + ex * fr + 0.12 * fr, cy + 0.5 * fr, fill="#1A1A1A", outline="")
+        c.create_oval(cx - r * 0.55, cy - r * 0.7, cx - r * 0.15, cy - r * 0.35, fill="#E6F6FD", outline="")
+    # Glaskuppel am Bug und Scheinwerfer
+    c.create_polygon(F.flat([(0.42, -0.1), (0.48, -0.06), (0.5, 0.0), (0.48, 0.04), (0.4, 0.04), (0.38, -0.04)]), fill=SUB_GLASS,
+                     outline="#5A636C", width=w)
+    for ly in (-0.07, 0.07):
+        lx, lyy = F.p(0.44 if ly < 0 else 0.43, ly)
+        r = 0.018 * L
+        c.create_oval(lx - r, lyy - r, lx + r, lyy + r, fill="#FFF3B0" if lights else "#C9CED6", outline="#5A636C")
+    # Greifarm unter dem Bug
+    c.create_line(F.flat([(0.3, 0.11), (0.36, 0.17), (0.44, 0.16)]), fill="#7A848E", width=max(2, L * 0.014))
+    c.create_line(F.flat([(0.44, 0.16), (0.47, 0.14)]), fill="#5A636C", width=max(1, L * 0.008))
+    c.create_line(F.flat([(0.44, 0.16), (0.47, 0.18)]), fill="#5A636C", width=max(1, L * 0.008))
+    # Taucherschleuse
+    if lock > 0:
+        c.create_polygon(F.flat([(-0.14, 0.112), (-0.06, 0.112), (-0.06, 0.112 + 0.03 * lock), (-0.14, 0.112 + 0.03 * lock)]),
+                         fill="#1A1A1A", outline="")
+    # Name
+    tx, ty = F.p(-0.27, 0.06)
+    if L > 120 and abs(angle) < 1:
+        c.create_text(tx, ty, text="U-BERLIN", font=("Helvetica", max(6, int(L * 0.028)), "bold"), fill="#5A3E00")
+
+
+def draw_sub_icon(c, cx, cy, length):
+    draw_sub(c, cx, cy + 0.04 * length, length * 0.95, prop=0, crew=False)
+
+
+def draw_diver(c, x, y, h, t, flip=False, i=0):
+    """Taucher waagerecht (Kopf vorne), ``h`` = Körperlänge."""
+    F = SubFrame(x, y, h, 0)
+    sg = -1 if flip else 1
+    P = lambda pts: F.flat([(sg * px, py) for px, py in pts])
+    kick = math.sin(t * 7 + i) * 0.12
+    for k, ph in ((0, kick), (1, -kick)):
+        c.create_line(P([(-0.15, 0.02 * k), (-0.38, 0.03 + ph * 0.5)]), fill=DIVER_SUIT, width=max(2, h * 0.07))
+        c.create_polygon(P([(-0.38, 0.0 + ph * 0.5), (-0.56, -0.04 + ph), (-0.56, 0.1 + ph), (-0.38, 0.07 + ph * 0.5)]),
+                         fill="#F28C28", outline="")
+    c.create_polygon(P([(-0.18, -0.07), (0.2, -0.08), (0.28, -0.03), (0.2, 0.06), (-0.18, 0.05)]), fill=DIVER_SUIT, outline="")
+    c.create_polygon(P([(-0.12, -0.12), (0.14, -0.12), (0.14, -0.06), (-0.12, -0.06)]), fill=DIVER_TANK, outline="")
+    hx, hy = F.p(sg * 0.33, -0.03)
+    r = 0.08 * h
+    c.create_oval(hx - r, hy - r, hx + r, hy + r, fill=DIVER_SUIT, outline="")
+    mx, my = F.p(sg * 0.38, -0.03)
+    c.create_oval(mx - r * 0.5, my - r * 0.6, mx + r * 0.6, my + r * 0.5, fill="#9FD8F2", outline="#F2B233")
+    arm = math.sin(t * 3 + i) * 0.06
+    c.create_line(P([(0.2, 0.0), (0.4, 0.06 + arm)]), fill=DIVER_SUIT, width=max(2, h * 0.05))
+    lx, ly = F.p(sg * 0.42, 0.06 + arm)
+    c.create_oval(lx - r * 0.35, ly - r * 0.35, lx + r * 0.35, ly + r * 0.35, fill="#FFF3B0", outline="")
+
+
+def draw_rov(c, x, y, size, t, light=True, bg="#000000"):
+    """Tauchroboter: gelber Rahmen mit Kamera, Licht und Propellern."""
+    if light:
+        c.create_polygon(x + 0.2 * size, y + 0.25 * size, x - 0.6 * size, y + 2.2 * size, x + 1.4 * size, y + 2.2 * size,
+                         fill=mix(bg, "#FFF3B0", 0.18), outline="")
+    round_rect(c, x - 0.5 * size, y - 0.35 * size, x + 0.5 * size, y + 0.35 * size, 0.08 * size, fill="#F2B233", outline="#B07E14",
+               width=max(1, size * 0.03))
+    c.create_rectangle(x - 0.38 * size, y - 0.22 * size, x + 0.1 * size, y + 0.2 * size, fill="#3A4A5C", outline="")
+    c.create_oval(x + 0.18 * size, y - 0.12 * size, x + 0.42 * size, y + 0.12 * size, fill="#1A1A1A", outline="#9AA4AE")
+    c.create_oval(x + 0.25 * size, y - 0.05 * size, x + 0.33 * size, y + 0.03 * size, fill="#7FC8F2", outline="")
+    for sx in (-0.5, 0.5):
+        h = 0.18 * size * abs(math.cos(t * 20 + sx))
+        c.create_rectangle(x + sx * size - 0.06 * size, y - 0.1 * size, x + sx * size + 0.06 * size, y + 0.1 * size, fill="#5A636C",
+                           outline="")
+        c.create_line(x + sx * size * 1.18, y - h, x + sx * size * 1.18, y + h, fill="#9AA4AE", width=max(1, size * 0.04))
+    blink = "#FF4D4D" if int(t * 2) % 2 else "#7A1A1A"
+    c.create_oval(x - 0.45 * size, y - 0.48 * size, x - 0.33 * size, y - 0.36 * size, fill=blink, outline="")
+
+
+class SubmarineScreen(Screen):
+    """U-Boot-Fahrt: Hafen in Kiel, Abtauchen, Tauchfahrt, Ankunft am Ziel – und zurück mit Auftauchen."""
+
+    def __init__(self, app, index, direction=0, lines_screen=None):
+        super().__init__(app)
+        self.kind = "uboot"
+        self.index = index
+        self.lines_screen = lines_screen
+        self.line = app.data["lines"]["uboot"][index]
+        self.dest = app.data["sea"]["targets"][index]
+        self.home = app.data["sea"]["home"]
+        self.shapes = app.data["sea"]["shapes"]
+        self.direction = direction
+        self.lights = False
+        self.start_pad()
+
+    def start_pad(self):
+        self.phase = "pad"
+        self.t0 = time.monotonic()
+        self.boost = 0.0
+        self.door = None           # Ö: Mannschaft steigt ein/aus, Taucher oder Tauchroboter draußen
+        self.sonar = None          # Zeitpunkt des letzten Sonar-Pings
+        self.fact = 0
+        self.seen = set()          # große Tiere, die unterwegs schon angesagt wurden
+        what = f"taucht {self.target['to']}" if self.direction == 0 else "fährt zurück nach Kiel"
+        self.message = (f"Das U-Boot {what}! Ö: {self.door_label()} · ▼: Los", time.monotonic() + 4)
+
+    # --- Zustand ---
+    @property
+    def origin(self):
+        return self.home if self.direction == 0 else self.dest
+
+    @property
+    def target(self):
+        return self.dest if self.direction == 0 else self.home
+
+    @property
+    def t(self):
+        return time.monotonic() - self.t0 + (self.boost if self.phase == "cruise" else 0.0)
+
+    def place(self):
+        """Wo das U-Boot gerade ist (am Start oder am Ziel) – oder None unterwegs."""
+        return self.origin if self.phase == "pad" else self.target if self.phase == "arrived" else None
+
+    def cruise_len(self):
+        return max(6.0, min(14.0, 6 + 2.2 * math.log10(max(1, self.dest["km"] / 50))))
+
+    def progress(self):
+        t = self.t
+        if self.phase == "start":
+            return 0.03 * min(1.0, t / SUB_START_T)
+        if self.phase == "cruise":
+            return 0.03 + 0.94 * min(1.0, t / self.cruise_len())
+        if self.phase == "arrive":
+            return 0.97 + 0.03 * min(1.0, t / SUB_ARRIVE_T)
+        return 1.0 if self.phase == "arrived" else 0.0
+
+    def transit_depth(self):
+        return max(80.0, min(250.0, self.dest["depth"]))
+
+    def depth_at(self, p):
+        """Tiefe auf der Strecke (p = 0 … 1 vom Start zum Ziel): unterwegs mindestens in Reisetiefe."""
+        a, b = self.origin["depth"], self.target["depth"]
+        base = a + (b - a) * smooth(max(0.0, min(1.0, (p - 0.15) / 0.75)))
+        m = self.transit_depth()
+        return max(base, min(m, 1.6 * m * math.sin(math.pi * max(0.0, min(1.0, p)))))
+
+    def depth_now(self):
+        if self.phase == "pad":
+            return self.origin["depth"] if self.direction == 1 else 0.0
+        if self.phase == "start":
+            if self.direction == 0:
+                return self.depth_at(0) * smooth(self.t / SUB_START_T)
+            return self.origin["depth"]
+        if self.phase == "cruise":
+            return self.depth_at(min(1.0, self.t / self.cruise_len()))
+        if self.phase == "arrive":
+            if self.direction == 1:
+                return self.depth_at(1.0) * (1 - smooth(self.t / SUB_ARRIVE_T))
+            return self.target["depth"]
+        return self.target["depth"] if self.direction == 0 else 0.0
+
+    def say(self, text, seconds=2.5):
+        self.message = (text, time.monotonic() + seconds)
+
+    def set_phase(self, phase):
+        self.phase = phase
+        self.t0 = time.monotonic()
+        self.boost = 0.0
+
+    def at_home(self):
+        return (self.phase == "pad" and self.direction == 0) or (self.phase == "arrived" and self.direction == 1)
+
+    def door_mode(self):
+        if self.at_home():
+            return "crew"
+        return "diver" if self.dest["depth"] <= DIVE_MAX else "rov"
+
+    def door_label(self):
+        return {"crew": "Mannschaft", "diver": "Taucher", "rov": "Tauchroboter"}[self.door_mode()]
+
+    # --- Aktionen ---
+    def go(self):
+        """▼ / Leertaste: Abtauchen bzw. losfahren; unterwegs schneller."""
+        app = self.app
+        if self.door:
+            self.say("Erst die Luke schließen: Taste Ö", 2)
+        elif self.phase == "pad":
+            self.set_phase("start")
+            if self.direction == 0:
+                self.say("Luken dicht! Fluten!", 2.5)
+                app.sound.play(SOUND_DIR / "tauchen.wav")
+                app.sound.speak("Luken dicht! Fluten! Wir tauchen ab.")
+            else:
+                self.say("Volle Fahrt voraus – zurück nach Kiel!", 2.5)
+                app.sound.speak("Volle Fahrt voraus – zurück nach Kiel!")
+        elif self.phase == "cruise":
+            self.boost += 0.15 * self.cruise_len()
+            self.say("Volle Kraft voraus – schneller!", 1.5)
+        elif self.phase == "arrived":
+            self.say("Zurück nach Kiel? Drücke R." if self.direction == 0 else f"Nochmal {self.dest['to']}? Drücke R.", 2.5)
+        app.animate()
+
+    def toggle_open(self):
+        """Taste Ö: im Hafen steigt die Mannschaft ein oder aus; am Ziel schwimmen Taucher hinaus
+        bzw. der Tauchroboter fährt hinaus."""
+        now = time.monotonic()
+        if self.phase not in ("pad", "arrived"):
+            self.say("Während der Fahrt bleiben die Luken zu!", 2)
+        elif self.door:
+            d = self.door
+            if d["closing"] is None:
+                if now < d["done"]:
+                    self.say("Moment – gleich!", 1.5)
+                else:
+                    d["closing"] = now
+                    d["done_close"] = now + d["back"]
+                    self.say({"crew": "Luke zu!", "diver": "Die Taucher schwimmen zurück in die Schleuse.",
+                              "rov": "Der Tauchroboter kommt zurück."}[d["mode"]], 2.5)
+        else:
+            mode = self.door_mode()
+            if mode == "crew":
+                way = "in" if self.phase == "pad" else "out"
+                span, back = 7.2, 0.6
+                self.say("Die Mannschaft klettert über den Steg in den Turm." if way == "in" else
+                         "Die Mannschaft klettert aus dem Turm auf den Steg.", 3)
+            elif mode == "diver":
+                way, span, back = "diver", 2.5, 2.5
+                self.say("Die Taucher schwimmen durch die Taucherschleuse hinaus!", 3)
+                self.app.sound.speak("Die Taucher schwimmen durch die Taucherschleuse hinaus!")
+            else:
+                way, span, back = "rov", 3.0, 3.0
+                self.say(f"Hier ist es zu tief für Taucher. Der Tauchroboter fährt hinaus!", 3)
+                self.app.sound.speak("Hier ist es zu tief für Taucher. Der Tauchroboter fährt hinaus!")
+            self.door = {"t0": now, "closing": None, "mode": mode, "way": way, "done": now + span, "back": back}
+        self.app.animate()
+
+    def toggle_lights(self):
+        self.lights = not self.lights
+        self.say("Scheinwerfer an!" if self.lights else "Scheinwerfer aus – schau mal, was im Dunkeln leuchtet!"
+                 if self.depth_now() > 500 else "Scheinwerfer aus.", 2.5)
+        self.app.animate()
+
+    def ping(self):
+        """Taste S: Sonar – ein Ping, und das Echo verrät, was im Wasser ist."""
+        self.sonar = time.monotonic()
+        self.app.sound.play(SOUND_DIR / "sonar.wav")
+        place = self.place()
+        if place and place is not self.home:
+            names = [self.shapes[sw["shape"]].get("name") for sw in place["swim"]] + \
+                    [self.shapes[st["shape"]].get("name") for st in place["static"]]
+            names = [n for n in names if n]
+            what = names[self.fact % len(names)] if names else None
+            self.fact += 1
+            text = f"Ping! Das Sonar hat {what} entdeckt." if what else "Ping! Hier ist nur Wasser."
+        elif place:
+            text = "Ping! Das Echo kommt von der Kaimauer zurück."
+        else:
+            d = self.depth_now()
+            text = f"Ping! Wir sind {depth_text(d, True)} tief."
+        self.say(text, 3.5)
+        self.app.animate()
+
+    def announce(self):
+        tg, ph = self.target, self.phase
+        if ph == "pad":
+            if self.direction == 0:
+                text = (f"Willkommen an Bord des U-Boots! Heute tauchen wir {tg['to']}, {tg['kind']}. "
+                        f"Die Fahrt dauert etwa {sea_travel_text(self.dest['km'], True)}. Luken dicht – gleich geht es abwärts!")
+            else:
+                text = f"Bereit für die Rückfahrt nach Kiel! Die Fahrt dauert etwa {sea_travel_text(self.dest['km'], True)}."
+            show = f"Tauchfahrt {tg['to']}"
+        elif ph == "start":
+            text = show = ("Fluten! Die Tanks füllen sich mit Wasser – darum sinkt das U-Boot." if self.direction == 0
+                           else "Volle Fahrt voraus – zurück nach Kiel!")
+        elif ph == "cruise":
+            p = min(1.0, self.t / self.cruise_len())
+            rest = self.dest["km"] * (1 - p)
+            d = self.depth_now()
+            text = (f"Hier spricht euer Kapitän. Wir sind {depth_text(d, True)} tief. "
+                    f"Noch etwa {sea_travel_text(max(rest, 30), True)} bis {tg['name']}.")
+            facts = self.dest["facts"]
+            if self.direction == 0 and facts:
+                text += " Wusstest du schon? " + facts[self.fact % len(facts)]
+                self.fact += 1
+            show = f"{depth_text(d)} tief – noch {sea_travel_text(max(rest, 30))}"
+        elif ph == "arrive":
+            text = show = ("Anblasen! Wir pressen Luft in die Tanks – das U-Boot steigt nach oben." if self.direction == 1
+                           else f"Gleich sind wir da – {tg['at']}!")
+        else:
+            facts = list(tg["facts"])
+            d = tg["depth"]
+            if d >= 20:
+                facts.append(f"Hier unten drückt das Wasser {round(d / 10) + 1}-mal so stark wie die Luft an Land.")
+            if d >= 368:
+                n = d / 368
+                facts.append(f"So tief – da würden {round(n)} Berliner Fernsehtürme übereinander hineinpassen!" if n >= 1.5 else
+                             "So tief – da würde der Berliner Fernsehturm ganz hineinpassen!")
+            facts.append(f"Das Wasser hat hier {tg['temp']}.")
+            text = facts[self.fact % len(facts)]
+            self.fact += 1
+            show = text
+        self.app.sound.speak(text)
+        self.say(show, 4)
+        self.app.animate()
+
+    def welcome_text(self):
+        tg = self.target
+        if self.direction == 1:
+            return "Aufgetaucht! Willkommen zurück im Hafen von Kiel."
+        dark = " Es ist stockdunkel – drück L für die Scheinwerfer!" if tg["light"] < 0.2 else ""
+        return f"Willkommen {tg['at']}! {tg['facts'][0]}{dark}"
+
+    def return_trip(self):
+        if self.phase != "arrived":
+            self.say("Erst ankommen – dann geht es zurück.", 2)
+        elif self.door:
+            self.say("Erst müssen alle wieder an Bord: Taste Ö", 2.5)
+        else:
+            self.app.sound.stop()
+            self.direction = 1 - self.direction
+            self.start_pad()
+            self.app.redraw()
+        self.app.animate()
+
+    def back(self):
+        self.app.sound.stop()
+        self.app.show(self.lines_screen or LinesScreen(self.app, "uboot", self.index))
+
+    def key(self, k, char):
+        ch = (char or "").lower()
+        if char in DOOR_KEYS or k == "odiaeresis":
+            self.toggle_open()
+        elif k in KEYS_NEXT or k in KEYS_OK:
+            self.go()
+        elif k in KEYS_BACK:
+            self.back()
+        elif ch == "v":
+            self.announce()
+        elif ch == "r":
+            self.return_trip()
+        elif ch == "l":
+            self.toggle_lights()
+        elif ch == "s":
+            self.ping()
+
+    def tick(self):
+        now, t = time.monotonic(), self.t
+        d = self.door
+        if d and d["closing"] is not None and now >= d["done_close"]:
+            self.door = None
+        if self.phase == "start" and t >= SUB_START_T:
+            self.set_phase("cruise")
+            self.say(f"Tauchfahrt {self.target['to']}!", 3)
+        elif self.phase == "cruise":
+            if self.depth_now() > 300 and not self.lights and not getattr(self, "auto_lit", False):
+                self.lights = True
+                self.auto_lit = True
+                self.say("Es wird dunkel – Scheinwerfer an!", 3)
+            if t >= self.cruise_len():
+                self.set_phase("arrive")
+                self.say("Anblasen – wir tauchen auf!" if self.direction == 1 else f"Gleich sind wir {self.target['at']}!", 3)
+                if self.direction == 1:
+                    self.app.sound.play(SOUND_DIR / "tauchen.wav")
+        elif self.phase == "arrive" and t >= SUB_ARRIVE_T:
+            self.set_phase("arrived")
+            self.fact = 1
+            self.auto_lit = False
+            if self.direction == 1:
+                self.lights = False
+            self.say("Aufgetaucht! Willkommen in Kiel!" if self.direction == 1 else f"Willkommen {self.target['at']}!", 4)
+            self.app.sound.speak(self.welcome_text())
+        return True
+
+    # --- Zeichnen ---
+    def draw(self, c, w, h):
+        app, s = self.app, self.app.s
+        hh = HEADER_H * s
+        panel_w = min(430 * s, w * 0.38)
+        self.draw_scene(c, 0, hh, w - panel_w, h)
+        color = self.line["color"]
+        hh, left = header(app, c, w, color, self.back)
+        bx = left + 30 * s
+        bw = draw_badge(c, bx, hh / 2, self.dest["name"], color, "uboot", 64 * s, app.font(30, "bold"), border=5 * s)
+        tf = app.font(28, "bold")
+        dest = f"{self.origin['name']} → {self.target['name']}"
+        c.create_text(bx + bw + 30 * s, hh / 2, text=fit_text(tf, dest, w - (bx + bw + 60 * s)), anchor="w",
+                      font=tf, fill=text_color_for(color))
+        self.draw_panel(c, w, h, w - panel_w, hh)
+
+    def scene_state(self, W, H, U):
+        """Was zu sehen ist: Orte mit Verschiebung, Lage des U-Boots, Wasserfarbe."""
+        ph, t = self.phase, self.t
+        d = self.depth_now()
+        cruise_w = (depth_color(d * 0.6), depth_color(d * 1.3 + 20))
+        st = {"places": [], "depth": d, "sub_x": 0.36 * W, "sub_v": 14.0, "angle": 0.0, "prop": 1.0, "bubbles": 0.0,
+              "scroll": 0.0, "water": cruise_w, "light": max(0.0, min(1.0, 1 - (d - 30) / 500))}
+
+        def at(place, dx=0.0, voff=0.0, f=1.0):
+            st["places"].append((place, dx, voff))
+            st["water"] = tuple(mix(a, b, f) for a, b in zip(st["water"], place["water"]))
+            st["light"] = st["light"] + (place.get("light", 1.0) - st["light"]) * f
+
+        def rest_v(place):
+            return place["top"] + 0.6 if place is self.home else place.get("sub_v", self.floor_v(place, 0.36) - 8)
+        if ph == "pad" or ph == "arrived":
+            place = self.place()
+            at(place)
+            st["prop"] = 0.0 if place is self.home else 0.3
+            if place is self.home:
+                st["sub_x"] = 0.5 * W
+            st["sub_v"] = rest_v(place)
+        elif ph == "start":
+            f = smooth(t / SUB_START_T)
+            if self.direction == 0:
+                v0 = rest_v(self.home)
+                voff = 9 * smooth((t - 0.8) / (SUB_START_T - 0.8))
+                at(self.home, -W * smooth((t - 1.5) / 4.5), voff, f)
+                st["sub_v"] = v0 + (14 - v0) * smooth(t / SUB_START_T)
+                st["sub_x"] = (0.5 - 0.14 * smooth((t - 1) / 4)) * W
+                st["angle"] = 6 * math.sin(math.pi * min(1.0, t / SUB_START_T))
+                st["bubbles"] = 1 - smooth((t - 3) / 2)
+                st["prop"] = smooth(t / 2)
+            else:
+                v0 = rest_v(self.dest)
+                at(self.dest, -W * 1.1 * smooth(t / SUB_START_T), 0, f)
+                st["sub_v"] = v0 + (14 - v0) * smooth(t / SUB_START_T)
+        elif ph == "cruise":
+            st["scroll"] = t * 0.35 * W
+        elif ph == "arrive":
+            f = smooth(t / SUB_ARRIVE_T)
+            if self.direction == 0:
+                v1 = rest_v(self.dest)
+                at(self.dest, W * 1.1 * (1 - f), 0, f)
+                st["sub_v"] = 14 + (v1 - 14) * f
+            else:
+                v1 = rest_v(self.home)
+                f2 = smooth(t / (SUB_ARRIVE_T - 0.8))
+                voff = 9 * (1 - f2)
+                at(self.home, W * (1 - smooth(t / 4.5)), voff, f)
+                st["sub_v"] = 14 + (v1 - 14) * f2
+                st["sub_x"] = (0.36 + 0.14 * smooth((t - 1) / 4)) * W
+                st["angle"] = -6 * math.sin(math.pi * f)
+                st["bubbles"] = smooth(t / 1.5) * (1 - smooth((t - 4) / 2))
+        return st
+
+    def floor_v(self, place, xf):
+        pts = place["floor"]
+        for (xa, va), (xb, vb) in zip(pts, pts[1:]):
+            if xa <= xf <= xb:
+                return va + (vb - va) * (xf - xa) / max(1e-6, xb - xa)
+        return pts[-1][1] if xf > pts[-1][0] else pts[0][1]
+
+    def draw_scene(self, c, x1, y1, x2, y2):
+        s, tt = self.app.s, time.monotonic()
+        W, H = x2 - x1, y2 - y1
+        U = H / VIEW_UNITS
+        st = self.scene_state(W, H, U)
+        top, bottom = st["water"]
+        bands = 14
+        for i in range(bands):
+            c.create_rectangle(x1, y1 + H * i / bands, x2, y1 + H * (i + 1) / bands + 1, fill=mix(top, bottom, i / (bands - 1)), outline="")
+        dark = 1 - st["light"]
+        if self.lights:
+            dark *= 0.25
+        sub_x, sub_y = x1 + st["sub_x"], y1 + st["sub_v"] * U
+        L = SUB_L * U
+        if self.lights:
+            F = SubFrame(sub_x, sub_y, L, st["angle"])
+            nx, ny = F.p(0.5, 0.02)
+            for spread, k in ((0.42, 0.16), (0.24, 0.3)):
+                c.create_polygon(nx, ny - 0.03 * L, x2 + W * 0.2, ny - spread * H, x2 + W * 0.2, ny + spread * H, nx, ny + 0.03 * L,
+                                 fill=mix(mix(top, bottom, 0.5), "#FFF3B0", k * (0.4 + 0.6 * (1 - st["light"]))), outline="")
+        for place, dx, voff in st["places"]:
+            self.draw_place(c, place, x1, y1, x2, y2, U, dx, voff, tt, dark, bottom)
+        if self.phase == "cruise":
+            self.draw_cruise_life(c, x1, y1, x2, y2, U, st, tt, dark, bottom)
+        # Schwebeteilchen
+        snow = mix(bottom, "#FFFFFF", 0.3)
+        for i in range(36):
+            px = x1 + (rnd(i, 801) * W - st["scroll"] * (0.6 + 0.4 * rnd(i, 803))) % W
+            py = y1 + (rnd(i, 802) * H + tt * U * 0.15 * (0.5 + rnd(i, 804))) % H
+            if not self.surface_above(st, py, y1, U):
+                r = (0.8 + 1.2 * rnd(i, 805)) * s
+                c.create_oval(px - r, py - r, px + r, py + r, fill=snow, outline="")
+        # U-Boot, Blasen, Taucher
+        moving = self.phase in ("start", "cruise", "arrive")
+        for i in range(14 if moving else 4):
+            age = (tt * (1.2 if moving else 0.4) + rnd(i, 811)) % 1
+            F = SubFrame(sub_x, sub_y, L, st["angle"])
+            bx, by = F.p(-0.52, 0)
+            bx -= age * (0.5 if moving else 0.1) * W * 0.4
+            by += (rnd(i, 812) - 0.5) * 0.1 * L - age * 2 * U
+            r = (1.5 + 3 * rnd(i, 813)) * s * (0.5 + age)
+            if not self.surface_above(st, by, y1, U):
+                c.create_oval(bx - r, by - r, bx + r, by + r, fill="", outline=mix("#FFFFFF", bottom, 0.3), width=max(1, s))
+        door = self.door
+        crew_in = not (door and door["mode"] == "crew" and (door["way"] == "out" or tt < door["done"]))
+        hatch = 1.0 if door and door["mode"] == "crew" else 0.0
+        lock = 1.0 if door and door["mode"] == "diver" else 0.0
+        if door and door["mode"] == "rov":
+            self.draw_rov_out(c, sub_x, sub_y, L, U, tt, x1, y1, W, dark, bottom)
+        draw_sub(c, sub_x, sub_y, L, tt, st["prop"], self.lights, crew_in, hatch, lock, st["angle"], s)
+        if st["bubbles"] > 0:
+            F = SubFrame(sub_x, sub_y, L, st["angle"])
+            for i in range(int(40 * st["bubbles"])):
+                age = (tt * 0.9 + rnd(i, 821)) % 1
+                bx, by = F.p(-0.35 + 0.75 * rnd(i, 822), -0.1)
+                by -= age * 7 * U
+                bx += math.sin(tt * 3 + i) * 0.4 * U
+                r = (2 + 4 * rnd(i, 823)) * s
+                if not self.surface_above(st, by, y1, U):
+                    c.create_oval(bx - r, by - r, bx + r, by + r, fill=mix("#FFFFFF", top, 0.4), outline="#FFFFFF")
+        if door and door["mode"] == "diver":
+            self.draw_divers(c, sub_x, sub_y, L, U, tt, top)
+        if door and door["mode"] == "crew":
+            self.draw_crew(c, st, x1, y1, W, U, sub_x, sub_y, L, tt)
+        # Sonar
+        if self.sonar and tt - self.sonar < 2.4:
+            F = SubFrame(sub_x, sub_y, L, st["angle"])
+            nx, ny = F.p(0.5, 0)
+            for k in range(3):
+                a = (tt - self.sonar - 0.3 * k) / 2.0
+                if 0 < a < 1:
+                    r = a * W * 0.9
+                    pts = [v for j in range(13) for v in (nx + r * math.cos(math.radians(-40 + j * 80 / 12)),
+                                                          ny + r * math.sin(math.radians(-40 + j * 80 / 12)))]
+                    c.create_line(pts, fill=mix("#7FF7C8", bottom, a), width=max(2, 3 * s * (1 - a)), smooth=True)
+        self.draw_readout(c, x1, y1, st)
+
+    def surface_above(self, st, y, y1, U):
+        for place, dx, voff in st["places"]:
+            if place.get("top") is not None and y < y1 + (place["top"] - voff) * U and dx == 0:
+                return True
+        return False
+
+    def draw_place(self, c, place, x1, y1, x2, y2, U, dx, voff, tt, dark, bg):
+        s = self.app.s
+        W = x2 - x1
+        X = lambda xf: x1 + dx + xf * W
+        Y = lambda v: y1 + (v - voff) * U
+        px1, px2 = max(x1, X(0)), min(x2, X(1))
+        if px2 <= px1:
+            return
+        top = place.get("top")
+        home = place is self.home
+        if top is not None:
+            sy = Y(top)
+            if sy > y1:
+                sky = ("#A9C8DE", "#E6F0F5") if place.get("ice") or place["code"] == "ANTARKTIS" else SKY
+                n = 6
+                for i in range(n):
+                    c.create_rectangle(px1, y1 + (sy - y1) * i / n, px2, y1 + (sy - y1) * (i + 1) / n + 1,
+                                       fill=mix(sky[0], sky[1], i / (n - 1)), outline="")
+                for k in range(2):
+                    cx, cy = X(0.15 + 0.5 * k), y1 + (sy - y1) * 0.3
+                    if y1 < cy < sy - 10 * s:
+                        for ox, r in ((-1, 0.9), (0, 1.3), (1.1, 0.8)):
+                            c.create_oval(cx + ox * U * 1.4 - r * U, cy - r * U, cx + ox * U * 1.4 + r * U, cy + r * U * 0.6,
+                                          fill="#FFFFFF", outline="")
+            # Lichtstrahlen von oben
+            if not place.get("ice") and sy < y2:
+                ray = mix(place["water"][0], "#FFFFFF", 0.1)
+                for k in range(5):
+                    rx = X(0.08 + 0.2 * k + 0.02 * math.sin(tt * 0.5 + k))
+                    c.create_polygon(rx, max(sy, y1), rx + 1.2 * U, max(sy, y1), rx + 5 * U, y2, rx + 2.5 * U, y2, fill=ray, outline="")
+        # Meeresboden
+        pts = [(X(xf), Y(v)) for xf, v in place["floor"]]
+        poly = [(pts[0][0], y2 + 10)] + pts + [(pts[-1][0], y2 + 10)]
+        gcol = mix(place["ground"], bg, dark * 0.8)
+        c.create_polygon([v for p in poly for v in p], fill=gcol, outline="")
+        c.create_line([v for p in pts for v in p], fill=mix(gcol, "#FFFFFF", 0.15), width=max(2, 3 * s))
+        for i in range(40):
+            xf = rnd(i, 831)
+            gy = Y(self.floor_v(place, xf)) + (0.5 + 4 * rnd(i, 832)) * U
+            if gy < y2:
+                r = (0.15 + 0.25 * rnd(i, 833)) * U
+                c.create_oval(X(xf) - r, gy - r * 0.6, X(xf) + r, gy + r * 0.6, fill=mix(gcol, "#000000", 0.15), outline="")
+        if home:
+            self.draw_harbor(c, place, X, Y, U, tt, y1)
+        if place.get("ice"):
+            iy = Y(top)
+            pts = [(X(k / 20), iy + (1.2 + 0.8 * rnd(k, 841)) * U) for k in range(21)]
+            c.create_polygon([v for p in [(X(0), iy - 1.2 * U)] + pts + [(X(1), iy - 1.2 * U)] for v in p], fill="#E6F4FA", outline="")
+            c.create_line([v for p in pts for v in p], fill="#A9D4E8", width=max(2, 3 * s))
+            c.create_rectangle(X(0), iy - 1.3 * U, X(1), iy - 1.1 * U, fill="#FFFFFF", outline="")
+        for it in place["static"]:
+            shp = self.shapes[it["shape"]]
+            xf = it["x"]
+            v = it.get("y", self.floor_v(place, xf) + 0.3)
+            draw_shape(c, shp, X(xf), Y(v), it["size"] * U, it.get("flip", False), tt, xf * 7, dark, bg)
+            if "emit" in shp:
+                e = shp["emit"]
+                ex, ey = X(xf) + e["x"] * it["size"] * U, Y(v) + e["y"] * it["size"] * U
+                for i in range(18):
+                    age = (tt * 0.3 + rnd(i, 851)) % 1
+                    r = (0.4 + 2.2 * age) * U * it["size"] / 10
+                    px = ex + math.sin(tt * 1.3 + i) * age * 1.5 * U + age * 2 * U
+                    py = ey - age * it["size"] * 1.2 * U
+                    c.create_oval(px - r, py - r, px + r, py + r, fill=mix("#2A2522", bg, 0.15 + 0.7 * age), outline="")
+                c.create_oval(ex - 0.6 * U, ey - 0.4 * U, ex + 0.6 * U, ey + 0.2 * U, fill="#E2752E", outline="")
+        span = W * 1.4
+        for j, sw in enumerate(place["swim"]):
+            shp = self.shapes[sw["shape"]]
+            L = sw["size"] * U
+            base = (sw["x"] * W + sw["speed"] * U * tt + 0.2 * W) % span - 0.2 * W
+            for k in range(sw.get("n", 1)):
+                ox = (rnd(k, 861 + j) - 0.5) * sw.get("spread", 0) * U * 2 if k else 0
+                oy = (rnd(k, 871 + j) - 0.5) * sw.get("spread", 0) * U if k else 0
+                bob = math.sin(tt * 1.3 + k + j) * 0.3 * U
+                draw_shape(c, shp, X(0) + base + ox, Y(sw["y"]) + oy + bob, L, sw["speed"] < 0, tt, k * 1.7 + j, dark, bg)
+        if top is not None and not place.get("ice"):
+            sy = Y(top)
+            if y1 - 10 < sy < y2:
+                wave = [v for k in range(41) for v in (px1 + (px2 - px1) * k / 40,
+                                                       sy + math.sin(k * 0.9 + tt * 2) * 0.25 * U)]
+                c.create_line(wave, fill="#E6F6FD", width=max(2, 3 * s), smooth=True)
+
+    def draw_harbor(self, c, place, X, Y, U, tt, y1):
+        """Kaimauer mit Steg, Kran und Hafengebäude in Kiel."""
+        s = self.app.s
+        top = place["top"]
+        qy = Y(top - 2.3)
+        c.create_polygon(X(0.74), qy, X(1.0), qy, X(1.0), Y(26), X(0.74), Y(26), fill="#8A8F96", outline="")
+        for k in range(8):
+            c.create_line(X(0.74), Y(top - 2.3 + 3 * k), X(1.0), Y(top - 2.3 + 3 * k), fill="#7A7F86", width=max(1, s))
+        c.create_rectangle(X(0.74), qy - 0.3 * U, X(1.0), qy, fill="#6E737A", outline="")
+        for xf in (0.77, 0.83):
+            c.create_rectangle(X(xf) - 0.3 * U, qy - 1.0 * U, X(xf) + 0.3 * U, qy - 0.3 * U, fill="#3A3F46", outline="")
+        # Gebäude
+        bx1, bx2 = X(0.86), X(1.0) + 2 * U
+        c.create_rectangle(bx1, Y(top - 10), bx2, qy - 0.3 * U, fill="#B5452B", outline="")
+        c.create_rectangle(bx1, Y(top - 10.6), bx2, Y(top - 10), fill="#7A2A1C", outline="")
+        for r in range(2):
+            for k in range(3):
+                wx = bx1 + (1 + 2 * k) * U
+                wy = Y(top - 8.5 + 3 * r)
+                c.create_rectangle(wx, wy, wx + 1.2 * U, wy + 1.4 * U, fill="#F2E6B0", outline="")
+        c.create_rectangle(X(0.875), qy - 3 * U, X(0.875) + 1.6 * U, qy - 0.3 * U, fill="#5A2A1C", outline="")
+        f = self.app.font(max(8, U * 0.55 / s), "bold")
+        c.create_text((bx1 + X(1.0)) / 2, Y(top - 9.6), text="U-BOOT-HAFEN KIEL", font=f, fill="#FFFFFF")
+        # Kran
+        kx = X(0.79)
+        c.create_line(kx, qy - 0.3 * U, kx, Y(top - 13), fill="#F2B233", width=max(3, 0.5 * U))
+        c.create_line(kx - 3 * U, Y(top - 12.5), kx + 9 * U, Y(top - 12.5), fill="#F2B233", width=max(3, 0.45 * U))
+        c.create_line(kx - 8 * U * 0, Y(top - 12.5), kx - 6 * U, Y(top - 7), fill="#5A5A5A", width=max(1, s))
+        c.create_rectangle(kx - 3.4 * U, Y(top - 12.9), kx - 1.6 * U, Y(top - 11.6), fill="#5A5A5A", outline="")
+
+    def gangway(self, st, x1, W, U, sub_x, sub_y, L):
+        """Steg vom Kai zur Turmluke (nur im Hafen)."""
+        F = SubFrame(sub_x, sub_y, L, st["angle"])
+        hx, hy = F.p(*SUB_HATCH)
+        qx = x1 + 0.74 * W
+        return hx, hy, qx
+
+    def draw_crew(self, c, st, x1, y1, W, U, sub_x, sub_y, L, tt):
+        """Mannschaft in orangen Overalls: vom Hafengebäude über den Steg in die Turmluke (oder umgekehrt)."""
+        d = self.door
+        if d["closing"] is not None:
+            return
+        hx, hy, qx = self.gangway(st, x1, W, U, sub_x, sub_y, L)
+        c.create_line(hx + 0.4 * U, hy, qx, hy, fill="#5A4632", width=max(3, 0.35 * U))
+        c.create_line(hx + 0.4 * U, hy - 1.0 * U, qx, hy - 1.0 * U, fill="#9AA4AE", width=max(1, 0.12 * U))
+        far = x1 + 0.9 * W
+        if d["way"] == "out":
+            path = [(0, hx, hy + 1.5 * U, 0.3), (0.8, hx, hy, 1.0), (2.6, qx, hy, 1.0), (4.4, far, hy, 1.0)]
+        else:
+            path = [(0, far, hy, 1.0), (1.8, qx, hy, 1.0), (3.6, hx, hy, 1.0), (4.4, hx, hy + 1.5 * U, 0.3)]
+        for i in range(4):
+            u = tt - d["t0"] - 0.9 * i
+            if u < 0 or u >= path[-1][0]:
+                continue
+            for (ta, xa, ya, sa), (tb, xb, yb, sb) in zip(path, path[1:]):
+                if u <= tb:
+                    f = (u - ta) / (tb - ta)
+                    x, y, sz = xa + (xb - xa) * f, ya + (yb - ya) * f, sa + (sb - sa) * f
+                    break
+            look = dict(cleaner_look(60 + i), shirt="#F28C28", pants="#2B3A4A", hat=True)
+            draw_person(c, x, y, 1.8 * U * sz, look, "walk", tt * 9 + i)
+
+    def draw_divers(self, c, sub_x, sub_y, L, U, tt, top):
+        d = self.door
+        lx, ly = sub_x + SUB_LOCK[0] * L, sub_y + SUB_LOCK[1] * L
+        if d["closing"] is None:
+            k_out = smooth((tt - d["t0"]) / 2.5)
+        else:
+            k_out = 1 - smooth((tt - d["closing"]) / d["back"])
+        for i in range(2):
+            a = tt * 0.45 + i * math.pi
+            ex, ey = sub_x + 0.15 * L + math.cos(a) * 0.55 * L, sub_y + 0.36 * L + math.sin(a) * 0.12 * L
+            x, y = lx + (ex - lx) * k_out, ly + (ey - ly) * k_out
+            flip = math.sin(a) > 0
+            draw_diver(c, x, y, 2.2 * U, tt, flip, i)
+            for b in range(4):
+                age = (tt * 0.8 + b * 0.25 + i * 0.1) % 1
+                bx, by = x + math.sin(tt * 4 + b) * 0.2 * U, y - 0.5 * U - age * 5 * U
+                r = (0.12 + 0.12 * age) * U
+                c.create_oval(bx - r, by - r, bx + r, by + r, fill="", outline=mix("#FFFFFF", top, 0.2), width=max(1, self.app.s))
+
+    def draw_rov_out(self, c, sub_x, sub_y, L, U, tt, x1, y1, W, dark, bg):
+        d = self.door
+        place = self.place()
+        lx, ly = sub_x + 0.05 * L, sub_y + 0.11 * L
+        floor_y = y1 + (self.floor_v(place, 0.55) - 2.2) * U if place else ly + 6 * U
+        if d["closing"] is None:
+            k = smooth((tt - d["t0"]) / 3.0)
+        else:
+            k = 1 - smooth((tt - d["closing"]) / d["back"])
+        ex = sub_x + 0.45 * L + math.sin(tt * 0.4) * 0.3 * L
+        x, y = lx + (ex - lx) * k, ly + 1.2 * U + (floor_y - ly - 1.2 * U) * k
+        mx = (lx + x) / 2 - 1.5 * U
+        c.create_line(lx, ly, mx, (ly + y) / 2 + 2 * U, x, y, fill="#F28C28", width=max(1, 0.12 * U), smooth=True)
+        draw_rov(c, x, y, 2.2 * U, tt, True, bg)
+
+    def draw_cruise_life(self, c, x1, y1, x2, y2, U, st, tt, dark, bg):
+        """Unterwegs: Tiere ziehen vorbei – oben im Meer andere als in der Tiefsee."""
+        W = x2 - x1
+        gap = 0.42 * W
+        s0 = st["scroll"]
+        pools = self.app.data["sea"]["cruise"]
+        total = self.cruise_len() * 0.35 * W
+        k0 = int(s0 // gap)
+        for k in range(k0 - 1, k0 + 4):
+            if k < 1:
+                continue
+            p = min(1.0, max(0.0, (k * gap - 0.6 * W) / max(1, total)))
+            dk = self.depth_at(p)
+            pool = pools["flach"] if dk < 150 else pools["mittel"] if dk < 1200 else pools["tief"]
+            it = pool[int(rnd(k, 777) * len(pool)) % len(pool)]
+            shp = self.shapes[it["shape"]]
+            toward = rnd(k, 779) < 0.35
+            x = x1 + 0.6 * W + k * gap - s0 + (0.3 * rnd(k, 780) - 0.15) * W
+            y = y1 + (5 + 19 * rnd(k, 778)) * U
+            L = it["size"] * U
+            if x < x1 - L * 2 or x > x2 + L * 2:
+                continue
+            for j in range(it.get("n", 1)):
+                ox = (rnd(j, 881) - 0.5) * it.get("spread", 0) * U * 2 if j else 0
+                oy = (rnd(j, 882) - 0.5) * it.get("spread", 0) * U if j else 0
+                draw_shape(c, shp, x + ox, y + oy, L, toward, tt, j * 1.3 + k, dark, bg)
+            if it["shape"] in BIG_ANIMALS and k not in self.seen and abs(x - (x1 + 0.55 * W)) < 0.1 * W:
+                self.seen.add(k)
+                name = shp.get("name")
+                if name:
+                    self.say(f"Ich sehe {name}!", 2.5)
+
+    def draw_readout(self, c, x1, y1, st):
+        app, s = self.app, self.app.s
+        f1, f2 = app.font(22, "bold"), app.font(15, "bold")
+        lines = [(f"Tiefe {depth_text(st['depth'])}", f1, "#FFFFFF")]
+        place = self.place()
+        if place:
+            lines.append((f"Wasser {place['temp'].split(' –')[0]}", f2, "#BFE2F7"))
+        elif self.phase == "cruise":
+            lines.append((f"Tempo {SUB_KMH} km/h" if self.boost == 0 else f"Tempo {SUB_KMH} km/h · Zeitraffer", f2, "#BFE2F7"))
+        bw = max(f.measure(t) for t, f, _ in lines) + 30 * s
+        bh = sum(f.metrics("linespace") for _, f, _ in lines) + 18 * s
+        round_rect(c, x1 + 16 * s, y1 + 16 * s, x1 + 16 * s + bw, y1 + 16 * s + bh, 12 * s, fill="#0B1E33", outline="#2E86B0",
+                   width=max(1, 2 * s))
+        y = y1 + 25 * s
+        for t, f, col in lines:
+            c.create_text(x1 + 31 * s, y, text=t, anchor="nw", font=f, fill=col)
+            y += f.metrics("linespace")
+
+    def draw_profile(self, c, x1, y1, x2, y2):
+        """Querschnitt der Strecke: wie tief es unterwegs hinuntergeht."""
+        app, s = self.app, self.app.s
+        round_rect(c, x1, y1, x2, y2, 14 * s, fill="#0B1E33", outline="")
+        pad = 12 * s
+        lx1, lx2, ly1, ly2 = x1 + 64 * s, x2 - pad, y1 + pad + 6 * s, y2 - pad
+        sy = lambda d: ly1 + (ly2 - ly1) * math.sqrt(max(0.0, d) / 11000)
+        c.create_rectangle(x1 + 6 * s, y1 + 6 * s, x2 - 6 * s, ly1, fill="#7CC4EE", outline="")
+        f = app.font(11)
+        for d in (100, 1000, 4000, 11000):
+            yy = sy(d)
+            c.create_line(lx1 - 4 * s, yy, lx2, yy, fill="#1E3A57", dash=(2, 4))
+            c.create_text(lx1 - 8 * s, yy, text=depth_text(d), anchor="e", font=f, fill="#7FA6C8")
+        pts = []
+        for i in range(41):
+            p = i / 40
+            dd = self.depth_at(p) if self.direction == 0 else self.depth_at(1 - p)
+            pts.append((lx1 + (lx2 - lx1) * p, sy(dd)))
+        c.create_line([v for q in pts for v in q], fill="#FFE27A", width=max(1, 2 * s), dash=(5, 4))
+        prog = self.progress()
+        p = prog if self.direction == 0 else 1 - prog
+        mx, my = lx1 + (lx2 - lx1) * p, sy(self.depth_now())
+        draw_sub(c, mx, my, 34 * s, time.monotonic(), 1.0 if self.phase in ("start", "cruise", "arrive") else 0, crew=False,
+                 angle=0)
+        c.create_text(lx1, y1 + pad - 2 * s, text="Kiel", anchor="w", font=app.font(11, "bold"), fill="#0B1E33")
+        c.create_text(lx2, y1 + pad - 2 * s, text=self.dest["name"], anchor="e", font=app.font(11, "bold"), fill="#0B1E33")
+
+    def draw_panel(self, c, w, h, px1, top):
+        app, s = self.app, self.app.s
+        px2 = w - 24 * s
+        py = top + 24 * s
+        pw = px2 - px1 - 48 * s
+        round_rect(c, px1 + 5 * s, py + 7 * s, px2 + 5 * s, h - 24 * s + 7 * s, 26 * s, fill=SHADOW, outline="")
+        round_rect(c, px1, py, px2, h - 24 * s, 26 * s, fill=PANEL, outline="")
+        ix = px1 + 24 * s
+        label_font, big_font, mid_font = app.font(14, "bold"), app.font(26, "bold"), app.font(17, "bold")
+        map_h = min(pw * 0.55, (h - top) * 0.24)
+        self.draw_profile(c, ix - 8 * s, py + 16 * s, ix + pw + 8 * s, py + 16 * s + map_h)
+        y = py + 16 * s + map_h + 24 * s
+        tg, dest = self.target, self.dest
+        c.create_text(ix, y, text="TAUCHZIEL", anchor="w", font=label_font, fill="#F7D117")
+        c.create_text(ix + pw, y, text=f"{self.origin['name']} → {tg['name']}", anchor="e", font=app.font(14), fill="#B8C4D0")
+        y += 22 * s
+        c.create_text(ix, y, text=fit_text(big_font, tg["name"], pw), anchor="nw", font=big_font, fill="white")
+        y += big_font.metrics("linespace")
+        kind = tg["kind"][0].upper() + tg["kind"][1:]
+        c.create_text(ix, y, text=fit_text(mid_font, kind, pw), anchor="nw", font=mid_font, fill="#CFE8FF")
+        y += mid_font.metrics("linespace")
+        c.create_text(ix, y, text=fit_text(mid_font, f"{sea_km_text(dest['km'])} · Fahrt ca. {sea_travel_text(dest['km'])}", pw),
+                      anchor="nw", font=mid_font, fill="#9FE3B0")
+        y += mid_font.metrics("linespace")
+        c.create_text(ix, y, text=fit_text(mid_font, f"Tiefe {depth_text(tg['depth'])} · Wasser {tg['temp'].split(' –')[0]}", pw),
+                      anchor="nw", font=mid_font, fill="#F2C38B")
+        y += mid_font.metrics("linespace") + 10 * s
+        round_rect(c, ix, y, ix + pw, y + 14 * s, 7 * s, fill="#3A4A5C", outline="")
+        frac = self.progress()
+        if frac > 0:
+            round_rect(c, ix, y, ix + max(14 * s, pw * frac), y + 14 * s, 7 * s, fill=self.line["color"], outline="")
+        still = self.phase in ("pad", "arrived")
+        buttons = [("▶▶" if self.phase == "cruise" else "▼", self.go, self.phase in ("pad", "cruise"), "#F7D117", PANEL, 30),
+                   ("Ansage", self.announce, True, "#3D8BD4", "white", 17),
+                   ("R", self.return_trip, self.phase == "arrived", "#8E6BBF", "white", 30),
+                   ("Ö", self.toggle_open, still, "#2BA59B", "white", 30),
+                   ("L", self.toggle_lights, True, "#F2B233" if self.lights else "#5A6A7C", "white", 30),
+                   ("S", self.ping, True, "#2E86B0", "white", 30)]
+        bgap = 10 * s
+        bsize = min(84 * s, (pw - (len(buttons) - 1) * bgap) / len(buttons))
+        by2 = h - 50 * s
+        btn_y = by2 - bsize - 76 * s
+        bx1 = (px1 + px2) / 2 - (len(buttons) * bsize + (len(buttons) - 1) * bgap) / 2
+        for sym, cb, enabled, bg, fg, size in buttons:
+            round_rect(c, bx1, btn_y, bx1 + bsize, btn_y + bsize, 20 * s, fill=bg if enabled else "#3A4A5C", outline="")
+            fs = size if bsize > 70 * s else size * 0.8
+            c.create_text(bx1 + bsize / 2, btn_y + bsize / 2, text=sym, font=app.font(fs, "bold"), fill=fg if enabled else "#5A6A7C")
+            if enabled:
+                app.hit(bx1, btn_y, bx1 + bsize, btn_y + bsize, cb)
+            bx1 += bsize + bgap
+        if self.phase == "pad":
+            label, cb = ("⬇  Abtauchen" if self.direction == 0 else "▶  Losfahren"), self.go
+        elif self.phase == "arrived":
+            label, cb = ("⟲  Zurück nach Kiel" if self.direction == 0 else f"⬇  Nochmal {dest['to']}"), self.return_trip
+        else:
+            label, cb = "Gute Fahrt!", None
+        rbw, rbh = px2 - px1 - 48 * s, 56 * s
+        rby = by2 - rbh
+        round_rect(c, ix, rby, ix + rbw, rby + rbh, 28 * s, fill="white" if cb else "#3A4A5C", outline="")
+        bf = app.font(20, "bold")
+        c.create_text(ix + rbw / 2, rby + rbh / 2, text=fit_text(bf, label, rbw - 20 * s), font=bf, fill=PANEL if cb else "#8A9AAC")
+        if cb:
+            app.hit(ix, rby, ix + rbw, rby + rbh, cb)
+        text, until = self.message
+        if not (text and time.monotonic() < until):
+            text = {"pad": f"Ö: {self.door_label()} · ▼: Los",
+                    "start": "Abtauchen …" if self.direction == 0 else "Losfahren …",
+                    "cruise": "Tauchfahrt – ▼ fährt schneller · S: Sonar · L: Licht",
+                    "arrive": "Auftauchen …" if self.direction == 1 else "Gleich da …",
+                    "arrived": f"Willkommen {tg['at']}! V: Wissenswertes · Ö: {self.door_label()}"
+                    if self.direction == 0 else "Willkommen in Kiel! Ö: Mannschaft"}[self.phase]
+            if self.door:
+                text = "Ö: alle wieder an Bord holen"
+        box_y1, box_y2 = y + 30 * s, btn_y - 14 * s
+        if box_y2 - box_y1 >= 40 * s:
+            round_rect(c, ix, box_y1, ix + pw, box_y2, 14 * s, fill="#11181F", outline="#3A4A5C", width=2 * s)
+            mf = app.font(22 if box_y2 - box_y1 > 70 * s else 19, "bold")
+            lh = mf.metrics("linespace")
+            lines = wrap_text(mf, text, pw - 24 * s, max(2, int((box_y2 - box_y1) / lh)))
+            lines = lines[:max(1, int((box_y2 - box_y1 - 8 * s) / lh))]
+            ty = (box_y1 + box_y2) / 2 - lh * (len(lines) - 1) / 2
+            for ln in lines:
+                c.create_text((px1 + px2) / 2, ty, text=ln, font=mf, fill="#FFB000")
+                ty += lh
+
+
+# --------------------------------------------------------------------------
 # Kreuzfahrt ab Hamburg, Kiel oder Warnemünde
 # --------------------------------------------------------------------------
 
@@ -7871,6 +8942,9 @@ class SearchIndex:
                 elif kind == "rakete":
                     tg = data["space"]["targets"][gi]
                     extra = [search_norm(tg["kind"]), search_norm("Weltraum Starship Planet")]
+                elif kind == "uboot":
+                    tg = data["sea"]["targets"][gi]
+                    extra = [search_norm(tg["kind"]), search_norm("Meer Tauchen Tiefsee Unterwasser")]
                 elif kind == "schiff":
                     cr = data["cruises"]["cruises"][gi]
                     extra = [search_norm(cr["title"])] + [search_norm(data["cruises"]["ports"][p]["name"])
@@ -7886,7 +8960,7 @@ class SearchIndex:
         self.stations = []
         seen = set()
         for key, name in sorted(data["stations"].items(), key=lambda kv: kv[1]):
-            if key.startswith(("AP:", "PORT:", "SPACE:")) or name in seen:
+            if key.startswith(("AP:", "PORT:", "SPACE:", "SEA:")) or name in seen:
                 continue
             seen.add(name)
             self.stations.append((key, name, search_norm(name), station_base(name), served.get(key, 0)))
@@ -7933,6 +9007,8 @@ def open_line(app, kind, gi, back_screen=None):
         app.show(FlightScreen(app, gi, 0, back))
     elif kind == "rakete":
         app.show(RocketScreen(app, gi, 0, back))
+    elif kind == "uboot":
+        app.show(SubmarineScreen(app, gi, 0, back))
     elif kind == "schiff":
         app.show(CruiseScreen(app, gi, 0, back))
     else:
@@ -7982,6 +9058,8 @@ class SearchScreen(Screen):
             return f"Flughafen BER → {st[stops[-1]]}", "Flugzeug"
         if kind == "rakete":
             return f"Erde → {st[stops[-1]]}", "Rakete"
+        if kind == "uboot":
+            return f"Kiel → {st[stops[-1]]}", "U-Boot"
         if kind == "schiff":
             cr = app.data["cruises"]["cruises"][gi]
             return cr["title"], "Kreuzfahrt ab " + app.data["cruises"]["ports"][cr["ports"][0]]["name"]
@@ -9140,6 +10218,7 @@ class App:
         add_flights(data)
         add_cruises(data)
         add_space(data)
+        add_sea(data)
         self.data = data
         self.canvas = tk.Canvas(root, bg=BG, highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)

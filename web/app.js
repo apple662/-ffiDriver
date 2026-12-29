@@ -34,6 +34,7 @@ const MODES = [
   ["flug", "Flugzeug", "#1C6DD0", ["#FFFFFF", "#1C6DD0"]],
   ["schiff", "Kreuzfahrt", "#1F3A68", ["#FFFFFF", "#1F3A68"]],
   ["rakete", "Rakete", "#3B2F7A", ["#C9CED6", "#2A2B30"]],    // Edelstahl und schwarze Hitzeschutzkacheln
+  ["uboot", "U-Boot", "#0B5E86", ["#F7C325", "#D9930A"]],     // gelbes Forschungs-U-Boot
 ];
 const MODE = Object.fromEntries(MODES.map(m => [m[0], m]));
 
@@ -189,6 +190,7 @@ function drawVehicle(c, kind, cx, cy, length, flip = false) {
   if (kind === "flug") return drawPlane(c, cx, cy + length * 0.02, length * 1.05, 0, flip);
   if (kind === "faehre") return drawFerry(c, cx, cy, length, flip);
   if (kind === "rakete") return drawRocketIcon(c, cx, cy, length);
+  if (kind === "uboot") return drawSubIcon(c, cx, cy, length);
   if (kind === "schiff") {
     const wy = cy + 0.12 * length;
     drawCruiseShip(c, cx, wy, length, SHIP_COLORS[1], 0, flip);
@@ -319,6 +321,14 @@ function drawModeSign(c, app, kind, cx, cy, size) {
   } else if (kind === "schiff") {
     c.roundRect(cx - r, cy - r, cx + r, cy + r, size * 0.22, { fill: color });
     drawAnchor(c, cx, cy, r, "white", Math.max(2, size * 0.07));
+  } else if (kind === "uboot") {
+    // gelbes U-Boot unter Wasser mit Luftblasen
+    c.roundRect(cx - r, cy - r, cx + r, cy + r, size * 0.22, { fill: color });
+    c.line([[cx - r, cy - 0.45 * r], [cx + r, cy - 0.45 * r]], { fill: "#5FB4DA", width: Math.max(1, size * 0.03) });
+    for (const [bx, by, br] of [[0.42, -0.28, 0.06], [0.52, -0.5, 0.045], [0.38, -0.7, 0.035]]) {
+      c.oval(cx + (bx - br) * r, cy + (by - br) * r, cx + (bx + br) * r, cy + (by + br) * r, { outline: "white", width: Math.max(1, size * 0.015) });
+    }
+    drawSub(c, cx - 0.05 * r, cy + 0.2 * r, 1.55 * r, 0, 0, false, false);
   } else if (kind === "rakete") {
     // weiße Rakete mit Flamme, schräg nach oben, und ein paar Sterne
     c.roundRect(cx - r, cy - r, cx + r, cy + r, size * 0.22, { fill: color });
@@ -788,6 +798,12 @@ const HELP_SECTIONS = [
                          [["V"], "Wissenswertes zum Ziel"],
                          [["R"], "Rückflug zur Erde"],
                          [["W"], "Putzkolonne (auf der Erde)"]]],
+  ["U-Boot", "#0B5E86", [[["Enter"], "Abtauchen, unterwegs schneller"],
+                         [["Ö"], "Mannschaft, Taucher, Tauchroboter"],
+                         [["L"], "Scheinwerfer an und aus"],
+                         [["S"], "Sonar: Ping!"],
+                         [["V"], "Wissenswertes zum Ziel"],
+                         [["R"], "Zurück nach Kiel"]]],
   ["Überall", "#5A5A5A", [[["Esc"], "Einen Schritt zurück"],
                           [["F11"], "Vollbild"],
                           [["F10"], "Eltern: Startbahnhof"]]],
@@ -1207,7 +1223,7 @@ class LinesScreen extends Screen {
   titleText() {
     let label = MODE[this.kind][1];
     if (this.kind === "bbus" && this.region) label = this.app.data.regions[this.region].name;
-    const question = { flug: "Wohin fliegst du?", schiff: "Welche Reise machst du?", rakete: "Wohin fliegt die Rakete?" }[this.kind] || "Welche Linie nimmst du?";
+    const question = { flug: "Wohin fliegst du?", schiff: "Welche Reise machst du?", rakete: "Wohin fliegt die Rakete?", uboot: "Wohin taucht das U-Boot?" }[this.kind] || "Welche Linie nimmst du?";
     return `${label}: ${question}`;
   }
 
@@ -1217,7 +1233,12 @@ class LinesScreen extends Screen {
     const d0 = line.directions[0];
     const first = d0[0], last = d0[d0.length - 1];
     {
-      if (this.kind === "rakete") {
+      if (this.kind === "uboot") {
+        const tg = app.data.sea.targets[this.indices[i]];
+        c.text(tx, y1 + 40 * s, fitText(nameFont, tg.name, tw), nameFont, TEXT, "w");
+        c.text(tx, y1 + 66 * s, fitText(smallFont, tg.kind[0].toUpperCase() + tg.kind.slice(1), tw), smallFont, MUTED, "w");
+        c.text(tx, y1 + 92 * s, fitText(smallFont, `${depthText(tg.depth)} tief · Fahrt ca. ${seaTravelText(tg.km)}`, tw), smallFont, TEXT, "w");
+      } else if (this.kind === "rakete") {
         const tg = app.data.space.targets[this.indices[i]];
         c.text(tx, y1 + 40 * s, fitText(nameFont, tg.name, tw), nameFont, TEXT, "w");
         c.text(tx, y1 + 66 * s, fitText(smallFont, tg.kind[0].toUpperCase() + tg.kind.slice(1), tw), smallFont, MUTED, "w");
@@ -1267,6 +1288,7 @@ class LinesScreen extends Screen {
     const gi = this.indices[i];
     if (this.kind === "flug") this.app.show(new FlightScreen(this.app, gi, 0, this));
     else if (this.kind === "rakete") this.app.show(new RocketScreen(this.app, gi, 0, this));
+    else if (this.kind === "uboot") this.app.show(new SubmarineScreen(this.app, gi, 0, this));
     else if (this.kind === "schiff") this.app.show(new CruiseScreen(this.app, gi, 0, this));
     else this.app.show(new RideScreen(this.app, this.kind, gi, this));
   }
@@ -6388,6 +6410,907 @@ class RocketScreen extends Screen {
 }
 
 // --------------------------------------------------------------------------
+// U-Boot: gelbes Forschungs-U-Boot ab Kiel zu Riffen, Wracks und in die Tiefsee
+// --------------------------------------------------------------------------
+
+const SUB_START_T = 6;        // Abtauchen bzw. Losfahren am Ziel
+const SUB_ARRIVE_T = 6;       // Ankommen bzw. Auftauchen in Kiel
+const SUB_L = 12;             // Länge des U-Boots in Bild-Einheiten (1 Einheit ≈ 1 m)
+const VIEW_UNITS = 30;        // so viele Einheiten ist das Bild hoch
+const SUB_KMH = 30;           // Reisetempo
+const DIVE_MAX = 60;          // bis hierhin steigen Taucher aus, tiefer fährt der Tauchroboter hinaus
+const DEPTH_COLORS = [[0, "#5AB8D6"], [30, "#2E86B0"], [150, "#1B5584"], [500, "#0E2D55"], [1500, "#06142A"],
+  [5000, "#030A16"], [11000, "#01040A"]];
+const SEA_SKY = ["#7CC4EE", "#D6EEF9"];
+const DIVER_SUIT = "#1F2A36", DIVER_TANK = "#F2B233";
+const SUB_YELLOW = "#F7C325", SUB_DARK = "#D9930A", SUB_GLASS = "#9FD8F2";
+const BIG_ANIMALS = new Set(["wal", "pottwal", "hai", "hammerhai", "delfin", "kalmar", "schildkroete", "narwal", "anglerfisch"]);
+const SUB_HULL = [[0.5, 0.0], [0.48, -0.06], [0.42, -0.1], [0.3, -0.115], [-0.2, -0.115], [-0.36, -0.08], [-0.46, -0.03],
+  [-0.46, 0.03], [-0.36, 0.08], [-0.2, 0.115], [0.3, 0.115], [0.42, 0.1], [0.48, 0.06]];
+const SUB_TOWER = [[0.02, -0.11], [0.05, -0.23], [0.22, -0.23], [0.25, -0.11]];
+const SUB_WINDOWS = [-0.22, -0.08, 0.06, 0.2];
+const SUB_HATCH = [0.135, -0.23];          // Turmluke
+const SUB_LOCK = [-0.1, 0.115];            // Taucherschleuse unten
+const subFonts = new Map();
+
+function ovalPts(x1, y1, x2, y2, n = 16) {
+  const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, rx = (x2 - x1) / 2, ry = (y2 - y1) / 2;
+  return Array.from({ length: n }, (_, i) => [cx + rx * Math.cos(2 * Math.PI * i / n), cy + ry * Math.sin(2 * Math.PI * i / n)]);
+}
+
+/** U-Boot-Fahrten aus data/sea.json: von Kiel zu jedem Ziel und zurück. Formen werden vorbereitet. */
+function addSea(data) {
+  if (data.lines.uboot) return;
+  const sea = data.sea || { home: null, targets: [], shapes: {}, cruise: {} };
+  for (const shp of Object.values(sea.shapes)) {
+    if (shp.prepared) continue;
+    const recolor = shp.recolor || {};
+    shp.parts = shp.parts.map(p => ({
+      fill: recolor[p.fill] || p.fill, glow: !!p.glow, line: "line" in p, w: p.w || 0,
+      pts: p.oval ? ovalPts(...p.oval) : (p.pts || p.line),
+    }));
+    shp.prepared = true;
+  }
+  data.sea = sea;
+  const lines = [];
+  if (sea.home) {
+    const home = "SEA:" + sea.home.code;
+    data.stations[home] = "U-Boot-Hafen Kiel";
+    for (const tg of sea.targets) {
+      const key = "SEA:" + tg.code;
+      data.stations[key] = tg.name;
+      lines.push({ name: tg.name, color: tg.color, directions: [[home, key], [key, home]] });
+    }
+  }
+  data.lines.uboot = lines;
+}
+
+function seaTravelText(km) {
+  const hours = km / SUB_KMH;
+  if (hours < 20) { const n = Math.max(1, Math.round(hours)); return `${n} Stunde${n !== 1 ? "n" : ""}`; }
+  const days = Math.max(1, Math.round(hours / 24));
+  return `${days} Tag${days !== 1 ? "e" : ""}`;
+}
+
+function seaKmText(km) { return km < 1000 ? `${km} km` : kmText(km); }
+
+function depthText(m, spoken = false) {
+  return Math.round(m).toLocaleString("de-DE") + (spoken ? " Meter" : " m");
+}
+
+function depthColor(d) {
+  for (let i = 0; i + 1 < DEPTH_COLORS.length; i++) {
+    const [d1, c1] = DEPTH_COLORS[i], [d2, c2] = DEPTH_COLORS[i + 1];
+    if (d <= d2) return mix(c1, c2, Math.max(0, (d - d1) / (d2 - d1)));
+  }
+  return DEPTH_COLORS[DEPTH_COLORS.length - 1][1];
+}
+
+/** Form aus sea.json: Teile in Einheiten der Länge L (nach rechts, y nach unten), schwankt nach sway. */
+function drawShape(c, shp, x, y, L, flip = false, t = 0, phase = 0, dark = 0, bg = "#000000") {
+  const sw = shp.sway, sgn = flip ? -1 : 1;
+  for (const p of shp.parts) {
+    const pts = p.pts.map(([px, py]) => {
+      if (sw) {
+        if (sw.axis === "x") {
+          const d = (px - sw.frm) * sw.dir;
+          if (d > 0) py += sw.amp * d * Math.sin(t * sw.speed + phase + sw.k * d);
+        } else {
+          const d = (py - sw.frm) * sw.dir;
+          if (d > 0) px += sw.amp * d * Math.sin(t * sw.speed + phase + sw.k * d);
+        }
+      }
+      return [x + sgn * px * L, y + py * L];
+    });
+    let col;
+    if (p.glow) {
+      col = p.fill;
+      if (dark > 0.3 && !p.line) {
+        const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+        const cx = xs.reduce((a, b) => a + b, 0) / xs.length, cy = ys.reduce((a, b) => a + b, 0) / ys.length;
+        const r = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 0.9 + 2;
+        for (const [k, f] of [[1.0, 0.88], [0.65, 0.72]]) c.oval(cx - r * k, cy - r * k, cx + r * k, cy + r * k, { fill: mix(col, bg, f) });
+      }
+    } else col = dark > 0 ? mix(p.fill, bg, dark * 0.85) : p.fill;
+    if (p.line) c.line(pts, { fill: col, width: Math.max(1, p.w * L), cap: "round", join: "round" });
+    else c.polygon(pts, { fill: col });
+  }
+}
+
+/** U-Boot-Koordinaten: Länge 1, nach rechts, y nach unten, gedreht um angle Grad (positiv: Bug nach unten). */
+class SubFrame {
+  constructor(x, y, L, angle = 0) {
+    this.x = x; this.y = y; this.L = L;
+    this.ca = Math.cos(rad(angle)); this.sa = Math.sin(rad(angle));
+  }
+  p(px, py) { return [this.x + (px * this.ca - py * this.sa) * this.L, this.y + (px * this.sa + py * this.ca) * this.L]; }
+  pts(list) { return list.map(([px, py]) => this.p(px, py)); }
+}
+
+/** Gelbes Forschungs-U-Boot, Bug rechts; (x, y) = Mitte des Rumpfs. */
+function drawSub(c, x, y, L, t = 0, prop = 0, lights = false, crew = true, hatch = 0, lock = 0, angle = 0) {
+  const F = new SubFrame(x, y, L, angle), w = Math.max(1, L / 160);
+  c.polygon(F.pts([[-0.36, -0.07], [-0.47, -0.17], [-0.48, -0.03]]), { fill: SUB_DARK });
+  c.polygon(F.pts([[-0.36, 0.07], [-0.47, 0.17], [-0.48, 0.03]]), { fill: SUB_DARK });
+  let [hx, hy] = F.p(-0.49, 0);
+  const a = t * prop * 14;
+  for (let k = 0; k < 3; k++) {
+    const h = 0.11 * Math.cos(a + k * 2.094);
+    c.polygon(F.pts([[-0.5, 0], [-0.52, h * 0.5], [-0.505, h], [-0.49, h * 0.5]]), { fill: "#9AA4AE" });
+  }
+  c.oval(hx - 0.02 * L, hy - 0.02 * L, hx + 0.02 * L, hy + 0.02 * L, { fill: "#6E7780" });
+  c.line(F.pts([[0.18, -0.23], [0.18, -0.33], [0.22, -0.33]]), { fill: "#5A636C", width: Math.max(2, L * 0.012) });
+  c.polygon(F.pts(SUB_TOWER), { fill: SUB_YELLOW, outline: SUB_DARK, width: w });
+  c.polygon(F.pts([[0.09, -0.2], [0.19, -0.2], [0.19, -0.16], [0.09, -0.16]]), { fill: SUB_GLASS, outline: "#5A636C", width: w });
+  if (hatch > 0) {
+    c.polygon(F.pts([[0.095, -0.23], [0.095 - 0.03 * hatch, -0.23 - 0.05 * hatch], [0.105 - 0.03 * hatch, -0.235 - 0.05 * hatch],
+      [0.105, -0.23]]), { fill: "#8A939C" });
+  }
+  c.line(F.pts([[0.1, -0.232], [0.17, -0.232]]), { fill: hatch <= 0 ? "#5A636C" : "#1A1A1A", width: Math.max(2, L * 0.01) });
+  c.polygon(F.pts(SUB_HULL), { fill: SUB_YELLOW, outline: SUB_DARK, width: w });
+  c.polygon(F.pts([[0.44, 0.08], [0.3, 0.115], [-0.2, 0.115], [-0.36, 0.08], [-0.4, 0.06], [0.47, 0.05]]), { fill: SUB_DARK });
+  c.line(F.pts([[-0.32, -0.085], [0.36, -0.085]]), { fill: "#FFE27A", width: Math.max(1, L * 0.008) });
+  SUB_WINDOWS.forEach((wx, i) => {
+    const [cx, cy] = F.p(wx, -0.01), r = 0.04 * L;
+    c.oval(cx - r * 1.25, cy - r * 1.25, cx + r * 1.25, cy + r * 1.25, { fill: "#6E7780" });
+    c.oval(cx - r, cy - r, cx + r, cy + r, { fill: SUB_GLASS });
+    if (crew && (i % 2 === 0 || i === 3)) {
+      const look = cleanerLook(70 + i), fr = 0.55 * r;
+      c.oval(cx - fr, cy - fr * 0.6, cx + fr, cy + fr * 1.3, { fill: look.skin });
+      c.oval(cx - fr, cy - fr * 0.8, cx + fr, cy + fr * 0.1, { fill: look.hair });
+      for (const ex of [-0.35, 0.35]) c.oval(cx + ex * fr - 0.12 * fr, cy + 0.25 * fr, cx + ex * fr + 0.12 * fr, cy + 0.5 * fr, { fill: "#1A1A1A" });
+    }
+    c.oval(cx - r * 0.55, cy - r * 0.7, cx - r * 0.15, cy - r * 0.35, { fill: "#E6F6FD" });
+  });
+  c.polygon(F.pts([[0.42, -0.1], [0.48, -0.06], [0.5, 0.0], [0.48, 0.04], [0.4, 0.04], [0.38, -0.04]]), { fill: SUB_GLASS, outline: "#5A636C", width: w });
+  for (const ly of [-0.07, 0.07]) {
+    const [lx, lyy] = F.p(ly < 0 ? 0.44 : 0.43, ly), r = 0.018 * L;
+    c.oval(lx - r, lyy - r, lx + r, lyy + r, { fill: lights ? "#FFF3B0" : "#C9CED6", outline: "#5A636C" });
+  }
+  c.line(F.pts([[0.3, 0.11], [0.36, 0.17], [0.44, 0.16]]), { fill: "#7A848E", width: Math.max(2, L * 0.014) });
+  c.line(F.pts([[0.44, 0.16], [0.47, 0.14]]), { fill: "#5A636C", width: Math.max(1, L * 0.008) });
+  c.line(F.pts([[0.44, 0.16], [0.47, 0.18]]), { fill: "#5A636C", width: Math.max(1, L * 0.008) });
+  if (lock > 0) c.polygon(F.pts([[-0.14, 0.112], [-0.06, 0.112], [-0.06, 0.112 + 0.03 * lock], [-0.14, 0.112 + 0.03 * lock]]), { fill: "#1A1A1A" });
+  if (L > 120 && Math.abs(angle) < 1) {
+    const px = Math.max(6, Math.floor(L * 0.028));
+    if (!subFonts.has(px)) subFonts.set(px, new Font(px, "bold"));
+    const [tx, ty] = F.p(-0.27, 0.06);
+    c.text(tx, ty, "U-BERLIN", subFonts.get(px), "#5A3E00");
+  }
+}
+
+function drawSubIcon(c, cx, cy, length) {
+  drawSub(c, cx, cy + 0.04 * length, length * 0.95, 0, 0, false, false);
+}
+
+/** Taucher waagerecht (Kopf vorne), h = Körperlänge. */
+function drawDiver(c, x, y, h, t, flip = false, i = 0) {
+  const F = new SubFrame(x, y, h, 0), sg = flip ? -1 : 1;
+  const P = pts => F.pts(pts.map(([px, py]) => [sg * px, py]));
+  const kick = Math.sin(t * 7 + i) * 0.12;
+  for (const [k, ph] of [[0, kick], [1, -kick]]) {
+    c.line(P([[-0.15, 0.02 * k], [-0.38, 0.03 + ph * 0.5]]), { fill: DIVER_SUIT, width: Math.max(2, h * 0.07) });
+    c.polygon(P([[-0.38, 0.0 + ph * 0.5], [-0.56, -0.04 + ph], [-0.56, 0.1 + ph], [-0.38, 0.07 + ph * 0.5]]), { fill: "#F28C28" });
+  }
+  c.polygon(P([[-0.18, -0.07], [0.2, -0.08], [0.28, -0.03], [0.2, 0.06], [-0.18, 0.05]]), { fill: DIVER_SUIT });
+  c.polygon(P([[-0.12, -0.12], [0.14, -0.12], [0.14, -0.06], [-0.12, -0.06]]), { fill: DIVER_TANK });
+  const [hx, hy] = F.p(sg * 0.33, -0.03), r = 0.08 * h;
+  c.oval(hx - r, hy - r, hx + r, hy + r, { fill: DIVER_SUIT });
+  const [mx, my] = F.p(sg * 0.38, -0.03);
+  c.oval(mx - r * 0.5, my - r * 0.6, mx + r * 0.6, my + r * 0.5, { fill: "#9FD8F2", outline: "#F2B233" });
+  const arm = Math.sin(t * 3 + i) * 0.06;
+  c.line(P([[0.2, 0.0], [0.4, 0.06 + arm]]), { fill: DIVER_SUIT, width: Math.max(2, h * 0.05) });
+  const [lx, ly] = F.p(sg * 0.42, 0.06 + arm);
+  c.oval(lx - r * 0.35, ly - r * 0.35, lx + r * 0.35, ly + r * 0.35, { fill: "#FFF3B0" });
+}
+
+/** Tauchroboter: gelber Rahmen mit Kamera, Licht und Propellern. */
+function drawRov(c, x, y, size, t, light = true, bg = "#000000") {
+  if (light) c.polygon([[x + 0.2 * size, y + 0.25 * size], [x - 0.6 * size, y + 2.2 * size], [x + 1.4 * size, y + 2.2 * size]], { fill: mix(bg, "#FFF3B0", 0.18) });
+  c.roundRect(x - 0.5 * size, y - 0.35 * size, x + 0.5 * size, y + 0.35 * size, 0.08 * size, { fill: "#F2B233", outline: "#B07E14", width: Math.max(1, size * 0.03) });
+  c.rect(x - 0.38 * size, y - 0.22 * size, x + 0.1 * size, y + 0.2 * size, "#3A4A5C");
+  c.oval(x + 0.18 * size, y - 0.12 * size, x + 0.42 * size, y + 0.12 * size, { fill: "#1A1A1A", outline: "#9AA4AE" });
+  c.oval(x + 0.25 * size, y - 0.05 * size, x + 0.33 * size, y + 0.03 * size, { fill: "#7FC8F2" });
+  for (const sx of [-0.5, 0.5]) {
+    const h = 0.18 * size * Math.abs(Math.cos(t * 20 + sx));
+    c.rect(x + sx * size - 0.06 * size, y - 0.1 * size, x + sx * size + 0.06 * size, y + 0.1 * size, "#5A636C");
+    c.line([[x + sx * size * 1.18, y - h], [x + sx * size * 1.18, y + h]], { fill: "#9AA4AE", width: Math.max(1, size * 0.04) });
+  }
+  c.oval(x - 0.45 * size, y - 0.48 * size, x - 0.33 * size, y - 0.36 * size, { fill: Math.floor(t * 2) % 2 ? "#FF4D4D" : "#7A1A1A" });
+}
+
+/** U-Boot-Fahrt: Hafen in Kiel, Abtauchen, Tauchfahrt, Ankunft am Ziel – und zurück mit Auftauchen. */
+class SubmarineScreen extends Screen {
+  constructor(app, index, direction = 0, linesScreen = null) {
+    super(app);
+    this.kind = "uboot";
+    this.index = index;
+    this.linesScreen = linesScreen;
+    this.line = app.data.lines.uboot[index];
+    this.dest = app.data.sea.targets[index];
+    this.home = app.data.sea.home;
+    this.shapes = app.data.sea.shapes;
+    this.direction = direction;
+    this.lights = false;
+    this.autoLit = false;
+    this.startPad();
+  }
+
+  startPad() {
+    this.phase = "pad";
+    this.t0 = now();
+    this.boost = 0;
+    this.door = null;          // Ö: Mannschaft steigt ein/aus, Taucher oder Tauchroboter draußen
+    this.sonar = null;         // Zeitpunkt des letzten Sonar-Pings
+    this.fact = 0;
+    this.seen = new Set();     // große Tiere, die unterwegs schon angesagt wurden
+    const what = this.direction === 0 ? `taucht ${this.target.to}` : "fährt zurück nach Kiel";
+    this.message = [`Das U-Boot ${what}! Ö: ${this.doorLabel()} · ▼: Los`, now() + 4];
+  }
+
+  // --- Zustand ---
+  get origin() { return this.direction === 0 ? this.home : this.dest; }
+  get target() { return this.direction === 0 ? this.dest : this.home; }
+  get t() { return now() - this.t0 + (this.phase === "cruise" ? this.boost : 0); }
+  /** Wo das U-Boot gerade ist (am Start oder am Ziel) – oder null unterwegs. */
+  place() { return this.phase === "pad" ? this.origin : this.phase === "arrived" ? this.target : null; }
+  cruiseLen() { return Math.max(6, Math.min(14, 6 + 2.2 * Math.log10(Math.max(1, this.dest.km / 50)))); }
+
+  progress() {
+    const t = this.t;
+    if (this.phase === "start") return 0.03 * Math.min(1, t / SUB_START_T);
+    if (this.phase === "cruise") return 0.03 + 0.94 * Math.min(1, t / this.cruiseLen());
+    if (this.phase === "arrive") return 0.97 + 0.03 * Math.min(1, t / SUB_ARRIVE_T);
+    return this.phase === "arrived" ? 1 : 0;
+  }
+
+  transitDepth() { return Math.max(80, Math.min(250, this.dest.depth)); }
+
+  /** Tiefe auf der Strecke (p = 0 … 1 vom Start zum Ziel): unterwegs mindestens in Reisetiefe. */
+  depthAt(p) {
+    const a = this.origin.depth, b = this.target.depth;
+    const base = a + (b - a) * smooth(Math.max(0, Math.min(1, (p - 0.15) / 0.75)));
+    const m = this.transitDepth();
+    return Math.max(base, Math.min(m, 1.6 * m * Math.sin(Math.PI * Math.max(0, Math.min(1, p)))));
+  }
+
+  depthNow() {
+    const t = this.t;
+    if (this.phase === "pad") return this.direction === 1 ? this.origin.depth : 0;
+    if (this.phase === "start") return this.direction === 0 ? this.depthAt(0) * smooth(t / SUB_START_T) : this.origin.depth;
+    if (this.phase === "cruise") return this.depthAt(Math.min(1, t / this.cruiseLen()));
+    if (this.phase === "arrive") return this.direction === 1 ? this.depthAt(1) * (1 - smooth(t / SUB_ARRIVE_T)) : this.target.depth;
+    return this.direction === 0 ? this.target.depth : 0;
+  }
+
+  say(text, seconds = 2.5) { this.message = [text, now() + seconds]; }
+  setPhase(phase) { this.phase = phase; this.t0 = now(); this.boost = 0; }
+  atHome() { return (this.phase === "pad" && this.direction === 0) || (this.phase === "arrived" && this.direction === 1); }
+  doorMode() { return this.atHome() ? "crew" : this.dest.depth <= DIVE_MAX ? "diver" : "rov"; }
+  doorLabel() { return { crew: "Mannschaft", diver: "Taucher", rov: "Tauchroboter" }[this.doorMode()]; }
+
+  // --- Aktionen ---
+  /** ▼ / Leertaste: Abtauchen bzw. losfahren; unterwegs schneller. */
+  go() {
+    const app = this.app;
+    if (this.door) this.say("Erst die Luke schließen: Taste Ö", 2);
+    else if (this.phase === "pad") {
+      this.setPhase("start");
+      if (this.direction === 0) {
+        this.say("Luken dicht! Fluten!", 2.5);
+        app.sound.play("tauchen");
+        app.sound.speak("Luken dicht! Fluten! Wir tauchen ab.");
+      } else {
+        this.say("Volle Fahrt voraus – zurück nach Kiel!", 2.5);
+        app.sound.speak("Volle Fahrt voraus – zurück nach Kiel!");
+      }
+    } else if (this.phase === "cruise") {
+      this.boost += 0.15 * this.cruiseLen();
+      this.say("Volle Kraft voraus – schneller!", 1.5);
+    } else if (this.phase === "arrived") {
+      this.say(this.direction === 0 ? "Zurück nach Kiel? Drücke R." : `Nochmal ${this.dest.to}? Drücke R.`, 2.5);
+    }
+    app.animate();
+  }
+
+  /** Taste Ö: im Hafen steigt die Mannschaft ein oder aus; am Ziel schwimmen Taucher hinaus bzw. der Tauchroboter fährt hinaus. */
+  toggleOpen() {
+    const tn = now();
+    if (this.phase !== "pad" && this.phase !== "arrived") this.say("Während der Fahrt bleiben die Luken zu!", 2);
+    else if (this.door) {
+      const d = this.door;
+      if (d.closing === null) {
+        if (tn < d.done) this.say("Moment – gleich!", 1.5);
+        else {
+          d.closing = tn;
+          d.doneClose = tn + d.back;
+          this.say({ crew: "Luke zu!", diver: "Die Taucher schwimmen zurück in die Schleuse.", rov: "Der Tauchroboter kommt zurück." }[d.mode], 2.5);
+        }
+      }
+    } else {
+      const mode = this.doorMode();
+      let way, span, back;
+      if (mode === "crew") {
+        way = this.phase === "pad" ? "in" : "out";
+        [span, back] = [7.2, 0.6];
+        this.say(way === "in" ? "Die Mannschaft klettert über den Steg in den Turm." : "Die Mannschaft klettert aus dem Turm auf den Steg.", 3);
+      } else if (mode === "diver") {
+        [way, span, back] = ["diver", 2.5, 2.5];
+        this.say("Die Taucher schwimmen durch die Taucherschleuse hinaus!", 3);
+        this.app.sound.speak("Die Taucher schwimmen durch die Taucherschleuse hinaus!");
+      } else {
+        [way, span, back] = ["rov", 3, 3];
+        this.say("Hier ist es zu tief für Taucher. Der Tauchroboter fährt hinaus!", 3);
+        this.app.sound.speak("Hier ist es zu tief für Taucher. Der Tauchroboter fährt hinaus!");
+      }
+      this.door = { t0: tn, closing: null, mode, way, done: tn + span, back };
+    }
+    this.app.animate();
+  }
+
+  toggleLights() {
+    this.lights = !this.lights;
+    this.say(this.lights ? "Scheinwerfer an!" : this.depthNow() > 500 ? "Scheinwerfer aus – schau mal, was im Dunkeln leuchtet!" : "Scheinwerfer aus.", 2.5);
+    this.app.animate();
+  }
+
+  /** Taste S: Sonar – ein Ping, und das Echo verrät, was im Wasser ist. */
+  ping() {
+    this.sonar = now();
+    this.app.sound.play("sonar");
+    const place = this.place();
+    let text;
+    if (place && place !== this.home) {
+      const names = [...place.swim, ...place.static].map(it => this.shapes[it.shape].name).filter(n => n);
+      const what = names.length ? names[this.fact % names.length] : null;
+      this.fact++;
+      text = what ? `Ping! Das Sonar hat ${what} entdeckt.` : "Ping! Hier ist nur Wasser.";
+    } else if (place) text = "Ping! Das Echo kommt von der Kaimauer zurück.";
+    else text = `Ping! Wir sind ${depthText(this.depthNow(), true)} tief.`;
+    this.say(text, 3.5);
+    this.app.animate();
+  }
+
+  announce() {
+    const tg = this.target, ph = this.phase;
+    let text, show;
+    if (ph === "pad") {
+      text = this.direction === 0
+        ? `Willkommen an Bord des U-Boots! Heute tauchen wir ${tg.to}, ${tg.kind}. Die Fahrt dauert etwa ${seaTravelText(this.dest.km)}. Luken dicht – gleich geht es abwärts!`
+        : `Bereit für die Rückfahrt nach Kiel! Die Fahrt dauert etwa ${seaTravelText(this.dest.km)}.`;
+      show = `Tauchfahrt ${tg.to}`;
+    } else if (ph === "start") {
+      text = show = this.direction === 0 ? "Fluten! Die Tanks füllen sich mit Wasser – darum sinkt das U-Boot." : "Volle Fahrt voraus – zurück nach Kiel!";
+    } else if (ph === "cruise") {
+      const p = Math.min(1, this.t / this.cruiseLen()), rest = this.dest.km * (1 - p), d = this.depthNow();
+      text = `Hier spricht euer Kapitän. Wir sind ${depthText(d, true)} tief. Noch etwa ${seaTravelText(Math.max(rest, 30))} bis ${tg.name}.`;
+      const facts = this.dest.facts;
+      if (this.direction === 0 && facts.length) text += " Wusstest du schon? " + facts[this.fact++ % facts.length];
+      show = `${depthText(d)} tief – noch ${seaTravelText(Math.max(rest, 30))}`;
+    } else if (ph === "arrive") {
+      text = show = this.direction === 1 ? "Anblasen! Wir pressen Luft in die Tanks – das U-Boot steigt nach oben." : `Gleich sind wir da – ${tg.at}!`;
+    } else {
+      const facts = [...tg.facts], d = tg.depth;
+      if (d >= 20) facts.push(`Hier unten drückt das Wasser ${Math.round(d / 10) + 1}-mal so stark wie die Luft an Land.`);
+      if (d >= 368) {
+        const n = d / 368;
+        facts.push(n >= 1.5 ? `So tief – da würden ${Math.round(n)} Berliner Fernsehtürme übereinander hineinpassen!`
+          : "So tief – da würde der Berliner Fernsehturm ganz hineinpassen!");
+      }
+      facts.push(`Das Wasser hat hier ${tg.temp}.`);
+      text = show = facts[this.fact++ % facts.length];
+    }
+    this.app.sound.speak(text);
+    this.say(show, 4);
+    this.app.animate();
+  }
+
+  welcomeText() {
+    const tg = this.target;
+    if (this.direction === 1) return "Aufgetaucht! Willkommen zurück im Hafen von Kiel.";
+    const dark = tg.light < 0.2 ? " Es ist stockdunkel – drück L für die Scheinwerfer!" : "";
+    return `Willkommen ${tg.at}! ${tg.facts[0]}${dark}`;
+  }
+
+  returnTrip() {
+    if (this.phase !== "arrived") this.say("Erst ankommen – dann geht es zurück.", 2);
+    else if (this.door) this.say("Erst müssen alle wieder an Bord: Taste Ö", 2.5);
+    else {
+      this.app.sound.stop();
+      this.direction = 1 - this.direction;
+      this.startPad();
+      this.app.redraw();
+    }
+    this.app.animate();
+  }
+
+  back() {
+    this.app.sound.stop();
+    this.app.show(this.linesScreen || new LinesScreen(this.app, "uboot", this.index));
+  }
+
+  key(k, char) {
+    const ch = (char || "").toLowerCase();
+    if (char === "ö" || char === "Ö") this.toggleOpen();
+    else if (KEYS_NEXT.has(k) || KEYS_OK.has(k)) this.go();
+    else if (KEYS_BACK.has(k)) this.back();
+    else if (ch === "v") this.announce();
+    else if (ch === "r") this.returnTrip();
+    else if (ch === "l") this.toggleLights();
+    else if (ch === "s") this.ping();
+    else if (DOOR_KEYS.has(char)) this.toggleOpen();
+  }
+
+  tick() {
+    const tn = now(), t = this.t, d = this.door;
+    if (d && d.closing !== null && tn >= d.doneClose) this.door = null;
+    if (this.phase === "start" && t >= SUB_START_T) {
+      this.setPhase("cruise");
+      this.say(`Tauchfahrt ${this.target.to}!`, 3);
+    } else if (this.phase === "cruise") {
+      if (this.depthNow() > 300 && !this.lights && !this.autoLit) {
+        this.lights = true;
+        this.autoLit = true;
+        this.say("Es wird dunkel – Scheinwerfer an!", 3);
+      }
+      if (t >= this.cruiseLen()) {
+        this.setPhase("arrive");
+        this.say(this.direction === 1 ? "Anblasen – wir tauchen auf!" : `Gleich sind wir ${this.target.at}!`, 3);
+        if (this.direction === 1) this.app.sound.play("tauchen");
+      }
+    } else if (this.phase === "arrive" && t >= SUB_ARRIVE_T) {
+      this.setPhase("arrived");
+      this.fact = 1;
+      this.autoLit = false;
+      if (this.direction === 1) this.lights = false;
+      this.say(this.direction === 1 ? "Aufgetaucht! Willkommen in Kiel!" : `Willkommen ${this.target.at}!`, 4);
+      this.app.sound.speak(this.welcomeText());
+    }
+    return true;
+  }
+
+  // --- Zeichnen ---
+  draw(c, w, h) {
+    const app = this.app, s = app.s;
+    const hh0 = HEADER_H * s, panelW = Math.min(430 * s, w * 0.38);
+    this.drawScene(c, 0, hh0, w - panelW, h);
+    const color = this.line.color;
+    const [hh, left] = header(app, c, w, color, () => this.back());
+    const bx = left + 30 * s;
+    const bw = drawBadge(c, bx, hh / 2, this.dest.name, color, "uboot", 64 * s, app.font(30, "bold"), 5 * s);
+    const tf = app.font(28, "bold");
+    c.text(bx + bw + 30 * s, hh / 2, fitText(tf, `${this.origin.name} → ${this.target.name}`, w - (bx + bw + 60 * s)), tf, textColorFor(color), "w");
+    this.drawPanel(c, w, h, w - panelW, hh);
+  }
+
+  restV(place) {
+    return place === this.home ? place.top + 0.6 : (place.sub_v !== undefined ? place.sub_v : this.floorV(place, 0.36) - 8);
+  }
+
+  /** Was zu sehen ist: Orte mit Verschiebung, Lage des U-Boots, Wasserfarbe. */
+  sceneState(W, H, U) {
+    const ph = this.phase, t = this.t, d = this.depthNow();
+    const st = { places: [], depth: d, subX: 0.36 * W, subV: 14, angle: 0, prop: 1, bubbles: 0, scroll: 0,
+      water: [depthColor(d * 0.6), depthColor(d * 1.3 + 20)], light: Math.max(0, Math.min(1, 1 - (d - 30) / 500)) };
+    const at = (place, dx = 0, voff = 0, f = 1) => {
+      st.places.push([place, dx, voff]);
+      st.water = st.water.map((a, i) => mix(a, place.water[i], f));
+      st.light += ((place.light !== undefined ? place.light : 1) - st.light) * f;
+    };
+    if (ph === "pad" || ph === "arrived") {
+      const place = this.place();
+      at(place);
+      st.prop = place === this.home ? 0 : 0.3;
+      if (place === this.home) st.subX = 0.5 * W;
+      st.subV = this.restV(place);
+    } else if (ph === "start") {
+      const f = smooth(t / SUB_START_T);
+      if (this.direction === 0) {
+        const v0 = this.restV(this.home), voff = 9 * smooth((t - 0.8) / (SUB_START_T - 0.8));
+        at(this.home, -W * smooth((t - 1.5) / 4.5), voff, f);
+        st.subV = v0 + (14 - v0) * smooth(t / SUB_START_T);
+        st.subX = (0.5 - 0.14 * smooth((t - 1) / 4)) * W;
+        st.angle = 6 * Math.sin(Math.PI * Math.min(1, t / SUB_START_T));
+        st.bubbles = 1 - smooth((t - 3) / 2);
+        st.prop = smooth(t / 2);
+      } else {
+        const v0 = this.restV(this.dest);
+        at(this.dest, -W * 1.1 * smooth(t / SUB_START_T), 0, f);
+        st.subV = v0 + (14 - v0) * smooth(t / SUB_START_T);
+      }
+    } else if (ph === "cruise") st.scroll = t * 0.35 * W;
+    else if (ph === "arrive") {
+      const f = smooth(t / SUB_ARRIVE_T);
+      if (this.direction === 0) {
+        const v1 = this.restV(this.dest);
+        at(this.dest, W * 1.1 * (1 - f), 0, f);
+        st.subV = 14 + (v1 - 14) * f;
+      } else {
+        const v1 = this.restV(this.home), f2 = smooth(t / (SUB_ARRIVE_T - 0.8)), voff = 9 * (1 - f2);
+        at(this.home, W * (1 - smooth(t / 4.5)), voff, f);
+        st.subV = 14 + (v1 - 14) * f2;
+        st.subX = (0.36 + 0.14 * smooth((t - 1) / 4)) * W;
+        st.angle = -6 * Math.sin(Math.PI * f);
+        st.bubbles = smooth(t / 1.5) * (1 - smooth((t - 4) / 2));
+      }
+    }
+    return st;
+  }
+
+  floorV(place, xf) {
+    const pts = place.floor;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [xa, va] = pts[i], [xb, vb] = pts[i + 1];
+      if (xa <= xf && xf <= xb) return va + (vb - va) * (xf - xa) / Math.max(1e-6, xb - xa);
+    }
+    return xf > pts[pts.length - 1][0] ? pts[pts.length - 1][1] : pts[0][1];
+  }
+
+  surfaceAbove(st, y, y1, U) {
+    return st.places.some(([place, dx, voff]) => place.top != null && y < y1 + (place.top - voff) * U && dx === 0);
+  }
+
+  drawScene(c, x1, y1, x2, y2) {
+    const s = this.app.s, tt = now() % 10000, W = x2 - x1, H = y2 - y1, U = H / VIEW_UNITS;
+    const st = this.sceneState(W, H, U);
+    const [top, bottom] = st.water, bands = 14;
+    for (let i = 0; i < bands; i++) c.rect(x1, y1 + H * i / bands, x2, y1 + H * (i + 1) / bands + 1, mix(top, bottom, i / (bands - 1)));
+    let dark = 1 - st.light;
+    if (this.lights) dark *= 0.25;
+    const subX = x1 + st.subX, subY = y1 + st.subV * U, L = SUB_L * U;
+    if (this.lights) {
+      const [nx, ny] = new SubFrame(subX, subY, L, st.angle).p(0.5, 0.02);
+      for (const [spread, k] of [[0.42, 0.16], [0.24, 0.3]]) {
+        c.polygon([[nx, ny - 0.03 * L], [x2 + W * 0.2, ny - spread * H], [x2 + W * 0.2, ny + spread * H], [nx, ny + 0.03 * L]],
+          { fill: mix(mix(top, bottom, 0.5), "#FFF3B0", k * (0.4 + 0.6 * (1 - st.light))) });
+      }
+    }
+    for (const [place, dx, voff] of st.places) this.drawPlace(c, place, x1, y1, x2, y2, U, dx, voff, tt, dark, bottom);
+    if (this.phase === "cruise") this.drawCruiseLife(c, x1, y1, x2, y2, U, st, tt, dark, bottom);
+    const snow = mix(bottom, "#FFFFFF", 0.3);                                  // Schwebeteilchen
+    for (let i = 0; i < 36; i++) {
+      const px = x1 + pmod(rnd(i, 801) * W - st.scroll * (0.6 + 0.4 * rnd(i, 803)), W);
+      const py = y1 + pmod(rnd(i, 802) * H + tt * U * 0.15 * (0.5 + rnd(i, 804)), H);
+      if (!this.surfaceAbove(st, py, y1, U)) {
+        const r = (0.8 + 1.2 * rnd(i, 805)) * s;
+        c.oval(px - r, py - r, px + r, py + r, { fill: snow });
+      }
+    }
+    const moving = ["start", "cruise", "arrive"].includes(this.phase);
+    for (let i = 0; i < (moving ? 14 : 4); i++) {
+      const age = (tt * (moving ? 1.2 : 0.4) + rnd(i, 811)) % 1;
+      let [bx, by] = new SubFrame(subX, subY, L, st.angle).p(-0.52, 0);
+      bx -= age * (moving ? 0.5 : 0.1) * W * 0.4;
+      by += (rnd(i, 812) - 0.5) * 0.1 * L - age * 2 * U;
+      const r = (1.5 + 3 * rnd(i, 813)) * s * (0.5 + age);
+      if (!this.surfaceAbove(st, by, y1, U)) c.oval(bx - r, by - r, bx + r, by + r, { outline: mix("#FFFFFF", bottom, 0.3), width: Math.max(1, s) });
+    }
+    const door = this.door, tn = now();
+    const crewIn = !(door && door.mode === "crew" && (door.way === "out" || tn < door.done));
+    if (door && door.mode === "rov") this.drawRovOut(c, subX, subY, L, U, tt, tn, x1, y1, W, dark, bottom);
+    drawSub(c, subX, subY, L, tt, st.prop, this.lights, crewIn, door && door.mode === "crew" ? 1 : 0, door && door.mode === "diver" ? 1 : 0, st.angle);
+    if (st.bubbles > 0) {
+      const F = new SubFrame(subX, subY, L, st.angle);
+      for (let i = 0; i < Math.floor(40 * st.bubbles); i++) {
+        const age = (tt * 0.9 + rnd(i, 821)) % 1;
+        let [bx, by] = F.p(-0.35 + 0.75 * rnd(i, 822), -0.1);
+        by -= age * 7 * U;
+        bx += Math.sin(tt * 3 + i) * 0.4 * U;
+        const r = (2 + 4 * rnd(i, 823)) * s;
+        if (!this.surfaceAbove(st, by, y1, U)) c.oval(bx - r, by - r, bx + r, by + r, { fill: mix("#FFFFFF", top, 0.4), outline: "#FFFFFF" });
+      }
+    }
+    if (door && door.mode === "diver") this.drawDivers(c, subX, subY, L, U, tt, tn, top);
+    if (door && door.mode === "crew") this.drawCrew(c, st, x1, y1, W, U, subX, subY, L, tt, tn);
+    if (this.sonar !== null && tn - this.sonar < 2.4) {                        // Sonar
+      const [nx, ny] = new SubFrame(subX, subY, L, st.angle).p(0.5, 0);
+      for (let k = 0; k < 3; k++) {
+        const a = (tn - this.sonar - 0.3 * k) / 2;
+        if (a > 0 && a < 1) {
+          const r = a * W * 0.9;
+          const pts = Array.from({ length: 13 }, (_, j) => [nx + r * Math.cos(rad(-40 + j * 80 / 12)), ny + r * Math.sin(rad(-40 + j * 80 / 12))]);
+          c.line(pts, { fill: mix("#7FF7C8", bottom, a), width: Math.max(2, 3 * s * (1 - a)), cap: "round" });
+        }
+      }
+    }
+    this.drawReadout(c, x1, y1, st);
+  }
+
+  drawPlace(c, place, x1, y1, x2, y2, U, dx, voff, tt, dark, bg) {
+    const s = this.app.s, W = x2 - x1;
+    const X = xf => x1 + dx + xf * W, Y = v => y1 + (v - voff) * U;
+    const px1 = Math.max(x1, X(0)), px2 = Math.min(x2, X(1));
+    if (px2 <= px1) return;
+    const top = place.top, home = place === this.home;
+    if (top != null) {
+      const sy = Y(top);
+      if (sy > y1) {
+        const sky = place.ice || place.code === "ANTARKTIS" ? ["#A9C8DE", "#E6F0F5"] : SEA_SKY, n = 6;
+        for (let i = 0; i < n; i++) c.rect(px1, y1 + (sy - y1) * i / n, px2, y1 + (sy - y1) * (i + 1) / n + 1, mix(sky[0], sky[1], i / (n - 1)));
+        for (let k = 0; k < 2; k++) {
+          const cx = X(0.15 + 0.5 * k), cy = y1 + (sy - y1) * 0.3;
+          if (y1 < cy && cy < sy - 10 * s) {
+            for (const [ox, r] of [[-1, 0.9], [0, 1.3], [1.1, 0.8]]) c.oval(cx + ox * U * 1.4 - r * U, cy - r * U, cx + ox * U * 1.4 + r * U, cy + r * U * 0.6, { fill: "#FFFFFF" });
+          }
+        }
+      }
+      if (!place.ice && sy < y2) {                                             // Lichtstrahlen von oben
+        const ray = mix(place.water[0], "#FFFFFF", 0.1);
+        for (let k = 0; k < 5; k++) {
+          const rx = X(0.08 + 0.2 * k + 0.02 * Math.sin(tt * 0.5 + k));
+          c.polygon([[rx, Math.max(sy, y1)], [rx + 1.2 * U, Math.max(sy, y1)], [rx + 5 * U, y2], [rx + 2.5 * U, y2]], { fill: ray });
+        }
+      }
+    }
+    const pts = place.floor.map(([xf, v]) => [X(xf), Y(v)]);                  // Meeresboden
+    const gcol = mix(place.ground, bg, dark * 0.8);
+    c.polygon([[pts[0][0], y2 + 10], ...pts, [pts[pts.length - 1][0], y2 + 10]], { fill: gcol });
+    c.line(pts, { fill: mix(gcol, "#FFFFFF", 0.15), width: Math.max(2, 3 * s) });
+    for (let i = 0; i < 40; i++) {
+      const xf = rnd(i, 831), gy = Y(this.floorV(place, xf)) + (0.5 + 4 * rnd(i, 832)) * U;
+      if (gy < y2) {
+        const r = (0.15 + 0.25 * rnd(i, 833)) * U;
+        c.oval(X(xf) - r, gy - r * 0.6, X(xf) + r, gy + r * 0.6, { fill: mix(gcol, "#000000", 0.15) });
+      }
+    }
+    if (home) this.drawHarbor(c, place, X, Y, U);
+    if (place.ice) {
+      const iy = Y(top);
+      const edge = Array.from({ length: 21 }, (_, k) => [X(k / 20), iy + (1.2 + 0.8 * rnd(k, 841)) * U]);
+      c.polygon([[X(0), iy - 1.2 * U], ...edge, [X(1), iy - 1.2 * U]], { fill: "#E6F4FA" });
+      c.line(edge, { fill: "#A9D4E8", width: Math.max(2, 3 * s) });
+      c.rect(X(0), iy - 1.3 * U, X(1), iy - 1.1 * U, "#FFFFFF");
+    }
+    for (const it of place.static) {
+      const shp = this.shapes[it.shape], xf = it.x;
+      const v = it.y !== undefined ? it.y : this.floorV(place, xf) + 0.3;
+      drawShape(c, shp, X(xf), Y(v), it.size * U, !!it.flip, tt, xf * 7, dark, bg);
+      if (shp.emit) {
+        const e = shp.emit, ex = X(xf) + e.x * it.size * U, ey = Y(v) + e.y * it.size * U;
+        for (let i = 0; i < 18; i++) {
+          const age = (tt * 0.3 + rnd(i, 851)) % 1, r = (0.4 + 2.2 * age) * U * it.size / 10;
+          const px = ex + Math.sin(tt * 1.3 + i) * age * 1.5 * U + age * 2 * U, py = ey - age * it.size * 1.2 * U;
+          c.oval(px - r, py - r, px + r, py + r, { fill: mix("#2A2522", bg, 0.15 + 0.7 * age) });
+        }
+        c.oval(ex - 0.6 * U, ey - 0.4 * U, ex + 0.6 * U, ey + 0.2 * U, { fill: "#E2752E" });
+      }
+    }
+    const span = W * 1.4;
+    place.swim.forEach((sw, j) => {
+      const shp = this.shapes[sw.shape], L = sw.size * U;
+      const base = pmod(sw.x * W + sw.speed * U * tt + 0.2 * W, span) - 0.2 * W;
+      for (let k = 0; k < (sw.n || 1); k++) {
+        const ox = k ? (rnd(k, 861 + j) - 0.5) * (sw.spread || 0) * U * 2 : 0;
+        const oy = k ? (rnd(k, 871 + j) - 0.5) * (sw.spread || 0) * U : 0;
+        const bob = Math.sin(tt * 1.3 + k + j) * 0.3 * U;
+        drawShape(c, shp, X(0) + base + ox, Y(sw.y) + oy + bob, L, sw.speed < 0, tt, k * 1.7 + j, dark, bg);
+      }
+    });
+    if (top != null && !place.ice) {
+      const sy = Y(top);
+      if (y1 - 10 < sy && sy < y2) {
+        c.line(Array.from({ length: 41 }, (_, k) => [px1 + (px2 - px1) * k / 40, sy + Math.sin(k * 0.9 + tt * 2) * 0.25 * U]),
+          { fill: "#E6F6FD", width: Math.max(2, 3 * s), cap: "round", join: "round" });
+      }
+    }
+  }
+
+  /** Kaimauer mit Steg, Kran und Hafengebäude in Kiel. */
+  drawHarbor(c, place, X, Y, U) {
+    const s = this.app.s, top = place.top, qy = Y(top - 2.3);
+    c.polygon([[X(0.74), qy], [X(1.0), qy], [X(1.0), Y(26)], [X(0.74), Y(26)]], { fill: "#8A8F96" });
+    for (let k = 0; k < 8; k++) c.line([[X(0.74), Y(top - 2.3 + 3 * k)], [X(1.0), Y(top - 2.3 + 3 * k)]], { fill: "#7A7F86", width: Math.max(1, s) });
+    c.rect(X(0.74), qy - 0.3 * U, X(1.0), qy, "#6E737A");
+    for (const xf of [0.77, 0.83]) c.rect(X(xf) - 0.3 * U, qy - 1.0 * U, X(xf) + 0.3 * U, qy - 0.3 * U, "#3A3F46");
+    const bx1 = X(0.86), bx2 = X(1.0) + 2 * U;
+    c.rect(bx1, Y(top - 10), bx2, qy - 0.3 * U, "#B5452B");
+    c.rect(bx1, Y(top - 10.6), bx2, Y(top - 10), "#7A2A1C");
+    for (let r = 0; r < 2; r++) {
+      for (let k = 0; k < 3; k++) {
+        const wx = bx1 + (1 + 2 * k) * U, wy = Y(top - 8.5 + 3 * r);
+        c.rect(wx, wy, wx + 1.2 * U, wy + 1.4 * U, "#F2E6B0");
+      }
+    }
+    c.rect(X(0.875), qy - 3 * U, X(0.875) + 1.6 * U, qy - 0.3 * U, "#5A2A1C");
+    const f = this.app.font(Math.max(8, U * 0.55 / s), "bold");
+    c.text((bx1 + X(1.0)) / 2, Y(top - 9.6), "U-BOOT-HAFEN KIEL", f, "#FFFFFF");
+    const kx = X(0.79);                                                        // Kran
+    c.line([[kx, qy - 0.3 * U], [kx, Y(top - 13)]], { fill: "#F2B233", width: Math.max(3, 0.5 * U) });
+    c.line([[kx - 3 * U, Y(top - 12.5)], [kx + 9 * U, Y(top - 12.5)]], { fill: "#F2B233", width: Math.max(3, 0.45 * U) });
+    c.line([[kx, Y(top - 12.5)], [kx - 6 * U, Y(top - 7)]], { fill: "#5A5A5A", width: Math.max(1, s) });
+    c.rect(kx - 3.4 * U, Y(top - 12.9), kx - 1.6 * U, Y(top - 11.6), "#5A5A5A");
+  }
+
+  /** Mannschaft in orangen Overalls: vom Hafengebäude über den Steg in die Turmluke (oder umgekehrt). */
+  drawCrew(c, st, x1, y1, W, U, subX, subY, L, tt, tn) {
+    const d = this.door;
+    if (d.closing !== null) return;
+    const [hx, hy] = new SubFrame(subX, subY, L, st.angle).p(...SUB_HATCH), qx = x1 + 0.74 * W;
+    c.line([[hx + 0.4 * U, hy], [qx, hy]], { fill: "#5A4632", width: Math.max(3, 0.35 * U) });
+    c.line([[hx + 0.4 * U, hy - 1.0 * U], [qx, hy - 1.0 * U]], { fill: "#9AA4AE", width: Math.max(1, 0.12 * U) });
+    const far = x1 + 0.9 * W;
+    const path = d.way === "out"
+      ? [[0, hx, hy + 1.5 * U, 0.3], [0.8, hx, hy, 1.0], [2.6, qx, hy, 1.0], [4.4, far, hy, 1.0]]
+      : [[0, far, hy, 1.0], [1.8, qx, hy, 1.0], [3.6, hx, hy, 1.0], [4.4, hx, hy + 1.5 * U, 0.3]];
+    for (let i = 0; i < 4; i++) {
+      const u = tn - d.t0 - 0.9 * i;
+      if (u < 0 || u >= path[path.length - 1][0]) continue;
+      let x, y, sz;
+      for (let k = 0; k + 1 < path.length; k++) {
+        const [ta, xa, ya, sa] = path[k], [tb, xb, yb, sb] = path[k + 1];
+        if (u <= tb) { const f = (u - ta) / (tb - ta); [x, y, sz] = [xa + (xb - xa) * f, ya + (yb - ya) * f, sa + (sb - sa) * f]; break; }
+      }
+      const look = { ...cleanerLook(60 + i), shirt: "#F28C28", pants: "#2B3A4A", hat: true };
+      drawPerson(c, x, y, 1.8 * U * sz, look, "walk", tt * 9 + i);
+    }
+  }
+
+  drawDivers(c, subX, subY, L, U, tt, tn, top) {
+    const d = this.door, lx = subX + SUB_LOCK[0] * L, ly = subY + SUB_LOCK[1] * L;
+    const kOut = d.closing === null ? smooth((tn - d.t0) / 2.5) : 1 - smooth((tn - d.closing) / d.back);
+    for (let i = 0; i < 2; i++) {
+      const a = tt * 0.45 + i * Math.PI;
+      const ex = subX + 0.15 * L + Math.cos(a) * 0.55 * L, ey = subY + 0.36 * L + Math.sin(a) * 0.12 * L;
+      const x = lx + (ex - lx) * kOut, y = ly + (ey - ly) * kOut;
+      drawDiver(c, x, y, 2.2 * U, tt, Math.sin(a) > 0, i);
+      for (let b = 0; b < 4; b++) {
+        const age = (tt * 0.8 + b * 0.25 + i * 0.1) % 1;
+        const bx = x + Math.sin(tt * 4 + b) * 0.2 * U, by = y - 0.5 * U - age * 5 * U, r = (0.12 + 0.12 * age) * U;
+        c.oval(bx - r, by - r, bx + r, by + r, { outline: mix("#FFFFFF", top, 0.2), width: Math.max(1, this.app.s) });
+      }
+    }
+  }
+
+  drawRovOut(c, subX, subY, L, U, tt, tn, x1, y1, W, dark, bg) {
+    const d = this.door, place = this.place();
+    const lx = subX + 0.05 * L, ly = subY + 0.11 * L;
+    const floorY = place ? y1 + (this.floorV(place, 0.55) - 2.2) * U : ly + 6 * U;
+    const k = d.closing === null ? smooth((tn - d.t0) / 3) : 1 - smooth((tn - d.closing) / d.back);
+    const ex = subX + 0.45 * L + Math.sin(tt * 0.4) * 0.3 * L;
+    const x = lx + (ex - lx) * k, y = ly + 1.2 * U + (floorY - ly - 1.2 * U) * k;
+    const mx = (lx + x) / 2 - 1.5 * U, my = (ly + y) / 2 + 2 * U;
+    const curve = Array.from({ length: 13 }, (_, j) => {
+      const u = j / 12;
+      return [(1 - u) ** 2 * lx + 2 * u * (1 - u) * mx + u * u * x, (1 - u) ** 2 * ly + 2 * u * (1 - u) * my + u * u * y];
+    });
+    c.line(curve, { fill: "#F28C28", width: Math.max(1, 0.12 * U) });
+    drawRov(c, x, y, 2.2 * U, tt, true, bg);
+  }
+
+  /** Unterwegs: Tiere ziehen vorbei – oben im Meer andere als in der Tiefsee. */
+  drawCruiseLife(c, x1, y1, x2, y2, U, st, tt, dark, bg) {
+    const W = x2 - x1, gap = 0.42 * W, s0 = st.scroll, pools = this.app.data.sea.cruise;
+    const total = this.cruiseLen() * 0.35 * W, k0 = Math.floor(s0 / gap);
+    for (let k = k0 - 1; k < k0 + 4; k++) {
+      if (k < 1) continue;
+      const p = Math.min(1, Math.max(0, (k * gap - 0.6 * W) / Math.max(1, total)));
+      const dk = this.depthAt(p);
+      const pool = dk < 150 ? pools.flach : dk < 1200 ? pools.mittel : pools.tief;
+      const it = pool[Math.floor(rnd(k, 777) * pool.length) % pool.length], shp = this.shapes[it.shape];
+      const toward = rnd(k, 779) < 0.35;
+      const x = x1 + 0.6 * W + k * gap - s0 + (0.3 * rnd(k, 780) - 0.15) * W, y = y1 + (5 + 19 * rnd(k, 778)) * U, L = it.size * U;
+      if (x < x1 - L * 2 || x > x2 + L * 2) continue;
+      for (let j = 0; j < (it.n || 1); j++) {
+        const ox = j ? (rnd(j, 881) - 0.5) * (it.spread || 0) * U * 2 : 0, oy = j ? (rnd(j, 882) - 0.5) * (it.spread || 0) * U : 0;
+        drawShape(c, shp, x + ox, y + oy, L, toward, tt, j * 1.3 + k, dark, bg);
+      }
+      if (BIG_ANIMALS.has(it.shape) && !this.seen.has(k) && Math.abs(x - (x1 + 0.55 * W)) < 0.1 * W) {
+        this.seen.add(k);
+        if (shp.name) this.say(`Ich sehe ${shp.name}!`, 2.5);
+      }
+    }
+  }
+
+  drawReadout(c, x1, y1, st) {
+    const app = this.app, s = app.s, f1 = app.font(22, "bold"), f2 = app.font(15, "bold");
+    const lines = [[`Tiefe ${depthText(st.depth)}`, f1, "#FFFFFF"]];
+    const place = this.place();
+    if (place) lines.push([`Wasser ${place.temp.split(" –")[0]}`, f2, "#BFE2F7"]);
+    else if (this.phase === "cruise") lines.push([this.boost === 0 ? `Tempo ${SUB_KMH} km/h` : `Tempo ${SUB_KMH} km/h · Zeitraffer`, f2, "#BFE2F7"]);
+    const bw = Math.max(...lines.map(([t, f]) => f.measure(t))) + 30 * s;
+    const bh = lines.reduce((a, [, f]) => a + f.linespace(), 0) + 18 * s;
+    c.roundRect(x1 + 16 * s, y1 + 16 * s, x1 + 16 * s + bw, y1 + 16 * s + bh, 12 * s, { fill: "#0B1E33", outline: "#2E86B0", width: Math.max(1, 2 * s) });
+    let y = y1 + 25 * s;
+    for (const [t, f, col] of lines) { c.text(x1 + 31 * s, y, t, f, col, "nw"); y += f.linespace(); }
+  }
+
+  /** Querschnitt der Strecke: wie tief es unterwegs hinuntergeht. */
+  drawProfile(c, x1, y1, x2, y2) {
+    const app = this.app, s = app.s, pad = 12 * s;
+    c.roundRect(x1, y1, x2, y2, 14 * s, { fill: "#0B1E33" });
+    const lx1 = x1 + 64 * s, lx2 = x2 - pad, ly1 = y1 + pad + 6 * s, ly2 = y2 - pad;
+    const sy = d => ly1 + (ly2 - ly1) * Math.sqrt(Math.max(0, d) / 11000);
+    c.rect(x1 + 6 * s, y1 + 6 * s, x2 - 6 * s, ly1, "#7CC4EE");
+    const f = app.font(11);
+    for (const d of [100, 1000, 4000, 11000]) {
+      const yy = sy(d);
+      c.line([[lx1 - 4 * s, yy], [lx2, yy]], { fill: "#1E3A57", dash: [2, 4] });
+      c.text(lx1 - 8 * s, yy, depthText(d), f, "#7FA6C8", "e");
+    }
+    const pts = Array.from({ length: 41 }, (_, i) => {
+      const p = i / 40;
+      return [lx1 + (lx2 - lx1) * p, sy(this.direction === 0 ? this.depthAt(p) : this.depthAt(1 - p))];
+    });
+    c.line(pts, { fill: "#FFE27A", width: Math.max(1, 2 * s), dash: [5, 4] });
+    const prog = this.progress(), p = this.direction === 0 ? prog : 1 - prog;
+    drawSub(c, lx1 + (lx2 - lx1) * p, sy(this.depthNow()), 34 * s, now() % 10000, ["start", "cruise", "arrive"].includes(this.phase) ? 1 : 0, false, false);
+    c.text(lx1, y1 + pad - 2 * s, "Kiel", app.font(11, "bold"), "#0B1E33", "w");
+    c.text(lx2, y1 + pad - 2 * s, this.dest.name, app.font(11, "bold"), "#0B1E33", "e");
+  }
+
+  drawPanel(c, w, h, px1, top) {
+    const app = this.app, s = app.s;
+    const px2 = w - 24 * s, py = top + 24 * s, pw = px2 - px1 - 48 * s;
+    c.roundRect(px1 + 5 * s, py + 7 * s, px2 + 5 * s, h - 24 * s + 7 * s, 26 * s, { fill: SHADOW });
+    c.roundRect(px1, py, px2, h - 24 * s, 26 * s, { fill: PANEL });
+    const ix = px1 + 24 * s;
+    const labelFont = app.font(14, "bold"), bigFont = app.font(26, "bold"), midFont = app.font(17, "bold");
+    const mapH = Math.min(pw * 0.55, (h - top) * 0.24);
+    this.drawProfile(c, ix - 8 * s, py + 16 * s, ix + pw + 8 * s, py + 16 * s + mapH);
+    let y = py + 16 * s + mapH + 24 * s;
+    const tg = this.target, dest = this.dest;
+    c.text(ix, y, "TAUCHZIEL", labelFont, "#F7D117", "w");
+    c.text(ix + pw, y, `${this.origin.name} → ${tg.name}`, app.font(14), "#B8C4D0", "e");
+    y += 22 * s;
+    c.text(ix, y, fitText(bigFont, tg.name, pw), bigFont, "white", "nw");
+    y += bigFont.linespace();
+    c.text(ix, y, fitText(midFont, tg.kind[0].toUpperCase() + tg.kind.slice(1), pw), midFont, "#CFE8FF", "nw");
+    y += midFont.linespace();
+    c.text(ix, y, fitText(midFont, `${seaKmText(dest.km)} · Fahrt ca. ${seaTravelText(dest.km)}`, pw), midFont, "#9FE3B0", "nw");
+    y += midFont.linespace();
+    c.text(ix, y, fitText(midFont, `Tiefe ${depthText(tg.depth)} · Wasser ${tg.temp.split(" –")[0]}`, pw), midFont, "#F2C38B", "nw");
+    y += midFont.linespace() + 10 * s;
+    c.roundRect(ix, y, ix + pw, y + 14 * s, 7 * s, { fill: "#3A4A5C" });
+    const frac = this.progress();
+    if (frac > 0) c.roundRect(ix, y, ix + Math.max(14 * s, pw * frac), y + 14 * s, 7 * s, { fill: this.line.color });
+    const still = this.phase === "pad" || this.phase === "arrived";
+    const buttons = [[this.phase === "cruise" ? "▶▶" : "▼", () => this.go(), this.phase === "pad" || this.phase === "cruise", "#F7D117", PANEL, 30],
+      ["Ansage", () => this.announce(), true, "#3D8BD4", "white", 17],
+      ["R", () => this.returnTrip(), this.phase === "arrived", "#8E6BBF", "white", 30],
+      ["Ö", () => this.toggleOpen(), still, "#2BA59B", "white", 30],
+      ["L", () => this.toggleLights(), true, this.lights ? "#F2B233" : "#5A6A7C", "white", 30],
+      ["S", () => this.ping(), true, "#2E86B0", "white", 30]];
+    const bgap = 10 * s, bsize = Math.min(84 * s, (pw - (buttons.length - 1) * bgap) / buttons.length);
+    const by2 = h - 50 * s, btnY = by2 - bsize - 76 * s;
+    let bx1 = (px1 + px2) / 2 - (buttons.length * bsize + (buttons.length - 1) * bgap) / 2;
+    for (const [sym, cb, enabled, bg, fg, size] of buttons) {
+      c.roundRect(bx1, btnY, bx1 + bsize, btnY + bsize, 20 * s, { fill: enabled ? bg : "#3A4A5C" });
+      c.text(bx1 + bsize / 2, btnY + bsize / 2, sym, app.font(bsize > 70 * s ? size : size * 0.8, "bold"), enabled ? fg : "#5A6A7C");
+      if (enabled) app.hit(bx1, btnY, bx1 + bsize, btnY + bsize, cb);
+      bx1 += bsize + bgap;
+    }
+    let label, cb = null;
+    if (this.phase === "pad") [label, cb] = [this.direction === 0 ? "⬇  Abtauchen" : "▶  Losfahren", () => this.go()];
+    else if (this.phase === "arrived") [label, cb] = [this.direction === 0 ? "⟲  Zurück nach Kiel" : `⬇  Nochmal ${dest.to}`, () => this.returnTrip()];
+    else label = "Gute Fahrt!";
+    const rbw = px2 - px1 - 48 * s, rbh = 56 * s, rby = by2 - rbh;
+    c.roundRect(ix, rby, ix + rbw, rby + rbh, 28 * s, { fill: cb ? "white" : "#3A4A5C" });
+    const bf = app.font(20, "bold");
+    c.text(ix + rbw / 2, rby + rbh / 2, fitText(bf, label, rbw - 20 * s), bf, cb ? PANEL : "#8A9AAC");
+    if (cb) app.hit(ix, rby, ix + rbw, rby + rbh, cb);
+    let [text, until] = this.message;
+    if (!(text && now() < until)) {
+      text = {
+        pad: `Ö: ${this.doorLabel()} · ▼: Los`,
+        start: this.direction === 0 ? "Abtauchen …" : "Losfahren …",
+        cruise: "Tauchfahrt – ▼ fährt schneller · S: Sonar · L: Licht",
+        arrive: this.direction === 1 ? "Auftauchen …" : "Gleich da …",
+        arrived: this.direction === 0 ? `Willkommen ${tg.at}! V: Wissenswertes · Ö: ${this.doorLabel()}` : "Willkommen in Kiel! Ö: Mannschaft",
+      }[this.phase];
+      if (this.door) text = "Ö: alle wieder an Bord holen";
+    }
+    const boxY1 = y + 30 * s, boxY2 = btnY - 14 * s;
+    if (boxY2 - boxY1 >= 40 * s) {
+      c.roundRect(ix, boxY1, ix + pw, boxY2, 14 * s, { fill: "#11181F", outline: "#3A4A5C", width: 2 * s });
+      const mf = app.font(boxY2 - boxY1 > 70 * s ? 22 : 19, "bold"), lh = mf.linespace();
+      const lines = wrapText(mf, text, pw - 24 * s, Math.max(2, Math.floor((boxY2 - boxY1) / lh))).slice(0, Math.max(1, Math.floor((boxY2 - boxY1 - 8 * s) / lh)));
+      let ty = (boxY1 + boxY2) / 2 - lh * (lines.length - 1) / 2;
+      for (const ln of lines) { c.text((px1 + px2) / 2, ty, ln, mf, "#FFB000"); ty += lh; }
+    }
+  }
+}
+
+// --------------------------------------------------------------------------
 // Kreuzfahrt ab Hamburg, Kiel oder Warnemünde
 // --------------------------------------------------------------------------
 
@@ -7189,6 +8112,8 @@ class SearchIndex {
           extra = [searchNorm(data.stations[d0[d0.length - 1]])];
         } else if (kind === "rakete") {
           extra = [searchNorm(data.space.targets[gi].kind), searchNorm("Weltraum Starship Planet")];
+        } else if (kind === "uboot") {
+          extra = [searchNorm(data.sea.targets[gi].kind), searchNorm("Meer Tauchen Tiefsee Unterwasser")];
         } else if (kind === "schiff") {
           const cr = data.cruises.cruises[gi];
           extra = [searchNorm(cr.title)].concat(cr.ports.map(p => searchNorm(data.cruises.ports[p].name)));
@@ -7205,7 +8130,7 @@ class SearchIndex {
     const seen = new Set();
     const entries = Object.entries(data.stations).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
     for (const [key, name] of entries) {
-      if (key.startsWith("AP:") || key.startsWith("PORT:") || key.startsWith("SPACE:") || seen.has(name)) continue;
+      if (key.startsWith("AP:") || key.startsWith("PORT:") || key.startsWith("SPACE:") || key.startsWith("SEA:") || seen.has(name)) continue;
       seen.add(name);
       this.stations.push([key, name, searchNorm(name), stationBase(name), served[key] || 0]);
     }
@@ -7247,6 +8172,7 @@ function openLine(app, kind, gi, backScreen = null) {
   const back = backScreen || new LinesScreen(app, kind, gi);
   if (kind === "flug") app.show(new FlightScreen(app, gi, 0, back));
   else if (kind === "rakete") app.show(new RocketScreen(app, gi, 0, back));
+  else if (kind === "uboot") app.show(new SubmarineScreen(app, gi, 0, back));
   else if (kind === "schiff") app.show(new CruiseScreen(app, gi, 0, back));
   else app.show(new RideScreen(app, kind, gi, back));
   app.animate();
@@ -7311,6 +8237,7 @@ class SearchScreen extends Screen {
     const line = app.data.lines[kind][gi], stops = line.directions[0];
     if (kind === "flug") return [`Flughafen BER → ${st[stops[stops.length - 1]]}`, "Flugzeug"];
     if (kind === "rakete") return [`Erde → ${st[stops[stops.length - 1]]}`, "Rakete"];
+    if (kind === "uboot") return [`Kiel → ${st[stops[stops.length - 1]]}`, "U-Boot"];
     if (kind === "schiff") {
       const cr = app.data.cruises.cruises[gi];
       return [cr.title, "Kreuzfahrt ab " + app.data.cruises.ports[cr.ports[0]].name];
@@ -8390,6 +9317,7 @@ class App {
     addFlights(data);
     addCruises(data);
     addSpace(data);
+    addSea(data);
     this.data = data;
     this.s = 1;
     this.width = 1280;
