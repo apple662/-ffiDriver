@@ -99,6 +99,40 @@
    ]
   },
   {
+   "code": "FJORD",
+   "name": "Fjord",
+   "to": "in den Fjord",
+   "at": "im Fjord",
+   "kind": "Orcas jagen Heringe in Norwegen",
+   "km": 1400,
+   "depth": 50,
+   "temp": "5 °C",
+   "color": "#2E4A6E",
+   "water": ["#3A7488", "#123444"],
+   "ground": "#5A5E62",
+   "top": 4,
+   "light": 0.55,
+   "floor": [[0, -1], [0.08, 8], [0.15, 20], [0.25, 29], [0.75, 29], [0.85, 20], [0.92, 8], [1, -1]],
+   "static": [
+    { "shape": "fels1", "x": 0.42, "size": 3 },
+    { "shape": "algen", "x": 0.3, "size": 2 },
+    { "shape": "seestern", "x": 0.6, "size": 1 },
+    { "shape": "fels2", "x": 0.7, "size": 2.5 }
+   ],
+   "swim": [
+    { "shape": "orca", "y": 9, "size": 7, "speed": 0.8, "x": 0.1 },
+    { "shape": "orca", "y": 13, "size": 6, "speed": 0.8, "x": 0.3 },
+    { "shape": "orca", "y": 17, "size": 6.5, "speed": -0.6, "x": 0.75 },
+    { "shape": "fisch_silber", "y": 22, "size": 0.6, "speed": -1.4, "x": 0.5, "n": 18, "spread": 3 }
+   ],
+   "facts": [
+    "Im Winter kommen riesige Heringsschwärme in die Fjorde – und die Orcas schwimmen hinterher.",
+    "Orcas jagen im Team. Sie treiben die Heringe zu einer Kugel zusammen und schlagen dann mit der Schwanzflosse hinein.",
+    "Orcas heißen auch Schwertwale. Eigentlich sind sie die größten Delfine.",
+    "Ein Fjord ist ein tiefes Tal, das ein Gletscher ausgehobelt hat. Danach ist das Meer hineingeflossen."
+   ]
+  },
+  {
    "code": "NORDPOL",
    "name": "Nordpol",
    "to": "zum Nordpol",
@@ -128,6 +162,119 @@
     "Narwale haben einen langen Zahn, der wie ein Horn aussieht. Er kann fast drei Meter lang werden.",
     "1958 fuhr zum ersten Mal ein U-Boot unter dem Eis bis zum Nordpol.",
     "Das Meerwasser hier ist kälter als null Grad – und friert trotzdem nicht, weil es salzig ist."
+   ]
+  },
+  {
+   "code": "BELUGA",
+   "name": "Belugas",
+   "to": "zu den Belugas",
+   "at": "bei den Belugas",
+   "kind": "die weißen Wale in der Hudson Bay in Kanada",
+   "km": 6800,
+   "depth": 10,
+   "temp": "4 °C",
+   "color": "#7F9FB4",
+   "water": ["#5E9AA6", "#2A5A66"],
+   "ground": "#6A6656",
+   "top": 3,
+   "light": 0.8,
+   "floor": [[0, 25], [0.5, 26], [1, 24]],
+   "static": [
+    { "shape": "fels1", "x": 0.15, "size": 2.5 },
+    { "shape": "algen", "x": 0.6, "size": 2 },
+    { "shape": "fels2", "x": 0.9, "size": 3 }
+   ],
+   "swim": [
+    { "shape": "beluga", "y": 9, "size": 4.5, "speed": 0.5, "x": 0.1 },
+    { "shape": "beluga", "y": 14, "size": 4, "speed": 0.5, "x": 0.35 },
+    { "shape": "beluga_baby", "y": 16, "size": 2.4, "speed": 0.5, "x": 0.42 },
+    { "shape": "beluga", "y": 18, "size": 4.2, "speed": -0.4, "x": 0.75 },
+    { "shape": "fisch_silber", "y": 21, "size": 0.5, "speed": -1.2, "x": 0.4, "n": 8, "spread": 2 }
+   ],
+   "facts": [
+    "Belugas sind ganz weiß. Ihre Babys sind grau – erst wenn sie groß sind, werden sie weiß.",
+    "Belugas pfeifen, zwitschern und quietschen so viel, dass man sie die Kanarienvögel des Meeres nennt.",
+    "Anders als andere Wale können Belugas ihren Kopf drehen und nicken.",
+    "Im Sommer schwimmen Tausende Belugas in die Flussmündungen der Hudson Bay."
+   ]
+  },
+  {
+   "code": "BAIAE",
+   "name": "Versunkene Stadt",
+   "to": "zur versunkenen Römerstadt",
+   "at": "in der versunkenen Römerstadt",
+   "kind": "Baiae in Italien – eine Stadt der alten Römer",
+   "km": 6000,
+   "depth": 8,
+   "temp": "20 °C",
+   "color": "#B08A4E",
+   "water": ["#4DB8C8", "#22809A"],
+   "ground": "#D9CBA8",
+   "top": 3,
+   "light": 1.0,
+   "floor": [[0, 25], [0.5, 24.5], [1, 25.5]],
+   "static": [
+    { "shape": "mosaik", "x": 0.5, "size": 11 },
+    { "shape": "saeule", "x": 0.1, "size": 7 },
+    { "shape": "saeule", "x": 0.66, "size": 5 },
+    { "shape": "saeule", "x": 0.8, "size": 8 },
+    { "shape": "saeule", "x": 0.93, "size": 4 },
+    { "shape": "amphore", "x": 0.27, "size": 1.4 },
+    { "shape": "amphore", "x": 0.31, "size": 1.1 },
+    { "shape": "amphore", "x": 0.72, "size": 1.2 },
+    { "shape": "algen", "x": 0.2, "size": 1.8 },
+    { "shape": "seestern", "x": 0.56, "size": 0.9 }
+   ],
+   "swim": [
+    { "shape": "oktopus", "y": 21.5, "size": 2.2, "speed": 0.25, "x": 0.45 },
+    { "shape": "seepferdchen", "y": 19, "size": 1.3, "speed": 0.15, "x": 0.25 },
+    { "shape": "seepferdchen", "y": 20, "size": 1.0, "speed": -0.12, "x": 0.86 },
+    { "shape": "fisch_silber", "y": 10, "size": 0.5, "speed": -1.0, "x": 0.3, "n": 8, "spread": 2 },
+    { "shape": "fisch", "y": 14, "size": 0.7, "speed": 0.9, "x": 0.7, "n": 5, "spread": 1.5 }
+   ],
+   "facts": [
+    "Vor 2000 Jahren machten reiche Römer in Baiae Urlaub. Dann ist der Boden langsam abgesunken – heute liegt die Stadt unter Wasser.",
+    "Auf dem Meeresgrund liegen noch Säulen, Statuen und Mosaike – Bilder aus vielen kleinen Steinchen.",
+    "In alten Tonkrügen, den Amphoren, wohnen heute Kraken.",
+    "Beim Seepferdchen bekommt der Papa die Babys!"
+   ]
+  },
+  {
+   "code": "ROTESMEER",
+   "name": "Rotes Meer",
+   "to": "ins Rote Meer",
+   "at": "im Roten Meer",
+   "kind": "Korallen und bunte Fische in Ägypten",
+   "km": 6500,
+   "depth": 15,
+   "temp": "26 °C",
+   "color": "#C0392B",
+   "water": ["#3FC0D8", "#1A7FA8"],
+   "ground": "#E6D3A3",
+   "top": 3,
+   "light": 1.0,
+   "floor": [[0, 24], [0.35, 25], [0.7, 23], [1, 25]],
+   "static": [
+    { "shape": "koralle_hirn", "x": 0.08, "size": 3 },
+    { "shape": "koralle_faecher", "x": 0.2, "size": 4.5 },
+    { "shape": "koralle_gelb", "x": 0.32, "size": 4 },
+    { "shape": "anemone", "x": 0.6, "size": 2.2 },
+    { "shape": "koralle_ast", "x": 0.72, "size": 4.5 },
+    { "shape": "koralle_hirn", "x": 0.85, "size": 2.8 },
+    { "shape": "koralle_faecher", "x": 0.96, "size": 3.5 }
+   ],
+   "swim": [
+    { "shape": "rotfeuerfisch", "y": 19.5, "size": 1.6, "speed": 0.25, "x": 0.45 },
+    { "shape": "doktorfisch", "y": 15, "size": 0.8, "speed": -0.8, "x": 0.6, "n": 5, "spread": 1.5 },
+    { "shape": "delfin", "y": 7, "size": 3, "speed": 1.0, "x": 0.1, "n": 3, "spread": 3 },
+    { "shape": "fisch", "y": 11, "size": 0.7, "speed": 1.1, "x": 0.8, "n": 7, "spread": 1.5 },
+    { "shape": "clownfisch", "y": 21.5, "size": 0.8, "speed": 0.4, "x": 0.62 }
+   ],
+   "facts": [
+    "Das Rote Meer ist eines der wärmsten Meere der Welt.",
+    "Der Rotfeuerfisch hat giftige Stacheln. Darum schwimmt er ganz gemütlich – kaum ein Tier traut sich an ihn heran.",
+    "Auf dem Weg hierher fährt das U-Boot durch den Suezkanal, eine Abkürzung zwischen Europa und Asien.",
+    "Hier leben über tausend Fischarten, viele davon gibt es nur hier."
    ]
   },
   {
@@ -210,6 +357,42 @@
    ]
   },
   {
+   "code": "MALEDIVEN",
+   "name": "Malediven",
+   "to": "zu den Malediven",
+   "at": "bei den Malediven",
+   "kind": "Walhaie und Mantarochen im Indischen Ozean",
+   "km": 9500,
+   "depth": 20,
+   "temp": "28 °C",
+   "color": "#1FA3A3",
+   "water": ["#36C6D9", "#127FA0"],
+   "ground": "#F0E3B8",
+   "top": 3,
+   "light": 1.0,
+   "floor": [[0, 25], [0.4, 26], [0.75, 24], [1, 25]],
+   "static": [
+    { "shape": "koralle_hirn", "x": 0.08, "size": 2.5 },
+    { "shape": "koralle_ast", "x": 0.18, "size": 3.5 },
+    { "shape": "seestern", "x": 0.4, "size": 1 },
+    { "shape": "fels1", "x": 0.8, "size": 2 },
+    { "shape": "koralle_gelb", "x": 0.9, "size": 3.5 }
+   ],
+   "swim": [
+    { "shape": "walhai", "y": 11, "size": 13, "speed": 0.35, "x": 0.2 },
+    { "shape": "manta", "y": 6, "size": 6, "speed": 0.5, "x": 0.7 },
+    { "shape": "manta", "y": 18, "size": 5, "speed": -0.4, "x": 0.4 },
+    { "shape": "fisch_blau", "y": 21, "size": 0.6, "speed": -1.0, "x": 0.1, "n": 8, "spread": 1.8 },
+    { "shape": "fisch", "y": 4.5, "size": 0.7, "speed": 1.2, "x": 0.5, "n": 6, "spread": 1.5 }
+   ],
+   "facts": [
+    "Der Walhai ist der größte Fisch der Welt – so lang wie ein Bus. Trotzdem frisst er nur winziges Plankton.",
+    "Jeder Walhai hat ein eigenes Punktemuster, wie einen Fingerabdruck.",
+    "Mantarochen schweben wie riesige Vögel durchs Wasser. Von einer Flossenspitze zur anderen sind sie bis zu sieben Meter breit.",
+    "Die Malediven bestehen aus über tausend kleinen Inseln."
+   ]
+  },
+  {
    "code": "GALAP",
    "name": "Galápagos",
    "to": "zu den Galápagos-Inseln",
@@ -246,6 +429,142 @@
    ]
   },
   {
+   "code": "HAWAII",
+   "name": "Hawaii",
+   "to": "nach Hawaii",
+   "at": "vor Hawaii",
+   "kind": "wo glühende Lava ins Meer fließt",
+   "km": 17000,
+   "depth": 20,
+   "temp": "25 °C",
+   "color": "#D35400",
+   "water": ["#3BA9C9", "#16648A"],
+   "ground": "#26221F",
+   "top": 3,
+   "light": 0.85,
+   "floor": [[0, 27], [0.45, 25], [0.7, 16], [0.85, 8], [1, 1]],
+   "static": [
+    { "shape": "lavastrom", "x": 0.78, "size": 10, "y": 11.7 },
+    { "shape": "lava", "x": 0.66, "size": 3 },
+    { "shape": "lava", "x": 0.52, "size": 2.5 },
+    { "shape": "lava", "x": 0.18, "size": 4 },
+    { "shape": "algen", "x": 0.33, "size": 2 }
+   ],
+   "swim": [
+    { "shape": "schildkroete", "y": 15, "size": 3, "speed": 0.4, "x": 0.2 },
+    { "shape": "schildkroete", "y": 9, "size": 2.6, "speed": -0.35, "x": 0.6 },
+    { "shape": "delfin", "y": 6, "size": 3, "speed": 1.1, "x": 0.4, "n": 3, "spread": 3 },
+    { "shape": "fisch", "y": 21, "size": 0.7, "speed": 1.0, "x": 0.1, "n": 6, "spread": 1.5 }
+   ],
+   "facts": [
+    "Hawaii besteht aus Vulkanen. Am Kilauea fließt glühende Lava bis ins Meer.",
+    "Wenn Lava ins Wasser fließt, zischt und dampft es, und die Lava wird schnell zu schwarzem Stein. So wächst die Insel.",
+    "Hawaii ist die abgelegenste Inselgruppe der Welt – mitten im Pazifik.",
+    "Die grünen Meeresschildkröten heißen hier Honu."
+   ]
+  },
+  {
+   "code": "SARGASSO",
+   "name": "Sargassosee",
+   "to": "in die Sargassosee",
+   "at": "in der Sargassosee",
+   "kind": "das Meer ohne Küste, wo die Aale geboren werden",
+   "km": 6500,
+   "depth": 25,
+   "temp": "24 °C",
+   "color": "#A8862A",
+   "water": ["#2E9BD6", "#0F5A9E"],
+   "ground": "#0F5A9E",
+   "top": 3,
+   "light": 0.95,
+   "sub_v": 16,
+   "floor": [[0, 45], [1, 45]],
+   "static": [
+    { "shape": "sargassum", "x": 0.08, "size": 5, "y": 3 },
+    { "shape": "sargassum", "x": 0.3, "size": 4, "y": 3 },
+    { "shape": "sargassum", "x": 0.55, "size": 6, "y": 3 },
+    { "shape": "sargassum", "x": 0.8, "size": 4.5, "y": 3 },
+    { "shape": "sargassum", "x": 0.97, "size": 5, "y": 3 }
+   ],
+   "swim": [
+    { "shape": "aallarve", "y": 13, "size": 1.2, "speed": 0.5, "x": 0.2, "n": 6, "spread": 3 },
+    { "shape": "aal", "y": 22, "size": 3, "speed": 0.4, "x": 0.6 },
+    { "shape": "aal", "y": 25, "size": 2.6, "speed": -0.3, "x": 0.2 },
+    { "shape": "schildkroete", "y": 8, "size": 1.4, "speed": 0.6, "x": 0.4 },
+    { "shape": "fisch", "y": 6, "size": 0.5, "speed": -0.8, "x": 0.7, "n": 6, "spread": 1.5 }
+   ],
+   "facts": [
+    "Alle Aale aus Europa werden hier geboren – auch die Aale aus der Spree in Berlin! Sie schwimmen über 6000 Kilometer hierher.",
+    "Die Aalbabys sehen aus wie durchsichtige Blätter. Drei Jahre lang treiben sie bis nach Europa.",
+    "Die Sargassosee ist das einzige Meer ohne Küste. Rundherum ist nur Ozean.",
+    "An der Oberfläche treibt Sargassum-Tang. Kleine Luftbläschen halten ihn oben, und junge Schildkröten verstecken sich darin."
+   ]
+  },
+  {
+   "code": "SARDINEN",
+   "name": "Sardine Run",
+   "to": "zum Sardine Run",
+   "at": "beim Sardine Run",
+   "kind": "der größte Fischschwarm der Welt vor Südafrika",
+   "km": 13000,
+   "depth": 20,
+   "temp": "19 °C",
+   "color": "#3A6EA5",
+   "water": ["#3A93BE", "#14527A"],
+   "ground": "#B9A982",
+   "top": 3,
+   "light": 0.9,
+   "floor": [[0, 29], [1, 29]],
+   "static": [
+    { "shape": "fels1", "x": 0.2, "size": 3 },
+    { "shape": "algen", "x": 0.8, "size": 2 }
+   ],
+   "swim": [
+    { "shape": "fisch_silber", "y": 13, "size": 0.5, "speed": -1.0, "x": 0.55, "n": 35, "spread": 3 },
+    { "shape": "fisch_silber", "y": 17, "size": 0.5, "speed": -1.0, "x": 0.75, "n": 30, "spread": 3 },
+    { "shape": "delfin", "y": 10, "size": 3, "speed": 1.3, "x": 0.1, "n": 4, "spread": 4 },
+    { "shape": "hai", "y": 20, "size": 4.5, "speed": 0.7, "x": 0.7 },
+    { "shape": "basstoelpel", "y": 5, "size": 2.4, "speed": 0.15, "x": 0.3 },
+    { "shape": "basstoelpel", "y": 7.5, "size": 2.1, "speed": 0.2, "x": 0.68 }
+   ],
+   "facts": [
+    "Jeden Winter schwimmen Milliarden Sardinen an der Küste Südafrikas entlang. Der Schwarm ist manchmal kilometerlang!",
+    "Delfine treiben die Sardinen zu einer Kugel zusammen. Man nennt sie Köderball.",
+    "Basstölpel stürzen sich aus 30 Metern Höhe kopfüber ins Wasser – wie Pfeile!",
+    "Auch Haie, Robben und Wale kommen zum großen Fischbuffet."
+   ]
+  },
+  {
+   "code": "BLAUWAL",
+   "name": "Blauwale",
+   "to": "zu den Blauwalen",
+   "at": "bei den Blauwalen",
+   "kind": "das größte Tier, das je gelebt hat – vor Sri Lanka",
+   "km": 12500,
+   "depth": 40,
+   "temp": "27 °C",
+   "color": "#2F6FA8",
+   "water": ["#2F86B8", "#0F3F6E"],
+   "ground": "#6E6E66",
+   "top": 3,
+   "light": 0.75,
+   "floor": [[0, 30], [1, 30]],
+   "sub_v": 22,
+   "static": [],
+   "swim": [
+    { "shape": "blauwal", "y": 11, "size": 27, "speed": 0.35, "x": 0.0 },
+    { "shape": "krill", "y": 22, "size": 0.35, "speed": -0.5, "x": 0.3, "n": 20, "spread": 3 },
+    { "shape": "krill", "y": 6, "size": 0.35, "speed": 0.4, "x": 0.7, "n": 14, "spread": 2.5 },
+    { "shape": "delfin", "y": 4.5, "size": 3, "speed": 1.2, "x": 0.5, "n": 3, "spread": 3 }
+   ],
+   "facts": [
+    "Der Blauwal ist das größte Tier, das jemals gelebt hat – größer als jeder Dinosaurier. Er ist etwa dreißig Meter lang, mehr als doppelt so lang wie unser U-Boot!",
+    "Sein Herz ist so groß wie ein kleines Auto.",
+    "Blauwale fressen jeden Tag mehrere Tonnen Krill. Das sind winzige Krebse.",
+    "Blauwale singen. Ihre Rufe hört man unter Wasser Hunderte Kilometer weit."
+   ]
+  },
+  {
    "code": "ANTARKTIS",
    "name": "Antarktis",
    "to": "in die Antarktis",
@@ -275,6 +594,82 @@
     "Pinguine können nicht fliegen – aber unter Wasser flitzen sie wie Torpedos.",
     "Krill sind kleine Krebse. Es gibt so viele davon, dass Blauwale fast nur Krill fressen.",
     "Von einem Eisberg sieht man nur die Spitze – der größte Teil ist unter Wasser."
+   ]
+  },
+  {
+   "code": "BLUEHOLE",
+   "name": "Blue Hole",
+   "to": "zum Great Blue Hole",
+   "at": "im Great Blue Hole",
+   "kind": "ein riesiges rundes Loch im Meer bei Belize",
+   "km": 9000,
+   "depth": 125,
+   "temp": "24 °C",
+   "color": "#1C4FA0",
+   "water": ["#2F7FC0", "#0B2A5C"],
+   "ground": "#C8BFA8",
+   "top": 3,
+   "light": 0.45,
+   "floor": [[0, 5], [0.12, 6], [0.16, 16], [0.22, 29], [0.78, 29], [0.84, 16], [0.88, 6], [1, 5]],
+   "static": [
+    { "shape": "ueberhang", "x": 0.144, "size": 9, "y": 12 },
+    { "shape": "ueberhang", "x": 0.856, "size": 9, "y": 12, "flip": true },
+    { "shape": "ueberhang", "x": 0.178, "size": 7, "y": 20 },
+    { "shape": "ueberhang", "x": 0.822, "size": 7, "y": 20, "flip": true },
+    { "shape": "tropfstein", "x": 0.5, "size": 3 },
+    { "shape": "tropfstein", "x": 0.56, "size": 2 },
+    { "shape": "tropfstein", "x": 0.66, "size": 3.5 },
+    { "shape": "koralle_hirn", "x": 0.05, "size": 2, "y": 5.5 },
+    { "shape": "koralle_ast", "x": 0.94, "size": 2.5, "y": 5.2 }
+   ],
+   "swim": [
+    { "shape": "hai", "y": 14, "size": 4.5, "speed": 0.5, "x": 0.3 },
+    { "shape": "hai", "y": 19, "size": 4, "speed": -0.4, "x": 0.7 },
+    { "shape": "fisch_blau", "y": 4.5, "size": 0.6, "speed": 1.0, "x": 0.5, "n": 6, "spread": 1.2 }
+   ],
+   "facts": [
+    "Das Great Blue Hole ist ein kreisrundes Loch, über 300 Meter breit und 125 Meter tief. Von oben sieht es aus wie ein dunkelblaues Auge im Meer.",
+    "Hier unten hängen Tropfsteine. Sie sind in der Eiszeit gewachsen, als die Höhle noch trocken war.",
+    "Am Rand des Lochs schwimmen Riffhaie."
+   ]
+  },
+  {
+   "code": "ATLANTIS",
+   "name": "Atlantis",
+   "to": "nach Atlantis",
+   "at": "in Atlantis",
+   "kind": "die sagenhafte versunkene Insel – eine Legende!",
+   "km": 3000,
+   "depth": 300,
+   "temp": "13 °C",
+   "color": "#1A8A8A",
+   "water": ["#1C6680", "#0A2A40"],
+   "ground": "#6A7470",
+   "top": null,
+   "light": 0.75,
+   "floor": [[0, 26], [0.3, 25], [0.6, 26], [1, 25]],
+   "static": [
+    { "shape": "tempel", "x": 0.79, "size": 16 },
+    { "shape": "saeule", "x": 0.1, "size": 6 },
+    { "shape": "saeule", "x": 0.2, "size": 4 },
+    { "shape": "kristall", "x": 0.03, "size": 3 },
+    { "shape": "kristall", "x": 0.52, "size": 2.4 },
+    { "shape": "dreizack", "x": 0.31, "size": 5 },
+    { "shape": "amphore", "x": 0.43, "size": 1.2 },
+    { "shape": "amphore", "x": 0.46, "size": 0.9 }
+   ],
+   "swim": [
+    { "shape": "seepferdchen", "y": 20, "size": 1.3, "speed": 0.15, "x": 0.45 },
+    { "shape": "leuchtqualle", "y": 7, "size": 1.5, "speed": 0.15, "x": 0.2 },
+    { "shape": "delfin", "y": 9, "size": 3, "speed": 0.9, "x": 0.6, "n": 2, "spread": 3 },
+    { "shape": "fisch_blau", "y": 12, "size": 0.6, "speed": -0.9, "x": 0.3, "n": 7, "spread": 1.8 },
+    { "shape": "oktopus", "y": 22.5, "size": 1.8, "speed": 0.2, "x": 0.15 }
+   ],
+   "facts": [
+    "Atlantis ist eine Sage. Vor 2400 Jahren erzählte der griechische Gelehrte Platon von einer reichen Insel, die an einem einzigen Tag im Meer versank.",
+    "Gefunden hat Atlantis noch niemand – vielleicht gab es die Insel nie. Aber träumen darf man ja!",
+    "Manche Forscher glauben, die Sage kommt von der Insel Santorin. Dort ist vor 3600 Jahren ein riesiger Vulkan ausgebrochen.",
+    "Die Tempel von Atlantis sollen aus Gold und Silber gewesen sein. Und der Meeresgott Poseidon hatte einen Dreizack."
    ]
   },
   {
@@ -2471,6 +2866,1412 @@
     }
    ],
    "name": "einen Eisberg"
+  },
+  "rotfeuerfisch": {
+   "parts": [
+    {
+     "fill": "#C0392B",
+     "line": [[0.22, -0.15], [0.26, -0.48]],
+     "w": 0.012
+    },
+    {
+     "fill": "#C0392B",
+     "line": [[0.14, -0.15], [0.14, -0.44]],
+     "w": 0.012
+    },
+    {
+     "fill": "#C0392B",
+     "line": [[0.06, -0.15], [0.02, -0.4]],
+     "w": 0.012
+    },
+    {
+     "fill": "#C0392B",
+     "line": [[-0.02, -0.15], [-0.1, -0.36]],
+     "w": 0.012
+    },
+    {
+     "fill": "#C0392B",
+     "line": [[-0.1, -0.15], [-0.22, -0.32]],
+     "w": 0.012
+    },
+    {
+     "fill": "#C0392B",
+     "line": [[-0.18, -0.15], [-0.34, -0.28]],
+     "w": 0.012
+    },
+    {
+     "fill": "#E8A090",
+     "line": [[0.08, 0.08], [-0.12, 0.26]],
+     "w": 0.014
+    },
+    {
+     "fill": "#E8A090",
+     "line": [[0.08, 0.08], [-0.19, 0.33]],
+     "w": 0.014
+    },
+    {
+     "fill": "#E8A090",
+     "line": [[0.08, 0.08], [-0.26, 0.4]],
+     "w": 0.014
+    },
+    {
+     "fill": "#E8A090",
+     "line": [[0.08, 0.08], [-0.33, 0.47]],
+     "w": 0.014
+    },
+    {
+     "fill": "#E8D8C8",
+     "pts": [[-0.28, 0], [-0.5, -0.16], [-0.45, 0], [-0.5, 0.16]]
+    },
+    {
+     "fill": "#F1E4D6",
+     "pts": [[0.5, 0], [0.38, -0.14], [0.15, -0.2], [-0.15, -0.16], [-0.32, -0.05], [-0.32, 0.05], [-0.15, 0.16], [0.15, 0.2], [0.38, 0.14]]
+    },
+    {
+     "fill": "#B03A2E",
+     "pts": [[0.22, -0.18], [0.275, -0.18], [0.275, 0.18], [0.22, 0.18]]
+    },
+    {
+     "fill": "#B03A2E",
+     "pts": [[0.08, -0.2], [0.135, -0.2], [0.135, 0.2], [0.08, 0.2]]
+    },
+    {
+     "fill": "#B03A2E",
+     "pts": [[-0.06, -0.18], [-0.005, -0.18], [-0.005, 0.18], [-0.06, 0.18]]
+    },
+    {
+     "fill": "#B03A2E",
+     "pts": [[-0.2, -0.12], [-0.145, -0.12], [-0.145, 0.12], [-0.2, 0.12]]
+    },
+    {
+     "fill": "#FFFFFF",
+     "oval": [0.3, -0.09, 0.4, 0.01]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.33, -0.065, 0.375, -0.02]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.15, "dir": -1, "amp": 0.15, "k": 0, "speed": 2.5 },
+   "name": "einen Rotfeuerfisch"
+  },
+  "doktorfisch": {
+   "parts": [
+    {
+     "fill": "#1A2E6E",
+     "pts": [[-0.28, 0], [-0.5, -0.2], [-0.44, 0], [-0.5, 0.2]]
+    },
+    {
+     "fill": "#1A2E6E",
+     "pts": [[0.05, -0.18], [-0.12, -0.3], [-0.18, -0.15]]
+    },
+    {
+     "fill": "#2F5FD0",
+     "pts": [[0.5, 0], [0.38, -0.14], [0.15, -0.2], [-0.15, -0.16], [-0.32, -0.05], [-0.32, 0.05], [-0.15, 0.16], [0.15, 0.2], [0.38, 0.14]]
+    },
+    {
+     "fill": "#4D7BE0",
+     "pts": [[0.42, 0.1], [0.15, 0.17], [-0.15, 0.13], [0.1, 0.08]]
+    },
+    {
+     "fill": "#1A2E6E",
+     "pts": [[0.12, 0.04], [-0.02, 0.14], [0.0, 0.03]]
+    },
+    {
+     "fill": "#1A2E6E",
+     "pts": [[0.3, -0.12], [0.05, -0.18], [-0.2, -0.1], [-0.05, -0.05], [0.15, -0.05]]
+    },
+    {
+     "fill": "#F2D13B",
+     "pts": [[-0.28, 0], [-0.5, -0.2], [-0.44, 0], [-0.5, 0.2]]
+    },
+    {
+     "fill": "#FFFFFF",
+     "oval": [0.27, -0.09, 0.39, 0.03]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.31, -0.06, 0.37, 0.0]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.15, "dir": -1, "amp": 0.3, "k": 0, "speed": 6 },
+   "name": "einen Doktorfisch"
+  },
+  "manta": {
+   "parts": [
+    {
+     "fill": "#2A2F3A",
+     "line": [[-0.3, 0], [-0.75, 0.02]],
+     "w": 0.015
+    },
+    {
+     "fill": "#2E3440",
+     "pts": [[0.32, -0.1], [0.15, -0.25], [-0.05, -0.5], [-0.13, -0.45], [-0.3, -0.06], [-0.33, 0], [-0.3, 0.06], [-0.13, 0.45], [-0.05, 0.5], [0.15, 0.25], [0.32, 0.1]]
+    },
+    {
+     "fill": "#2E3440",
+     "pts": [[0.3, -0.1], [0.44, -0.13], [0.42, -0.05]]
+    },
+    {
+     "fill": "#2E3440",
+     "pts": [[0.3, 0.1], [0.44, 0.13], [0.42, 0.05]]
+    },
+    {
+     "fill": "#E6E9EE",
+     "pts": [[0.22, -0.12], [0.04, -0.26], [-0.04, -0.22], [0.08, -0.09]]
+    },
+    {
+     "fill": "#E6E9EE",
+     "pts": [[0.22, 0.12], [0.04, 0.26], [-0.04, 0.22], [0.08, 0.09]]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [0.3, -0.1, 0.33, -0.07]
+    },
+    {
+     "fill": "#0E0E10",
+     "oval": [0.3, 0.07, 0.33, 0.1]
+    }
+   ],
+   "sway": { "axis": "y", "frm": 0.0, "dir": 1, "amp": 0.12, "k": 2, "speed": 1.6 },
+   "name": "einen Mantarochen"
+  },
+  "walhai": {
+   "parts": [
+    {
+     "fill": "#3E5068",
+     "pts": [[-0.36, 0], [-0.5, -0.3], [-0.44, 0], [-0.49, 0.18]]
+    },
+    {
+     "fill": "#3E5068",
+     "pts": [[0.05, -0.12], [-0.08, -0.28], [-0.14, -0.1]]
+    },
+    {
+     "fill": "#46597A",
+     "pts": [[0.5, 0.0], [0.47, -0.07], [0.3, -0.12], [0.0, -0.13], [-0.25, -0.09], [-0.38, -0.03], [-0.38, 0.03], [-0.2, 0.07], [0.1, 0.1], [0.35, 0.09], [0.48, 0.05]]
+    },
+    {
+     "fill": "#D6DEE6",
+     "pts": [[0.46, 0.05], [0.2, 0.09], [-0.1, 0.07], [0.15, 0.04], [0.42, 0.03]]
+    },
+    {
+     "fill": "#3E5068",
+     "pts": [[0.2, 0.08], [0.08, 0.24], [0.06, 0.08]]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [0.368, -0.09, 0.392, -0.07]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [0.288, -0.1, 0.312, -0.08]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [0.308, -0.05, 0.332, -0.03]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [0.208, -0.11, 0.232, -0.09]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [0.228, -0.06, 0.252, -0.04]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [0.128, -0.11, 0.152, -0.09]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [0.148, -0.06, 0.172, -0.04]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [0.048, -0.11, 0.072, -0.09]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [0.068, -0.05, 0.092, -0.03]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [-0.032, -0.1, -0.008, -0.08]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [-0.012, -0.05, 0.012, -0.03]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [-0.112, -0.09, -0.088, -0.07]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [-0.092, -0.04, -0.068, -0.02]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [-0.192, -0.07, -0.168, -0.05]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [-0.272, -0.05, -0.248, -0.03]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [0.088, 0.0, 0.112, 0.02]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [-0.052, 0.01, -0.028, 0.03]
+    },
+    {
+     "fill": "#E8EEF3",
+     "oval": [0.208, -0.01, 0.232, 0.01]
+    },
+    {
+     "fill": "#2A3648",
+     "line": [[0.5, 0.02], [0.41, 0.03]],
+     "w": 0.01
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.4, -0.05, 0.425, -0.025]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.2, "dir": -1, "amp": 0.3, "k": 0, "speed": 1.6 },
+   "name": "einen Walhai"
+  },
+  "oktopus": {
+   "parts": [
+    {
+     "fill": "#C8552F",
+     "line": [[0.02, -0.042], [-0.06, -0.067], [-0.14, -0.092], [-0.22, -0.118], [-0.3, -0.143], [-0.38, -0.168], [-0.46, -0.193]],
+     "w": 0.027500000000000004
+    },
+    {
+     "fill": "#C8552F",
+     "line": [[0.02, -0.018], [-0.06, -0.033], [-0.14, -0.048], [-0.22, -0.063], [-0.3, -0.078], [-0.38, -0.093], [-0.46, -0.108]],
+     "w": 0.030500000000000003
+    },
+    {
+     "fill": "#C8552F",
+     "line": [[0.02, 0.007], [-0.06, 0.003], [-0.14, -0.003], [-0.22, -0.008], [-0.3, -0.013], [-0.38, -0.018], [-0.46, -0.023]],
+     "w": 0.0335
+    },
+    {
+     "fill": "#C8552F",
+     "line": [[0.02, 0.033], [-0.06, 0.037], [-0.14, 0.043], [-0.22, 0.048], [-0.3, 0.053], [-0.38, 0.058], [-0.46, 0.063]],
+     "w": 0.0335
+    },
+    {
+     "fill": "#C8552F",
+     "line": [[0.02, 0.058], [-0.06, 0.073], [-0.14, 0.088], [-0.22, 0.103], [-0.3, 0.118], [-0.38, 0.133], [-0.46, 0.148]],
+     "w": 0.030500000000000003
+    },
+    {
+     "fill": "#C8552F",
+     "line": [[0.02, 0.083], [-0.06, 0.107], [-0.14, 0.133], [-0.22, 0.158], [-0.3, 0.182], [-0.38, 0.207], [-0.46, 0.233]],
+     "w": 0.027500000000000004
+    },
+    {
+     "fill": "#D2603A",
+     "oval": [-0.02, -0.3, 0.42, 0.08]
+    },
+    {
+     "fill": "#B04A28",
+     "oval": [0.095, -0.22, 0.145, -0.18]
+    },
+    {
+     "fill": "#B04A28",
+     "oval": [0.225, -0.24, 0.275, -0.2]
+    },
+    {
+     "fill": "#B04A28",
+     "oval": [0.275, -0.12, 0.325, -0.08]
+    },
+    {
+     "fill": "#B04A28",
+     "oval": [0.125, -0.1, 0.175, -0.06]
+    },
+    {
+     "fill": "#F2E2C8",
+     "oval": [0.02, -0.06, 0.12, 0.04]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.04, -0.02, 0.1, 0.0]
+    }
+   ],
+   "sway": { "axis": "x", "frm": 0.0, "dir": -1, "amp": 0.25, "k": 8, "speed": 3 },
+   "name": "einen Kraken"
+  },
+  "seepferdchen": {
+   "parts": [
+    {
+     "fill": "#E8A33B",
+     "line": [[-0.1, 0.28], [-0.2, 0.34], [-0.22, 0.42], [-0.15, 0.47], [-0.1, 0.42]],
+     "w": 0.04
+    },
+    {
+     "fill": "#F2C46B",
+     "pts": [[-0.07, -0.12], [-0.2, -0.05], [-0.07, 0.04]]
+    },
+    {
+     "fill": "#E8A33B",
+     "pts": [[0.05, -0.45], [0.2, -0.42], [0.36, -0.38], [0.36, -0.33], [0.18, -0.31], [0.12, -0.25], [0.16, -0.05], [0.1, 0.15], [0.0, 0.28], [-0.1, 0.31], [-0.12, 0.23], [-0.03, 0.2], [0.0, 0.1], [-0.08, -0.05], [-0.08, -0.25], [-0.02, -0.4]]
+    },
+    {
+     "fill": "#C9862A",
+     "line": [[-0.06, -0.2], [0.12, -0.2]],
+     "w": 0.008
+    },
+    {
+     "fill": "#C9862A",
+     "line": [[-0.05, -0.12], [0.1, -0.12]],
+     "w": 0.008
+    },
+    {
+     "fill": "#C9862A",
+     "line": [[-0.04, -0.04], [0.08, -0.04]],
+     "w": 0.008
+    },
+    {
+     "fill": "#C9862A",
+     "line": [[-0.03, 0.04], [0.06, 0.04]],
+     "w": 0.008
+    },
+    {
+     "fill": "#C9862A",
+     "line": [[-0.02, 0.12], [0.04, 0.12]],
+     "w": 0.008
+    },
+    {
+     "fill": "#C9862A",
+     "pts": [[0.02, -0.45], [0.05, -0.52], [0.09, -0.45]]
+    },
+    {
+     "fill": "#FFFFFF",
+     "oval": [0.07, -0.41, 0.13, -0.35]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.09, -0.39, 0.12, -0.36]
+    }
+   ],
+   "sway": { "axis": "y", "frm": 0.15, "dir": 1, "amp": 0.25, "k": 3, "speed": 2 },
+   "name": "ein Seepferdchen"
+  },
+  "orca": {
+   "parts": [
+    {
+     "fill": "#1A1C20",
+     "pts": [[-0.4, 0], [-0.5, -0.14], [-0.46, 0], [-0.5, 0.14]]
+    },
+    {
+     "fill": "#1A1C20",
+     "pts": [[0.05, -0.12], [-0.02, -0.44], [-0.1, -0.1]]
+    },
+    {
+     "fill": "#1A1C20",
+     "pts": [[0.5, 0.02], [0.42, -0.07], [0.2, -0.13], [-0.1, -0.11], [-0.35, -0.04], [-0.42, 0], [-0.35, 0.04], [-0.1, 0.1], [0.2, 0.12], [0.42, 0.07]]
+    },
+    {
+     "fill": "#F4F4F4",
+     "pts": [[0.46, 0.05], [0.2, 0.11], [-0.05, 0.09], [-0.22, 0.05], [0.0, 0.05], [0.25, 0.06], [0.42, 0.03]]
+    },
+    {
+     "fill": "#7A7F88",
+     "pts": [[-0.02, -0.11], [-0.16, -0.095], [-0.1, -0.065]]
+    },
+    {
+     "fill": "#F4F4F4",
+     "oval": [0.24, -0.08, 0.35, -0.035]
+    },
+    {
+     "fill": "#1A1C20",
+     "pts": [[0.22, 0.1], [0.12, 0.26], [0.08, 0.1]]
+    },
+    {
+     "fill": "#0A0A0A",
+     "oval": [0.37, -0.045, 0.39, -0.025]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.2, "dir": -1, "amp": 0.3, "k": 0, "speed": 2.5 },
+   "name": "einen Orca"
+  },
+  "blauwal": {
+   "parts": [
+    {
+     "fill": "#4B5D73",
+     "pts": [[-0.4, 0], [-0.5, -0.15], [-0.47, 0], [-0.5, 0.15]]
+    },
+    {
+     "fill": "#4B5D73",
+     "pts": [[0.5, 0.02], [0.42, -0.06], [0.25, -0.11], [0.0, -0.12], [-0.25, -0.08], [-0.42, -0.02], [-0.42, 0.02], [-0.2, 0.07], [0.05, 0.12], [0.3, 0.12], [0.45, 0.08]]
+    },
+    {
+     "fill": "#C9D3DE",
+     "pts": [[0.45, 0.08], [0.3, 0.12], [0.1, 0.12], [0.2, 0.07], [0.42, 0.04]]
+    },
+    {
+     "fill": "#9AA8B8",
+     "line": [[0.4, 0.06], [0.25, 0.105]],
+     "w": 0.006
+    },
+    {
+     "fill": "#9AA8B8",
+     "line": [[0.34, 0.072], [0.2, 0.105]],
+     "w": 0.006
+    },
+    {
+     "fill": "#9FB4C8",
+     "pts": [[0.22, 0.1], [0.12, 0.17], [0.1, 0.1]]
+    },
+    {
+     "fill": "#9AA8B8",
+     "line": [[0.28, 0.084], [0.15, 0.105]],
+     "w": 0.006
+    },
+    {
+     "fill": "#4B5D73",
+     "pts": [[-0.15, -0.09], [-0.22, -0.15], [-0.25, -0.07]]
+    },
+    {
+     "fill": "#6E8096",
+     "oval": [0.428, -0.075, 0.452, -0.05]
+    },
+    {
+     "fill": "#6E8096",
+     "oval": [0.388, -0.065, 0.412, -0.04]
+    },
+    {
+     "fill": "#6E8096",
+     "oval": [0.348, -0.055, 0.372, -0.03]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.32, 0.02, 0.345, 0.045]
+    },
+    {
+     "fill": "#8AA2B8",
+     "oval": [0.08, -0.092, 0.12, -0.068]
+    },
+    {
+     "fill": "#8AA2B8",
+     "oval": [-0.07, -0.072, -0.03, -0.048]
+    },
+    {
+     "fill": "#8AA2B8",
+     "oval": [0.18, -0.062, 0.22, -0.038]
+    },
+    {
+     "fill": "#8AA2B8",
+     "oval": [-0.2, -0.052, -0.16, -0.028]
+    },
+    {
+     "fill": "#8AA2B8",
+     "oval": [-0.02, -0.032, 0.02, -0.008]
+    }
+   ],
+   "recolor": { "#4B5D73": "#5E7C96", "#6E8096": "#7E98AE", "#C9D3DE": "#C2D0DC" },
+   "sway": { "axis": "x", "frm": -0.25, "dir": -1, "amp": 0.25, "k": 0, "speed": 1.2 },
+   "name": "einen Blauwal"
+  },
+  "beluga": {
+   "parts": [
+    {
+     "fill": "#E2E7E9",
+     "pts": [[-0.38, 0], [-0.5, -0.13], [-0.46, 0], [-0.5, 0.13]]
+    },
+    {
+     "fill": "#EEF1F2",
+     "pts": [[0.5, 0.02], [0.49, -0.06], [0.42, -0.13], [0.3, -0.12], [0.1, -0.1], [-0.2, -0.07], [-0.4, -0.02], [-0.4, 0.02], [-0.2, 0.07], [0.1, 0.1], [0.35, 0.09], [0.47, 0.06]]
+    },
+    {
+     "fill": "#D5DCDF",
+     "line": [[0.05, -0.1], [-0.2, -0.07]],
+     "w": 0.01
+    },
+    {
+     "fill": "#DDE3E6",
+     "pts": [[0.25, 0.08], [0.18, 0.2], [0.12, 0.08]]
+    },
+    {
+     "fill": "#B9C2C7",
+     "line": [[0.5, 0.035], [0.44, 0.045], [0.41, 0.035]],
+     "w": 0.008
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.37, -0.04, 0.395, -0.015]
+    }
+   ],
+   "sway": { "axis": "x", "frm": -0.2, "dir": -1, "amp": 0.3, "k": 0, "speed": 2.2 },
+   "name": "einen Beluga"
+  },
+  "beluga_baby": {
+   "parts": [
+    {
+     "fill": "#E2E7E9",
+     "pts": [[-0.38, 0], [-0.5, -0.13], [-0.46, 0], [-0.5, 0.13]]
+    },
+    {
+     "fill": "#EEF1F2",
+     "pts": [[0.5, 0.02], [0.49, -0.06], [0.42, -0.13], [0.3, -0.12], [0.1, -0.1], [-0.2, -0.07], [-0.4, -0.02], [-0.4, 0.02], [-0.2, 0.07], [0.1, 0.1], [0.35, 0.09], [0.47, 0.06]]
+    },
+    {
+     "fill": "#D5DCDF",
+     "line": [[0.05, -0.1], [-0.2, -0.07]],
+     "w": 0.01
+    },
+    {
+     "fill": "#DDE3E6",
+     "pts": [[0.25, 0.08], [0.18, 0.2], [0.12, 0.08]]
+    },
+    {
+     "fill": "#B9C2C7",
+     "line": [[0.5, 0.035], [0.44, 0.045], [0.41, 0.035]],
+     "w": 0.008
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.37, -0.04, 0.395, -0.015]
+    }
+   ],
+   "recolor": { "#EEF1F2": "#A9B2B8", "#E2E7E9": "#98A2A8", "#DDE3E6": "#98A2A8", "#D5DCDF": "#98A2A8" },
+   "sway": { "axis": "x", "frm": -0.2, "dir": -1, "amp": 0.3, "k": 0, "speed": 2.2 },
+   "name": "ein Beluga-Baby"
+  },
+  "aal": {
+   "parts": [
+    {
+     "fill": "#5E5A32",
+     "line": [[0.45, 0], [0.36, 0], [0.27, 0], [0.18, 0], [0.09, 0], [0.0, 0], [-0.09, 0], [-0.18, 0], [-0.27, 0], [-0.36, 0], [-0.45, 0]],
+     "w": 0.05
+    },
+    {
+     "fill": "#B8B488",
+     "line": [[0.42, 0.015], [0.33, 0.015], [0.24, 0.015], [0.15, 0.015], [0.06, 0.015], [-0.03, 0.015], [-0.12, 0.015], [-0.21, 0.015], [-0.3, 0.015]],
+     "w": 0.02
+    },
+    {
+     "fill": "#5E5A32",
+     "oval": [0.38, -0.04, 0.52, 0.035]
+    },
+    {
+     "fill": "#E8E0A0",
+     "oval": [0.44, -0.025, 0.47, 0.0]
+    }
+   ],
+   "sway": { "axis": "x", "frm": 0.45, "dir": -1, "amp": 0.12, "k": 12, "speed": 5 },
+   "name": "einen Aal"
+  },
+  "aallarve": {
+   "parts": [
+    {
+     "fill": "#D8F0F2",
+     "pts": [[0.5, 0], [0.3, -0.12], [0.0, -0.2], [-0.3, -0.12], [-0.5, 0], [-0.3, 0.12], [0.0, 0.2], [0.3, 0.12]]
+    },
+    {
+     "fill": "#B8DCE0",
+     "line": [[0.45, 0], [-0.45, 0]],
+     "w": 0.01
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.38, -0.03, 0.43, 0.02]
+    }
+   ],
+   "sway": { "axis": "x", "frm": 0.2, "dir": -1, "amp": 0.15, "k": 6, "speed": 3 },
+   "name": "Aalbabys"
+  },
+  "sargassum": {
+   "parts": [
+    {
+     "fill": "#9C7A22",
+     "line": [[0.0, 0.0], [-0.158, 0.231]],
+     "w": 0.04
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[-0.158, 0.231], [-0.345, 0.326]],
+     "w": 0.03
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[-0.345, 0.326], [-0.503, 0.322]],
+     "w": 0.02
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[-0.345, 0.326], [-0.422, 0.452]],
+     "w": 0.02
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[-0.158, 0.231], [-0.168, 0.427]],
+     "w": 0.03
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[-0.168, 0.427], [-0.245, 0.552]],
+     "w": 0.02
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[-0.168, 0.427], [-0.102, 0.547]],
+     "w": 0.02
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[0.0, 0.0], [0.0, 0.28]],
+     "w": 0.04
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[0.0, 0.28], [-0.101, 0.464]],
+     "w": 0.03
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[-0.101, 0.464], [-0.233, 0.549]],
+     "w": 0.02
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[-0.101, 0.464], [-0.093, 0.611]],
+     "w": 0.02
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[0.0, 0.28], [0.102, 0.447]],
+     "w": 0.03
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[0.102, 0.447], [0.11, 0.594]],
+     "w": 0.02
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[0.102, 0.447], [0.225, 0.509]],
+     "w": 0.02
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[0.0, 0.0], [0.18, 0.214]],
+     "w": 0.04
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[0.18, 0.214], [0.222, 0.42]],
+     "w": 0.03
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[0.222, 0.42], [0.176, 0.57]],
+     "w": 0.02
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[0.222, 0.42], [0.322, 0.528]],
+     "w": 0.02
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[0.18, 0.214], [0.366, 0.276]],
+     "w": 0.03
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[0.366, 0.276], [0.467, 0.384]],
+     "w": 0.02
+    },
+    {
+     "fill": "#9C7A22",
+     "line": [[0.366, 0.276], [0.5, 0.245]],
+     "w": 0.02
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[-0.158, 0.231], [-0.078, 0.251], [-0.128, 0.301]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [-0.183, 0.206, -0.133, 0.256]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[-0.345, 0.326], [-0.265, 0.346], [-0.315, 0.396]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [-0.37, 0.301, -0.32, 0.351]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[-0.503, 0.322], [-0.423, 0.342], [-0.473, 0.392]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [-0.528, 0.297, -0.478, 0.347]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[-0.422, 0.452], [-0.342, 0.472], [-0.392, 0.522]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [-0.447, 0.427, -0.397, 0.477]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[-0.168, 0.427], [-0.088, 0.447], [-0.138, 0.497]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [-0.193, 0.402, -0.143, 0.452]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[-0.245, 0.552], [-0.165, 0.572], [-0.215, 0.622]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [-0.27, 0.527, -0.22, 0.577]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[-0.102, 0.547], [-0.022, 0.567], [-0.072, 0.617]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [-0.127, 0.522, -0.077, 0.572]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[0.0, 0.28], [0.08, 0.3], [0.03, 0.35]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [-0.025, 0.255, 0.025, 0.305]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[-0.101, 0.464], [-0.021, 0.484], [-0.071, 0.534]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [-0.126, 0.439, -0.076, 0.489]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[-0.233, 0.549], [-0.153, 0.569], [-0.203, 0.619]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [-0.258, 0.524, -0.208, 0.574]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[-0.093, 0.611], [-0.013, 0.631], [-0.063, 0.681]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [-0.118, 0.586, -0.068, 0.636]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[0.102, 0.447], [0.182, 0.467], [0.132, 0.517]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [0.077, 0.422, 0.127, 0.472]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[0.11, 0.594], [0.19, 0.614], [0.14, 0.664]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [0.085, 0.569, 0.135, 0.619]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[0.225, 0.509], [0.305, 0.529], [0.255, 0.579]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [0.2, 0.484, 0.25, 0.534]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[0.18, 0.214], [0.26, 0.234], [0.21, 0.284]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [0.155, 0.189, 0.205, 0.239]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[0.222, 0.42], [0.302, 0.44], [0.252, 0.49]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [0.197, 0.395, 0.247, 0.445]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[0.176, 0.57], [0.256, 0.59], [0.206, 0.64]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [0.151, 0.545, 0.201, 0.595]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[0.322, 0.528], [0.402, 0.548], [0.352, 0.598]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [0.297, 0.503, 0.347, 0.553]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[0.366, 0.276], [0.446, 0.296], [0.396, 0.346]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [0.341, 0.251, 0.391, 0.301]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[0.467, 0.384], [0.547, 0.404], [0.497, 0.454]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [0.442, 0.359, 0.492, 0.409]
+    },
+    {
+     "fill": "#B8922E",
+     "pts": [[0.5, 0.245], [0.58, 0.265], [0.53, 0.315]]
+    },
+    {
+     "fill": "#D9B24A",
+     "oval": [0.475, 0.22, 0.525, 0.27]
+    }
+   ],
+   "sway": { "axis": "y", "frm": 0.0, "dir": 1, "amp": 0.12, "k": 3, "speed": 1.1 }
+  },
+  "basstoelpel": {
+   "parts": [
+    {
+     "fill": "#E6F6FD",
+     "oval": [-0.336, -0.674, -0.256, -0.594]
+    },
+    {
+     "fill": "#E6F6FD",
+     "oval": [-0.435, -0.779, -0.375, -0.719]
+    },
+    {
+     "fill": "#E6F6FD",
+     "oval": [-0.43, -0.954, -0.36, -0.884]
+    },
+    {
+     "fill": "#E6F6FD",
+     "oval": [-0.538, -1.055, -0.488, -1.005]
+    },
+    {
+     "fill": "#E6F6FD",
+     "oval": [-0.569, -1.198, -0.529, -1.158]
+    },
+    {
+     "fill": "#FFFFFF",
+     "pts": [[0.211, 0.453], [0.202, 0.292], [0.073, -0.034], [-0.081, -0.293], [-0.19, -0.408], [-0.172, -0.251], [-0.073, 0.034], [0.094, 0.343]]
+    },
+    {
+     "fill": "#1A1A1A",
+     "pts": [[0.021, -0.12], [-0.193, -0.484], [-0.075, -0.185]]
+    },
+    {
+     "fill": "#F0F0F0",
+     "pts": [[-0.19, -0.408], [-0.209, -0.543], [-0.281, -0.509]]
+    },
+    {
+     "fill": "#F2D27A",
+     "oval": [0.071, 0.278, 0.251, 0.388]
+    },
+    {
+     "fill": "#8A939C",
+     "pts": [[0.213, 0.408], [0.27, 0.602], [0.167, 0.43]]
+    },
+    {
+     "fill": "#1A1A1A",
+     "oval": [0.17, 0.335, 0.2, 0.365]
+    }
+   ],
+   "name": "Basstölpel"
+  },
+  "saeule": {
+   "parts": [
+    {
+     "fill": "#C9BFAE",
+     "pts": [[-0.32, 0], [-0.32, -0.07], [0.32, -0.07], [0.32, 0]]
+    },
+    {
+     "fill": "#DDD4C4",
+     "pts": [[-0.2, -0.07], [-0.2, -0.85], [-0.1, -0.9], [0.0, -0.82], [0.08, -0.96], [0.2, -0.88], [0.2, -0.07]]
+    },
+    {
+     "fill": "#BFB4A2",
+     "line": [[-0.12, -0.1], [-0.12, -0.8]],
+     "w": 0.012
+    },
+    {
+     "fill": "#BFB4A2",
+     "line": [[-0.04, -0.1], [-0.04, -0.8]],
+     "w": 0.012
+    },
+    {
+     "fill": "#BFB4A2",
+     "line": [[0.04, -0.1], [0.04, -0.8]],
+     "w": 0.012
+    },
+    {
+     "fill": "#BFB4A2",
+     "line": [[0.12, -0.1], [0.12, -0.8]],
+     "w": 0.012
+    },
+    {
+     "fill": "#6E8F4A",
+     "oval": [0.1, -0.5, 0.22, -0.42]
+    },
+    {
+     "fill": "#6E8F4A",
+     "oval": [-0.22, -0.25, -0.12, -0.18]
+    }
+   ]
+  },
+  "amphore": {
+   "parts": [
+    {
+     "fill": "#9A5530",
+     "line": [[-0.08, -0.8], [-0.22, -0.78], [-0.2, -0.62]],
+     "w": 0.035
+    },
+    {
+     "fill": "#9A5530",
+     "line": [[0.08, -0.8], [0.22, -0.78], [0.2, -0.62]],
+     "w": 0.035
+    },
+    {
+     "fill": "#B86B3A",
+     "pts": [[0, 0], [-0.12, -0.1], [-0.25, -0.4], [-0.22, -0.6], [-0.1, -0.72], [-0.07, -0.85], [-0.11, -0.9], [0.11, -0.9], [0.07, -0.85], [0.1, -0.72], [0.22, -0.6], [0.25, -0.4], [0.12, -0.1]]
+    },
+    {
+     "fill": "#8A4A28",
+     "line": [[-0.24, -0.45], [0.24, -0.45]],
+     "w": 0.02
+    },
+    {
+     "fill": "#8A4A28",
+     "line": [[-0.2, -0.55], [0.2, -0.55]],
+     "w": 0.012
+    }
+   ],
+   "name": "eine alte Amphore"
+  },
+  "mosaik": {
+   "parts": [
+    {
+     "fill": "#C9BFAE",
+     "pts": [[-0.5, 0], [-0.5, -0.05], [0.5, -0.05], [0.5, 0]]
+    },
+    {
+     "fill": "#2E6E9E",
+     "pts": [[-0.48, -0.05], [-0.44, -0.05], [-0.44, -0.085], [-0.48, -0.085]]
+    },
+    {
+     "fill": "#F2EBDD",
+     "pts": [[-0.432, -0.05], [-0.392, -0.05], [-0.392, -0.085], [-0.432, -0.085]]
+    },
+    {
+     "fill": "#B5452B",
+     "pts": [[-0.384, -0.05], [-0.344, -0.05], [-0.344, -0.085], [-0.384, -0.085]]
+    },
+    {
+     "fill": "#F2EBDD",
+     "pts": [[-0.336, -0.05], [-0.296, -0.05], [-0.296, -0.085], [-0.336, -0.085]]
+    },
+    {
+     "fill": "#2E6E9E",
+     "pts": [[-0.288, -0.05], [-0.248, -0.05], [-0.248, -0.085], [-0.288, -0.085]]
+    },
+    {
+     "fill": "#F2EBDD",
+     "pts": [[-0.24, -0.05], [-0.2, -0.05], [-0.2, -0.085], [-0.24, -0.085]]
+    },
+    {
+     "fill": "#B5452B",
+     "pts": [[-0.192, -0.05], [-0.152, -0.05], [-0.152, -0.085], [-0.192, -0.085]]
+    },
+    {
+     "fill": "#F2EBDD",
+     "pts": [[-0.144, -0.05], [-0.104, -0.05], [-0.104, -0.085], [-0.144, -0.085]]
+    },
+    {
+     "fill": "#2E6E9E",
+     "pts": [[-0.096, -0.05], [-0.056, -0.05], [-0.056, -0.085], [-0.096, -0.085]]
+    },
+    {
+     "fill": "#F2EBDD",
+     "pts": [[-0.048, -0.05], [-0.008, -0.05], [-0.008, -0.085], [-0.048, -0.085]]
+    },
+    {
+     "fill": "#B5452B",
+     "pts": [[0.0, -0.05], [0.04, -0.05], [0.04, -0.085], [0.0, -0.085]]
+    },
+    {
+     "fill": "#F2EBDD",
+     "pts": [[0.048, -0.05], [0.088, -0.05], [0.088, -0.085], [0.048, -0.085]]
+    },
+    {
+     "fill": "#2E6E9E",
+     "pts": [[0.096, -0.05], [0.136, -0.05], [0.136, -0.085], [0.096, -0.085]]
+    },
+    {
+     "fill": "#F2EBDD",
+     "pts": [[0.144, -0.05], [0.184, -0.05], [0.184, -0.085], [0.144, -0.085]]
+    },
+    {
+     "fill": "#B5452B",
+     "pts": [[0.192, -0.05], [0.232, -0.05], [0.232, -0.085], [0.192, -0.085]]
+    },
+    {
+     "fill": "#F2EBDD",
+     "pts": [[0.24, -0.05], [0.28, -0.05], [0.28, -0.085], [0.24, -0.085]]
+    },
+    {
+     "fill": "#2E6E9E",
+     "pts": [[0.288, -0.05], [0.328, -0.05], [0.328, -0.085], [0.288, -0.085]]
+    },
+    {
+     "fill": "#F2EBDD",
+     "pts": [[0.336, -0.05], [0.376, -0.05], [0.376, -0.085], [0.336, -0.085]]
+    },
+    {
+     "fill": "#B5452B",
+     "pts": [[0.384, -0.05], [0.424, -0.05], [0.424, -0.085], [0.384, -0.085]]
+    },
+    {
+     "fill": "#F2EBDD",
+     "pts": [[0.432, -0.05], [0.472, -0.05], [0.472, -0.085], [0.432, -0.085]]
+    },
+    {
+     "fill": "#2E6E9E",
+     "pts": [[-0.12, -0.05], [0.0, -0.08], [0.12, -0.05], [0.18, -0.08], [0.18, -0.02], [0.12, -0.05]]
+    }
+   ],
+   "name": "ein Mosaik der alten Römer"
+  },
+  "ueberhang": {
+   "parts": [
+    {
+     "fill": "#5E5A55",
+     "pts": [[0, -0.12], [0.3, -0.08], [0.5, -0.02], [0.46, 0.05], [0.25, 0.07], [0, 0.12]]
+    },
+    {
+     "fill": "#8A847C",
+     "pts": [[0.035, 0.076], [0.085, 0.076], [0.06, 0.276]]
+    },
+    {
+     "fill": "#8A847C",
+     "pts": [[0.105, 0.072], [0.155, 0.072], [0.13, 0.192]]
+    },
+    {
+     "fill": "#8A847C",
+     "pts": [[0.175, 0.068], [0.225, 0.068], [0.2, 0.318]]
+    },
+    {
+     "fill": "#8A847C",
+     "pts": [[0.255, 0.063], [0.305, 0.063], [0.28, 0.213]]
+    },
+    {
+     "fill": "#8A847C",
+     "pts": [[0.325, 0.059], [0.375, 0.059], [0.35, 0.259]]
+    },
+    {
+     "fill": "#8A847C",
+     "pts": [[0.395, 0.055], [0.445, 0.055], [0.42, 0.155]]
+    }
+   ],
+   "name": "Tropfsteine"
+  },
+  "tropfstein": {
+   "parts": [
+    {
+     "fill": "#8A847C",
+     "pts": [[-0.18, 0], [-0.05, -0.8], [0.0, -0.95], [0.05, -0.8], [0.18, 0]]
+    },
+    {
+     "fill": "#A49E95",
+     "pts": [[-0.05, -0.5], [0.0, -0.9], [0.02, -0.5]]
+    }
+   ],
+   "name": "einen Tropfstein"
+  },
+  "lavastrom": {
+   "parts": [
+    {
+     "fill": "#3A2A22",
+     "line": [[0, 0], [0.2, -0.22], [0.38, -0.45], [0.55, -0.78]],
+     "w": 0.12
+    },
+    {
+     "fill": "#FF6A1A",
+     "line": [[0, 0], [0.2, -0.22], [0.38, -0.45], [0.55, -0.78]],
+     "w": 0.06,
+     "glow": true
+    },
+    {
+     "fill": "#FFD23F",
+     "line": [[0.02, -0.03], [0.2, -0.22], [0.38, -0.45], [0.53, -0.74]],
+     "w": 0.022,
+     "glow": true
+    },
+    {
+     "fill": "#FF8A2A",
+     "oval": [-0.06, -0.04, 0.06, 0.05],
+     "glow": true
+    }
+   ],
+   "emit": { "x": 0, "y": 0, "kind": "dampf", "color": "#DCEAF0" },
+   "name": "glühende Lava"
+  },
+  "tempel": {
+   "parts": [
+    {
+     "fill": "#BFC7C9",
+     "pts": [[-0.5, 0], [-0.5, -0.04], [0.5, -0.04], [0.5, 0]]
+    },
+    {
+     "fill": "#CDD5D7",
+     "pts": [[-0.46, -0.04], [-0.46, -0.08], [0.46, -0.08], [0.46, -0.04]]
+    },
+    {
+     "fill": "#6E8088",
+     "pts": [[-0.4, -0.08], [-0.4, -0.42], [0.4, -0.42], [0.4, -0.08]]
+    },
+    {
+     "fill": "#7FF7E8",
+     "pts": [[-0.07, -0.08], [-0.07, -0.27], [0, -0.32], [0.07, -0.27], [0.07, -0.08]],
+     "glow": true
+    },
+    {
+     "fill": "#DDE6E8",
+     "pts": [[-0.408, -0.08], [-0.408, -0.4], [-0.352, -0.4], [-0.352, -0.08]]
+    },
+    {
+     "fill": "#C2CCCF",
+     "line": [[-0.38, -0.1], [-0.38, -0.38]],
+     "w": 0.008
+    },
+    {
+     "fill": "#E2B84A",
+     "pts": [[-0.42, -0.4], [-0.34, -0.4], [-0.34, -0.42], [-0.42, -0.42]]
+    },
+    {
+     "fill": "#DDE6E8",
+     "pts": [[-0.278, -0.08], [-0.278, -0.4], [-0.222, -0.4], [-0.222, -0.08]]
+    },
+    {
+     "fill": "#C2CCCF",
+     "line": [[-0.25, -0.1], [-0.25, -0.38]],
+     "w": 0.008
+    },
+    {
+     "fill": "#E2B84A",
+     "pts": [[-0.29, -0.4], [-0.21, -0.4], [-0.21, -0.42], [-0.29, -0.42]]
+    },
+    {
+     "fill": "#DDE6E8",
+     "pts": [[-0.148, -0.08], [-0.148, -0.4], [-0.092, -0.4], [-0.092, -0.08]]
+    },
+    {
+     "fill": "#C2CCCF",
+     "line": [[-0.12, -0.1], [-0.12, -0.38]],
+     "w": 0.008
+    },
+    {
+     "fill": "#E2B84A",
+     "pts": [[-0.16, -0.4], [-0.08, -0.4], [-0.08, -0.42], [-0.16, -0.42]]
+    },
+    {
+     "fill": "#DDE6E8",
+     "pts": [[0.092, -0.08], [0.092, -0.4], [0.148, -0.4], [0.148, -0.08]]
+    },
+    {
+     "fill": "#C2CCCF",
+     "line": [[0.12, -0.1], [0.12, -0.38]],
+     "w": 0.008
+    },
+    {
+     "fill": "#E2B84A",
+     "pts": [[0.08, -0.4], [0.16, -0.4], [0.16, -0.42], [0.08, -0.42]]
+    },
+    {
+     "fill": "#DDE6E8",
+     "pts": [[0.222, -0.08], [0.222, -0.4], [0.278, -0.4], [0.278, -0.08]]
+    },
+    {
+     "fill": "#C2CCCF",
+     "line": [[0.25, -0.1], [0.25, -0.38]],
+     "w": 0.008
+    },
+    {
+     "fill": "#E2B84A",
+     "pts": [[0.21, -0.4], [0.29, -0.4], [0.29, -0.42], [0.21, -0.42]]
+    },
+    {
+     "fill": "#DDE6E8",
+     "pts": [[0.352, -0.08], [0.352, -0.4], [0.408, -0.4], [0.408, -0.08]]
+    },
+    {
+     "fill": "#C2CCCF",
+     "line": [[0.38, -0.1], [0.38, -0.38]],
+     "w": 0.008
+    },
+    {
+     "fill": "#E2B84A",
+     "pts": [[0.34, -0.4], [0.42, -0.4], [0.42, -0.42], [0.34, -0.42]]
+    },
+    {
+     "fill": "#C9D3D6",
+     "pts": [[-0.44, -0.42], [-0.44, -0.47], [0.44, -0.47], [0.44, -0.42]]
+    },
+    {
+     "fill": "#E2B84A",
+     "pts": [[-0.47, -0.47], [0, -0.62], [0.47, -0.47]]
+    },
+    {
+     "fill": "#FFF3B0",
+     "line": [[0, -0.49], [0, -0.59]],
+     "w": 0.012,
+     "glow": true
+    },
+    {
+     "fill": "#FFF3B0",
+     "line": [[-0.04, -0.57], [-0.04, -0.53], [0.04, -0.53], [0.04, -0.57]],
+     "w": 0.01,
+     "glow": true
+    },
+    {
+     "fill": "#4E8F3A",
+     "oval": [-0.33, -0.47, -0.27, -0.43]
+    },
+    {
+     "fill": "#4E8F3A",
+     "oval": [0.17, -0.46, 0.23, -0.42]
+    },
+    {
+     "fill": "#4E8F3A",
+     "oval": [0.39, -0.08, 0.45, -0.04]
+    },
+    {
+     "fill": "#4E8F3A",
+     "oval": [-0.47, -0.08, -0.41, -0.04]
+    },
+    {
+     "fill": "#5FA346",
+     "pts": [[-0.485, -0.0], [-0.485, -0.015], [-0.484, -0.03], [-0.482, -0.045], [-0.48, -0.06], [-0.477, -0.075], [-0.474, -0.09], [-0.47, -0.105], [-0.465, -0.12], [-0.462, -0.12], [-0.463, -0.105], [-0.464, -0.09], [-0.464, -0.075], [-0.463, -0.06], [-0.462, -0.045], [-0.46, -0.03], [-0.458, -0.015], [-0.455, -0.0]]
+    },
+    {
+     "fill": "#5FA346",
+     "pts": [[-0.215, -0.0], [-0.215, -0.015], [-0.214, -0.03], [-0.212, -0.045], [-0.21, -0.06], [-0.207, -0.075], [-0.204, -0.09], [-0.2, -0.105], [-0.195, -0.12], [-0.192, -0.12], [-0.193, -0.105], [-0.194, -0.09], [-0.194, -0.075], [-0.193, -0.06], [-0.192, -0.045], [-0.19, -0.03], [-0.188, -0.015], [-0.185, -0.0]]
+    },
+    {
+     "fill": "#5FA346",
+     "pts": [[0.285, -0.0], [0.285, -0.015], [0.286, -0.03], [0.288, -0.045], [0.29, -0.06], [0.293, -0.075], [0.296, -0.09], [0.3, -0.105], [0.305, -0.12], [0.308, -0.12], [0.307, -0.105], [0.306, -0.09], [0.306, -0.075], [0.307, -0.06], [0.308, -0.045], [0.31, -0.03], [0.312, -0.015], [0.315, -0.0]]
+    },
+    {
+     "fill": "#5FA346",
+     "pts": [[0.465, -0.0], [0.465, -0.015], [0.466, -0.03], [0.468, -0.045], [0.47, -0.06], [0.473, -0.075], [0.476, -0.09], [0.48, -0.105], [0.485, -0.12], [0.488, -0.12], [0.487, -0.105], [0.486, -0.09], [0.486, -0.075], [0.487, -0.06], [0.488, -0.045], [0.49, -0.03], [0.492, -0.015], [0.495, -0.0]]
+    }
+   ],
+   "name": "einen goldenen Tempel"
+  },
+  "kristall": {
+   "parts": [
+    {
+     "fill": "#59D9C8",
+     "pts": [[-0.3, 0], [-0.38, -0.45], [-0.28, -0.6], [-0.18, -0.4], [-0.15, 0]],
+     "glow": true
+    },
+    {
+     "fill": "#B98CFF",
+     "pts": [[-0.12, 0], [-0.12, -0.8], [0.0, -1.0], [0.12, -0.8], [0.12, 0]],
+     "glow": true
+    },
+    {
+     "fill": "#E6FFFB",
+     "pts": [[-0.04, -0.1], [-0.04, -0.75], [0.02, -0.85], [0.02, -0.1]],
+     "glow": true
+    },
+    {
+     "fill": "#7FF7E8",
+     "pts": [[0.14, 0], [0.2, -0.5], [0.3, -0.62], [0.38, -0.45], [0.32, 0]],
+     "glow": true
+    },
+    {
+     "fill": "#3A4A52",
+     "pts": [[-0.42, 0], [-0.3, -0.08], [0.3, -0.1], [0.45, 0]]
+    }
+   ],
+   "name": "leuchtende Kristalle"
+  },
+  "dreizack": {
+   "parts": [
+    {
+     "fill": "#C9A23A",
+     "line": [[0.0, 0.0], [0.166, -0.783]],
+     "w": 0.035
+    },
+    {
+     "fill": "#E2B84A",
+     "line": [[0.006, -0.796], [0.319, -0.73]],
+     "w": 0.035
+    },
+    {
+     "fill": "#E2B84A",
+     "line": [[0.006, -0.796], [0.051, -1.011]],
+     "w": 0.03
+    },
+    {
+     "fill": "#E2B84A",
+     "line": [[0.319, -0.73], [0.364, -0.945]],
+     "w": 0.03
+    },
+    {
+     "fill": "#E2B84A",
+     "line": [[0.162, -0.763], [0.218, -1.027]],
+     "w": 0.035
+    },
+    {
+     "fill": "#FFF3B0",
+     "pts": [[0.018, -0.998], [0.064, -1.07], [0.077, -0.986]]
+    },
+    {
+     "fill": "#FFF3B0",
+     "pts": [[0.331, -0.932], [0.377, -1.004], [0.39, -0.919]]
+    },
+    {
+     "fill": "#FFF3B0",
+     "pts": [[0.18, -1.015], [0.233, -1.096], [0.248, -1.0]]
+    }
+   ],
+   "name": "den Dreizack von Poseidon"
   }
  },
  "cruise": {
@@ -2480,14 +4281,17 @@
    { "shape": "delfin", "size": 3, "n": 3, "spread": 3 },
    { "shape": "hai", "size": 4.5 },
    { "shape": "fisch", "size": 0.7, "n": 8, "spread": 2 },
-   { "shape": "schildkroete", "size": 2.8 }
+   { "shape": "schildkroete", "size": 2.8 },
+   { "shape": "manta", "size": 5 }
   ],
   "mittel": [
    { "shape": "wal", "size": 16 },
    { "shape": "fisch_blau", "size": 0.7, "n": 8, "spread": 2 },
    { "shape": "qualle", "size": 1.4 },
    { "shape": "hai", "size": 5 },
-   { "shape": "kalmar", "size": 8 }
+   { "shape": "kalmar", "size": 8 },
+   { "shape": "orca", "size": 7, "n": 2, "spread": 6 },
+   { "shape": "blauwal", "size": 26 }
   ],
   "tief": [
    { "shape": "anglerfisch", "size": 2.2 },

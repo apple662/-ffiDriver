@@ -7096,7 +7096,7 @@ DEPTH_COLORS = ((0, "#5AB8D6"), (30, "#2E86B0"), (150, "#1B5584"), (500, "#0E2D5
 SKY = ("#7CC4EE", "#D6EEF9")
 DIVER_SUIT, DIVER_TANK = "#1F2A36", "#F2B233"
 SUB_YELLOW, SUB_DARK, SUB_GLASS = "#F7C325", "#D9930A", "#9FD8F2"
-BIG_ANIMALS = {"wal", "pottwal", "hai", "hammerhai", "delfin", "kalmar", "schildkroete", "narwal", "anglerfisch"}
+BIG_ANIMALS = {"wal", "pottwal", "hai", "hammerhai", "delfin", "kalmar", "schildkroete", "narwal", "anglerfisch", "manta", "orca", "blauwal", "walhai"}
 
 
 def ellipse_pts(x1, y1, x2, y2, n=16):
@@ -7846,7 +7846,7 @@ class SubmarineScreen(Screen):
                     r = (0.4 + 2.2 * age) * U * it["size"] / 10
                     px = ex + math.sin(tt * 1.3 + i) * age * 1.5 * U + age * 2 * U
                     py = ey - age * it["size"] * 1.2 * U
-                    c.create_oval(px - r, py - r, px + r, py + r, fill=mix("#2A2522", bg, 0.15 + 0.7 * age), outline="")
+                    c.create_oval(px - r, py - r, px + r, py + r, fill=mix(e.get("color", "#2A2522"), bg, 0.15 + 0.7 * age), outline="")
                 c.create_oval(ex - 0.6 * U, ey - 0.4 * U, ex + 0.6 * U, ey + 0.2 * U, fill="#E2752E", outline="")
         span = W * 1.4
         for j, sw in enumerate(place["swim"]):

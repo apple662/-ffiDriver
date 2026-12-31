@@ -534,9 +534,20 @@ Ziele stehen in `data/space.json`.
 ## U-Boot
 
 Mit dem gelben Forschungs-U-Boot „U-Berlin“ geht es vom U-Boot-Hafen in Kiel
-zu zwölf Zielen unter Wasser: Ostsee-Wrack, Helgoland, Nordpol (unter dem Eis),
-Kelpwald, Korallenriff, Galápagos, Antarktis, Pottwale, Tiefsee, Schwarze
-Raucher, Titanic und Marianengraben.
+zu 23 Zielen unter Wasser:
+
+- **Nah dran:** Ostsee-Wrack, Helgoland, Fjord (Orcas jagen Heringe), Nordpol
+  (unter dem Eis), Belugas in Kanada
+- **Warm und bunt:** versunkene Römerstadt Baiae (Säulen, Amphoren, Kraken,
+  Seepferdchen), Rotes Meer (Rotfeuerfisch), Kelpwald, Korallenriff,
+  Malediven (Walhai und Mantarochen), Galápagos, Hawaii (glühende Lava fließt
+  ins Meer), Sargassosee (hier werden die Aale geboren – auch die aus der
+  Spree), Sardine Run (riesiger Fischschwarm, Basstölpel stürzen ins Wasser)
+- **Riesen und Abenteuer:** Blauwale (fast so lang wie das ganze Bild),
+  Antarktis, Great Blue Hole (Tropfsteine unter Wasser), **Atlantis** (die
+  sagenhafte versunkene Insel mit goldenem Tempel und leuchtenden Kristallen –
+  eine Legende!)
+- **Tiefsee:** Pottwale, Tiefsee, Schwarze Raucher, Titanic und Marianengraben
 
 - **Im Hafen:** Mit `Ö` klettert die Mannschaft über den Steg in den Turm.
   `▼` taucht ab: „Luken dicht! Fluten!“ – die Tanks füllen sich, es blubbert,

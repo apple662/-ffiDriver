@@ -6499,7 +6499,7 @@ const DEPTH_COLORS = [[0, "#5AB8D6"], [30, "#2E86B0"], [150, "#1B5584"], [500, "
 const SEA_SKY = ["#7CC4EE", "#D6EEF9"];
 const DIVER_SUIT = "#1F2A36", DIVER_TANK = "#F2B233";
 const SUB_YELLOW = "#F7C325", SUB_DARK = "#D9930A", SUB_GLASS = "#9FD8F2";
-const BIG_ANIMALS = new Set(["wal", "pottwal", "hai", "hammerhai", "delfin", "kalmar", "schildkroete", "narwal", "anglerfisch"]);
+const BIG_ANIMALS = new Set(["wal", "pottwal", "hai", "hammerhai", "delfin", "kalmar", "schildkroete", "narwal", "anglerfisch", "manta", "orca", "blauwal", "walhai"]);
 const SUB_HULL = [[0.5, 0.0], [0.48, -0.06], [0.42, -0.1], [0.3, -0.115], [-0.2, -0.115], [-0.36, -0.08], [-0.46, -0.03],
   [-0.46, 0.03], [-0.36, 0.08], [-0.2, 0.115], [0.3, 0.115], [0.42, 0.1], [0.48, 0.06]];
 const SUB_TOWER = [[0.02, -0.11], [0.05, -0.23], [0.22, -0.23], [0.25, -0.11]];
@@ -7145,7 +7145,7 @@ class SubmarineScreen extends Screen {
         for (let i = 0; i < 18; i++) {
           const age = (tt * 0.3 + rnd(i, 851)) % 1, r = (0.4 + 2.2 * age) * U * it.size / 10;
           const px = ex + Math.sin(tt * 1.3 + i) * age * 1.5 * U + age * 2 * U, py = ey - age * it.size * 1.2 * U;
-          c.oval(px - r, py - r, px + r, py + r, { fill: mix("#2A2522", bg, 0.15 + 0.7 * age) });
+          c.oval(px - r, py - r, px + r, py + r, { fill: mix(e.color || "#2A2522", bg, 0.15 + 0.7 * age) });
         }
         c.oval(ex - 0.6 * U, ey - 0.4 * U, ex + 0.6 * U, ey + 0.2 * U, { fill: "#E2752E" });
       }
