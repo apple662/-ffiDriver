@@ -3364,7 +3364,7 @@ function holiday(today) {
 /** Wetter und Feuerwerk für eine Fahrt auslosen: [Wetter, Feuerwerk ja/nein]. */
 function rollWeather(today) {
   let weather = WEATHERS[rollSea(weatherWeights(today.getMonth() + 1))];
-  const fireworks = holiday(today) === "silvester" && Math.random() < 0.6;
+  const fireworks = holiday(today) === "silvester";   // an Silvester bei jeder Fahrt
   if (fireworks && (weather === "regen" || weather === "gewitter")) weather = "klar";   // Feuerwerk nur bei trockenem Wetter
   return [weather, fireworks];
 }

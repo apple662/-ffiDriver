@@ -262,7 +262,7 @@ Auch beim **Flugzeug** gibt es Wetter (siehe dort).
 **Vom 20. bis 27. Dezember** fliegt ab und zu der **Weihnachtsmann** mit
 seinem Rentierschlitten (Rudolph mit roter Nase vorneweg) über den Himmel,
 und beim Einsteigen heißt es „Frohe Weihnachten!“. **Vom 30. Dezember bis
-1. Januar** gibt es bei vielen Fahrten einen Abendhimmel mit Sternen und
+1. Januar** gibt es bei jeder Fahrt einen Abendhimmel mit Sternen und
 **Feuerwerk**: Raketen steigen auf und zerplatzen in bunte Sterne. Dazu
 heißt es „Guten Rutsch!“ bzw. „Frohes neues Jahr!“.
 

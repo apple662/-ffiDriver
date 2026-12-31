@@ -3602,7 +3602,7 @@ def holiday(today):
 def roll_weather(today, rng=random):
     """Wetter und Feuerwerk für eine Fahrt auslosen: (Wetter, Feuerwerk ja/nein)."""
     weather = rng.choices(WEATHERS, weights=weather_weights(today.month))[0]
-    fireworks = holiday(today) == "silvester" and rng.random() < 0.6
+    fireworks = holiday(today) == "silvester"           # an Silvester bei jeder Fahrt
     if fireworks and weather in ("regen", "gewitter"):
         weather = "klar"                                # Silvester-Feuerwerk nur bei trockenem Wetter
     return weather, fireworks
