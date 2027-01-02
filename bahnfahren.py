@@ -605,7 +605,7 @@ class NetworkMap:
             pts = [coords[k] for k in line["directions"][0] if k in coords]
             if len(pts) >= 2:
                 self.lines.append((line["name"], line["color"], pts))
-        self.planned = {line["name"] for line in data["lines"][kind] if line.get("planned")}
+        self.planned = {line["name"] for line in data["lines"][kind] if not_running(line)}
         # Ringbahn als Orientierung („innerhalb/außerhalb des Rings“)
         self.ring = []
         if kind != "sbahn":
@@ -1163,12 +1163,20 @@ def header(app, c, w, color, back):
     return hh, bx + bw
 
 
-def draw_planned_tag(c, app, x2, y1):
-    """Schildchen „geplant“ (rechts oben an ``x2``/``y1``) für Linien, die es noch nicht gibt (z. B. U11)."""
+def draw_planned_tag(c, app, x2, y1, historic=False):
+    """Schildchen „geplant“ (rechts oben an ``x2``/``y1``) für Linien, die es noch nicht gibt (z. B. U11),
+    bzw. „ehemalig“ für Linien, die nicht mehr fahren (z. B. S45, S6)."""
     s, f = app.s, app.font(13, "bold")
-    tw = f.measure("GEPLANT") + 20 * s
-    round_rect(c, x2 - tw, y1, x2, y1 + 24 * s, 12 * s, fill="#FFF1C9", outline="#C98A0B", width=max(1, 2 * s))
-    c.create_text(x2 - tw / 2, y1 + 12 * s, text="GEPLANT", font=f, fill="#8A5A00")
+    text, fill, edge, ink = (("EHEMALIG", "#E6E9EF", "#6A7687", "#3E4A5C") if historic
+                             else ("GEPLANT", "#FFF1C9", "#C98A0B", "#8A5A00"))
+    tw = f.measure(text) + 20 * s
+    round_rect(c, x2 - tw, y1, x2, y1 + 24 * s, 12 * s, fill=fill, outline=edge, width=max(1, 2 * s))
+    c.create_text(x2 - tw / 2, y1 + 12 * s, text=text, font=f, fill=ink)
+
+
+def not_running(line):
+    """Fährt die Linie (noch) nicht – geplant wie die U11 oder ehemalig wie die S45?"""
+    return bool(line.get("planned") or line.get("historic"))
 
 
 class LinesScreen(Screen):
@@ -1243,8 +1251,8 @@ class LinesScreen(Screen):
             tx = x1 + 22 * s + bw + 22 * s
             tw = x2 - tx - 18 * s
             self.card_text(c, i, line, tx, tw, y1, name_font, small_font)
-            if line.get("planned"):
-                draw_planned_tag(c, app, x2 - 18 * s, y1 + 53 * s)
+            if not_running(line):
+                draw_planned_tag(c, app, x2 - 18 * s, y1 + 53 * s, line.get("historic", False))
             self.cards.append((i, x1, max(y1, top), x2, y2))
             if y2 > top:
                 app.hit(x1, max(y1, top), x2, y2, lambda i=i: self.open(i))
@@ -1471,8 +1479,12 @@ class RideScreen(Screen):
         self.pos = 0.0          # animierte Position des Fahrzeugs
         self.scroll = None
         self.backwards = False  # Fahrzeug schaut nach links, wenn man zurückfährt
-        self.message = (("Einsteigen, bitte! Diese Linie ist erst geplant." if self.line.get("planned")
-                         else "Einsteigen, bitte!"), time.monotonic() + (3.0 if self.line.get("planned") else 2.0))
+        if self.line.get("historic"):
+            self.message = (f"Zeitreise! Die {self.line['name']} fuhr {self.line.get('years', 'früher')}.",
+                            time.monotonic() + 4.0)
+        else:
+            self.message = (("Einsteigen, bitte! Diese Linie ist erst geplant." if self.line.get("planned")
+                             else "Einsteigen, bitte!"), time.monotonic() + (3.0 if self.line.get("planned") else 2.0))
         self.line_index = line_index
         self.last_wheel = 0.0
         self.v = 0.0            # Tempo in der Cockpit-Ansicht (Stationen pro Sekunde)
@@ -1486,7 +1498,7 @@ class RideScreen(Screen):
         self.weather, self.fireworks = roll_weather(app.today)   # Wetter im Cockpit, je Fahrt neu
         greet = {"weihnachten": "Frohe Weihnachten!",
                  "silvester": "Frohes neues Jahr!" if app.today.month == 1 else "Guten Rutsch!"}.get(holiday(app.today))
-        if greet and not self.line.get("planned"):
+        if greet and not not_running(self.line):
             self.message = ("Einsteigen, bitte! " + greet, time.monotonic() + 3.0)
         rng = random.Random(self.line["name"])
         self.riders = [{"look": random_look(rng), "slot": i} for i in rng.sample(range(len(SLOTS)), 3)]
@@ -1637,6 +1649,8 @@ class RideScreen(Screen):
         dest = "Ringfahrt ↻" if stops[0] == stops[-1] else "nach " + st[stops[-1]]
         if line.get("planned"):
             dest += "  (geplant)"
+        elif line.get("historic"):
+            dest += "  (ehemalig)"
         tf = app.font(28, "bold")
         c.create_text(bx + bw + 30 * s, hh / 2, text=fit_text(tf, dest, w - (bx + bw + 60 * s)), anchor="w",
                       font=tf, fill=text_color_for(color))
@@ -9352,8 +9366,8 @@ class Router:
         keys = set()
         for kind in kinds:
             for li, line in enumerate(data["lines"].get(kind, [])):
-                if NIGHT_LINE.match(line["name"]) or line.get("planned"):
-                    continue                    # Nachtbusse fahren nur nachts, geplante Linien (U11) noch gar nicht
+                if NIGHT_LINE.match(line["name"]) or not_running(line):
+                    continue                    # Nachtbusse fahren nur nachts, U11 noch nicht, S45 und S6 nicht mehr
                 for d, stops in enumerate(line["directions"]):
                     keys.update(stops)
                     for i, key in enumerate(stops[:-1]):

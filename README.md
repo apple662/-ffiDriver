@@ -909,6 +909,20 @@ eintragen. **Neue Linien**, die im Fahrplan noch fehlen, kann man in
 `data/extra_lines.json` von Hand eintragen. Dort steht noch die **S15**. Sie
 ist inzwischen im Fahrplan, deshalb wird der Eintrag nicht mehr gebraucht.
 
+Dort stehen auch zwei **ehemalige S-Bahn-Linien**, die es heute nicht mehr gibt
+– eine kleine Zeitreise. In der Linienliste tragen sie das Schild „EHEMALIG“,
+für „Fahrt nach …“ und beim Umsteigen werden sie nicht verwendet:
+
+- **S45** Flughafen BER – Schöneweide – Neukölln – Südkreuz, eingestellt am
+  14. Dezember 2025 (ersetzt durch S47, S85 und den FEX).
+- **S6** Westkreuz – Stadtbahn – Ostkreuz – Schöneweide – Königs Wusterhausen,
+  1991 bis 2002 (ersetzt durch S46 und S8). Die Farbe ist frei gewählt.
+
+Die Bahnhöfe tragen ihre heutigen Namen (Johannisthal hieß früher
+Betriebsbahnhof Schöneweide). Die Fahrzeiten kommen von heutigen Linien mit
+demselben Abschnitt. Nach Änderungen an `data/extra_lines.json` übernimmt
+`python3 tools/build_data.py --nur-extras` die Linien ohne neuen Download.
+
 Ebenfalls dort steht die **U11**, die es noch gar nicht gibt. Sie ist eine
 geplante, aber nicht gebaute U-Bahn-Linie: vom **Hauptbahnhof** über
 Naturkundemuseum, Nordbahnhof, Rosenthaler Platz, Rosa-Luxemburg-Platz und

@@ -8,7 +8,13 @@
   "U11 (geplant, noch nicht gebaut): Hauptbahnhof – Torstraße – Mollstraße – Landsberger Allee – Marzahn – Glambecker Ring,",
   "Trasse nach dem Flächennutzungsplan (ca. 15,8 km, 21 Bahnhöfe). Neue Bahnhöfe stehen mit Koordinaten da ({\"name\", \"coords\"}),",
   "Fahrzeiten werden aus der Entfernung geschätzt. \"planned\": true – im Spiel als „geplant“ markiert und nicht für „Fahrt nach …“ verwendet.",
-  "Linienfarbe der U11: Türkis (offiziell gibt es noch keine)."
+  "Linienfarbe der U11: Türkis (offiziell gibt es noch keine).",
+  "Ehemalige Linien (\"historic\": true, im Spiel als „ehemalig“ markiert, nicht für „Fahrt nach …“ verwendet):",
+  "S45: Flughafen BER – Schöneweide – Neukölln – Südkreuz, eingestellt am 14. Dezember 2025 (ersetzt durch S47, S85 und FEX).",
+  "S6: 1991–2002, Westkreuz – Stadtbahn – Ostkreuz – Schöneweide – Königs Wusterhausen (ersetzt durch S46 und S8).",
+  "Bahnhöfe mit heutigen Namen (z. B. Johannisthal statt Betriebsbahnhof Schöneweide, Schönefeld statt Flughafen Terminal 5).",
+  "Fahrzeiten: von anderen Linien mit demselben Abschnitt übernommen, sonst aus der Entfernung geschätzt.",
+  "Linienfarbe der S6 frei gewählt (Olivgrün)."
  ],
  "lines": [
   {
@@ -132,6 +138,63 @@
       13.574
      ]
     }
+   ]
+  },
+  {
+   "name": "S45",
+   "product": "sbahn",
+   "color": "#CD9C53",
+   "historic": true,
+   "years": "bis 2025",
+   "stops": [
+    "Flughafen BER",
+    "S Waßmannsdorf",
+    "S Schönefeld (bei Berlin)",
+    "S Grünbergallee",
+    "S Altglienicke",
+    "S Adlershof",
+    "S Johannisthal",
+    "S Schöneweide",
+    "S Baumschulenweg",
+    "S Köllnische Heide",
+    "S+U Neukölln",
+    "S+U Hermannstr.",
+    "S+U Tempelhof",
+    "S Südkreuz"
+   ]
+  },
+  {
+   "name": "S6",
+   "product": "sbahn",
+   "color": "#5E8C31",
+   "historic": true,
+   "years": "1991–2002",
+   "stops": [
+    "S Westkreuz",
+    "S Charlottenburg",
+    "S Savignyplatz",
+    "S+U Zoologischer Garten",
+    "S Tiergarten",
+    "S Bellevue",
+    "S+U Berlin Hauptbahnhof",
+    "S+U Friedrichstr.",
+    "S Hackescher Markt",
+    "S+U Alexanderplatz",
+    "S+U Jannowitzbrücke",
+    "S Ostbahnhof",
+    "S+U Warschauer Str.",
+    "S Ostkreuz",
+    "S Treptower Park",
+    "S Plänterwald",
+    "S Baumschulenweg",
+    "S Schöneweide",
+    "S Johannisthal",
+    "S Adlershof",
+    "S Grünau",
+    "S Eichwalde",
+    "S Zeuthen",
+    "S Wildau",
+    "S Königs Wusterhausen"
    ]
   }
  ]

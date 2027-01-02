@@ -635,7 +635,7 @@ class NetworkMap {
       const pts = line.directions[0].filter(k => coords[k]).map(k => coords[k]);
       if (pts.length >= 2) this.lines.push([line.name, line.color, pts]);
     }
-    this.planned = new Set(data.lines[kind].filter(l => l.planned).map(l => l.name));
+    this.planned = new Set(data.lines[kind].filter(notRunning).map(l => l.name));
     // Ringbahn als Orientierung („innerhalb/außerhalb des Rings“)
     this.ring = [];
     if (kind !== "sbahn") {
@@ -1132,12 +1132,16 @@ HomeScreen.ROUTE = MODES.length + 2;  // … und von „Fahrt nach …“ dazwis
 HomeScreen.HOMEWARD = MODES.length + 3;  // … und von „Nach Hause von …“ daneben
 
 /** Schildchen „geplant“ (rechts oben an x2/y1) für Linien, die es noch nicht gibt (z. B. U11). */
-function drawPlannedTag(c, app, x2, y1) {
+function drawPlannedTag(c, app, x2, y1, historic = false) {
   const s = app.s, f = app.font(13, "bold");
-  const tw = f.measure("GEPLANT") + 20 * s;
-  c.roundRect(x2 - tw, y1, x2, y1 + 24 * s, 12 * s, { fill: "#FFF1C9", outline: "#C98A0B", width: Math.max(1, 2 * s) });
-  c.text(x2 - tw / 2, y1 + 12 * s, "GEPLANT", f, "#8A5A00");
+  const [text, fill, edge, ink] = historic ? ["EHEMALIG", "#E6E9EF", "#6A7687", "#3E4A5C"] : ["GEPLANT", "#FFF1C9", "#C98A0B", "#8A5A00"];
+  const tw = f.measure(text) + 20 * s;
+  c.roundRect(x2 - tw, y1, x2, y1 + 24 * s, 12 * s, { fill, outline: edge, width: Math.max(1, 2 * s) });
+  c.text(x2 - tw / 2, y1 + 12 * s, text, f, ink);
 }
+
+/** Fährt die Linie (noch) nicht – geplant wie die U11 oder ehemalig wie die S45? */
+function notRunning(line) { return !!(line.planned || line.historic); }
 
 class LinesScreen extends Screen {
   /** selected: Nummer der Linie in data.lines[kind]. Beim Bus in Brandenburg zeigt die Liste nur die Linien
@@ -1202,7 +1206,7 @@ class LinesScreen extends Screen {
       const tx = x1 + 22 * s + bw + 22 * s;
       const tw = x2 - tx - 18 * s;
       this.cardText(c, i, line, tx, tw, y1, nameFont, smallFont);
-      if (line.planned) drawPlannedTag(c, app, x2 - 18 * s, y1 + 53 * s);
+      if (notRunning(line)) drawPlannedTag(c, app, x2 - 18 * s, y1 + 53 * s, !!line.historic);
       this.cards.push([i, x1, Math.max(y1, top), x2, y2]);
       if (y2 > top) app.hit(x1, Math.max(y1, top), x2, y2, () => this.open(i));
     });
@@ -1407,7 +1411,9 @@ class RideScreen extends Screen {
     this.pos = 0;            // animierte Position des Fahrzeugs
     this.scroll = null;
     this.backwards = false;  // Fahrzeug schaut nach links, wenn man zurückfährt
-    this.message = this.line.planned ? ["Einsteigen, bitte! Diese Linie ist erst geplant.", now() + 3] : ["Einsteigen, bitte!", now() + 2];
+    this.message = this.line.historic
+      ? [`Zeitreise! Die ${this.line.name} fuhr ${this.line.years || "früher"}.`, now() + 4]
+      : this.line.planned ? ["Einsteigen, bitte! Diese Linie ist erst geplant.", now() + 3] : ["Einsteigen, bitte!", now() + 2];
     this.lastWheel = 0;
     this.dragAcc = 0;
     this.v = 0;              // Tempo in der Cockpit-Ansicht (Stationen pro Sekunde)
@@ -1420,7 +1426,7 @@ class RideScreen extends Screen {
     this.doorCount = 0;
     [this.weather, this.fireworks] = rollWeather(app.today);   // Wetter im Cockpit, je Fahrt neu
     const greet = { weihnachten: "Frohe Weihnachten!", silvester: app.today.getMonth() === 0 ? "Frohes neues Jahr!" : "Guten Rutsch!" }[holiday(app.today)];
-    if (greet && !this.line.planned) this.message = ["Einsteigen, bitte! " + greet, now() + 3];
+    if (greet && !notRunning(this.line)) this.message = ["Einsteigen, bitte! " + greet, now() + 3];
     const rng = seededRandom(this.line.name);
     this.riders = rng.shuffle(SLOTS.map((_, i) => i)).slice(0, 3).map(slot => ({ look: randomLook(rng), slot }));
   }
@@ -1759,6 +1765,7 @@ class RideScreen extends Screen {
     const bw = drawBadge(c, bx, hh / 2, line.name, color, kind, 64 * s, badgeFont, 5 * s);
     let dest = this.ring ? "Ringfahrt ↻" : "nach " + st[stops[stops.length - 1]];
     if (line.planned) dest += "  (geplant)";
+    else if (line.historic) dest += "  (ehemalig)";
     const tf = app.font(28, "bold");
     c.text(bx + bw + 30 * s, hh / 2, fitText(tf, dest, w - (bx + bw + 60 * s)), tf, textColorFor(color), "w");
 
@@ -8514,7 +8521,7 @@ class Router {
     const keys = new Set();
     for (const kind of kinds) {
       (data.lines[kind] || []).forEach((line, li) => {
-        if (NIGHT_LINE.test(line.name) || line.planned) return;   // Nachtbusse fahren nur nachts, geplante Linien (U11) noch gar nicht
+        if (NIGHT_LINE.test(line.name) || notRunning(line)) return;   // Nachtbusse fahren nur nachts, U11 noch nicht, S45 und S6 nicht mehr
         line.directions.forEach((stops, d) => {
           stops.forEach((key, i) => {
             keys.add(key);

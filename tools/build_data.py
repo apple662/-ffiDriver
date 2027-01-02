@@ -572,12 +572,13 @@ def ice_name(name):
     return name.replace("Bad Bf", "Badischer Bahnhof")
 
 
-def add_extra_lines(result, stations, coords):
+def add_extra_lines(result, stations, coords, only=None):
     """Linien aus data/extra_lines.json, die im VBB-Datensatz (noch) fehlen. Gibt ihre Namen zurück.
 
     Eine Station ist entweder der Name einer vorhandenen Haltestelle oder – für noch nicht gebaute
     Bahnhöfe – {"name": …, "coords": [lat, lon]}. Linien mit "planned": true sind nur geplant
-    (z. B. die U11); ihre Fahrzeiten werden aus der Entfernung geschätzt."""
+    (z. B. die U11); ihre Fahrzeiten werden aus der Entfernung geschätzt. Linien mit "historic": true fahren
+    nicht mehr (z. B. S45, S6); ihre Fahrzeiten kommen später aus anderen Linien (``copy_pair_times``)."""
     if not EXTRA_FILE.exists():
         return []
     by_name = {}
@@ -586,6 +587,8 @@ def add_extra_lines(result, stations, coords):
     added = []
     for line in json.loads(EXTRA_FILE.read_text(encoding="utf-8"))["lines"]:
         product = line["product"]
+        if only is not None and line["name"] not in only:
+            continue
         if any(l["name"] == line["name"] for l in result[product]):
             print(f"  {line['name']} ist jetzt im VBB-Datensatz – Eintrag in {EXTRA_FILE.name} wird ignoriert",
                   file=sys.stderr)
@@ -603,14 +606,51 @@ def add_extra_lines(result, stations, coords):
                 raise SystemExit(f"{line['name']}: Station unbekannt: {stop!r} (Schreibweise wie in berlin_lines.json?)")
         entry = {"name": line["name"], "color": line.get("color", DEFAULT_COLORS[product]),
                  "directions": [stops, stops[::-1]]}
-        if line.get("planned"):
-            entry["planned"] = True
+        if line.get("planned") or line.get("historic"):
+            entry["planned" if line.get("planned") else "historic"] = True
+            if line.get("years"):
+                entry["years"] = line["years"]
             mins = [planned_minutes(coords[a], coords[b], line.get("kmh", 32)) for a, b in zip(stops, stops[1:])]
             entry["times"] = [mins, mins[::-1]]
         result[product].append(entry)
         added.append(line["name"])
         print(f"  {line['name']} von Hand ergänzt aus {EXTRA_FILE.name}", file=sys.stderr)
     return added
+
+
+def copy_pair_times(data):
+    """Ehemalige Linien: Fahrzeit je Abschnitt von einer heutigen Linie, die dieselben zwei Bahnhöfe verbindet."""
+    known = {}
+    for lines in data["lines"].values():
+        for line in lines:
+            if line.get("historic") or line.get("planned") or "times" not in line:
+                continue
+            for stops, mins in zip(line["directions"], line["times"]):
+                for a, b, m in zip(stops, stops[1:], mins):
+                    if m:
+                        known.setdefault((a, b), m)
+    for lines in data["lines"].values():
+        for line in lines:
+            if line.get("historic"):
+                line["times"] = [[known.get((a, b), known.get((b, a), m)) for a, b, m in zip(stops, stops[1:], mins)]
+                                 for stops, mins in zip(line["directions"], line["times"])]
+
+
+def extras_only(path):
+    """Nur data/extra_lines.json neu in eine vorhandene berlin_lines.json übernehmen (ohne Download)."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    extras = json.loads(EXTRA_FILE.read_text(encoding="utf-8"))["lines"]
+    historic = {(l["product"], l["name"]) for l in extras if l.get("historic")}
+    for product, lines in data["lines"].items():       # ehemalige Linien neu, alle anderen bleiben, wie sie sind
+        lines[:] = [l for l in lines if (product, l["name"]) not in historic]
+    present = {(p, l["name"]) for p, lines in data["lines"].items() for l in lines}
+    missing = {l["name"] for l in extras if (l["product"], l["name"]) not in present}
+    add_extra_lines(data["lines"], data["stations"], data["coords"], only=missing)
+    copy_pair_times(data)
+    for product in data["lines"]:
+        data["lines"][product].sort(key=sort_key)
+    Path(path).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"Fertig: {path} (Extra-Linien neu übernommen)", file=sys.stderr)
 
 
 def planned_minutes(a, b, kmh):
@@ -771,7 +811,11 @@ def main():
     ap.add_argument("--rv", help="vorhandenes Regionalverkehrs-ZIP von gtfs.de (sonst wird es geladen)")
     ap.add_argument("--gtfs", help="Pfad zu einem VBB-GTFS-ZIP statt der anderen Quellen")
     ap.add_argument("-o", "--output", default=str(OUT), help="Zieldatei (Standard: %(default)s)")
+    ap.add_argument("--nur-extras", action="store_true",
+                    help="nichts laden, nur data/extra_lines.json in die vorhandene Zieldatei übernehmen")
     args = ap.parse_args()
+    if args.nur_extras:
+        return extras_only(args.output)
 
     print("Lese Fahrplandaten ...", file=sys.stderr)
     timing = None
@@ -792,6 +836,7 @@ def main():
                 data["times_source"] = "Fahrzeiten: aus demselben Fahrplan (DELFI e.V. über gtfs.de)"
             add_travel_times(data)          # Lücken (z. B. Saisonlinien) aus älteren VBB-Fahrplänen
             add_ice_times(data)
+            copy_pair_times(data)           # ehemalige Linien (S45, S6)
         except Exception as e:  # noqa: BLE001 – ohne Fahrzeiten läuft das Spiel trotzdem
             print("Fahrzeiten konnten nicht geladen werden:", e, file=sys.stderr)
 
