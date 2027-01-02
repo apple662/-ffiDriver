@@ -1069,7 +1069,7 @@ HELP_SECTIONS = [
                                         (["T"], "Durchsage, Schiffshorn"),
                                         (["R"], "Rückflug, Reise noch einmal"),
                                         (["H"], "Hangar (Flugzeug)"),
-                                        (["G"], "Wetter (Flugzeug)"),
+                                        (["G"], "Wetter wechseln"),
                                         (["W"], "Im Hangar waschen")]),
     ("Rakete", "#3B2F7A", [(["Enter"], "Countdown, im All schneller"),
                            (["Ö"], "Astronauten raus und rein"),
@@ -8379,6 +8379,8 @@ class CruiseScreen(Screen):
         self.direction = direction
         self.stop = start
         self.sea_amp = SEA_STATES[0][1]     # Seegang der aktuellen Etappe (wird beim Ablegen ausgelost)
+        self.weathers = {code: flight_weather(p, app.today) for code, p in self.ports_info.items()
+                         if code in self.cruise["ports"]}   # Wetter je Hafen (Taste G wechselt es)
         self.start_port(f"Willkommen an Bord! Drücke ▼ zum Ablegen.")
 
     def start_port(self, message):
@@ -8479,14 +8481,37 @@ class CruiseScreen(Screen):
 
     def sea(self):
         """Wellenhöhe 0…1: im Hafen glatt, beim Ablegen und Einlaufen übergeblendet."""
-        t = self.t
+        t, amp = self.t, self.amp()
         if self.phase == "leave":
-            return self.sea_amp * min(1.0, t / LEAVE_T)
+            return amp * min(1.0, t / LEAVE_T)
         if self.phase == "sea":
-            return self.sea_amp
+            return amp
         if self.phase == "arrive":
-            return self.sea_amp * max(0.0, 1 - t / ARRIVE_T)
+            return amp * max(0.0, 1 - t / ARRIVE_T)
         return 0.0
+
+    def wx_place(self):
+        """Wessen Wetter gerade zählt: im Hafen und beim Ablegen dort, ab der Hälfte der Seefahrt am Ziel."""
+        if self.phase in ("port", "leave") or (self.phase == "sea" and self.t < self.sea_len() / 2):
+            return self.here
+        return self.target
+
+    @property
+    def weather(self):
+        return self.weathers.get(self.wx_place()["code"], "klar")
+
+    def change_weather(self):
+        """Taste G: anderes Wetter – im Hafen dort, unterwegs auf dem Meer."""
+        place = self.wx_place()
+        self.weathers[place["code"]] = random.choice([w for w in PHENOMENA if w != self.weather])
+        where = f"in {place['name']}" if self.phase == "port" else "auf See"
+        self.say(f"Wetter {where}: {WEATHER_NAMES[self.weather]}", 2.5)
+        self.app.redraw()
+        self.app.animate()
+
+    def amp(self):
+        """Seegang der Etappe; bei Gewitter auf See mindestens mäßig bis hoch."""
+        return max(self.sea_amp, 0.85) if self.weather == "gewitter" else self.sea_amp
 
     def station_key(self):
         """Bahnhof am Hafen (zum Umsteigen), sonst None."""
@@ -8561,7 +8586,8 @@ class CruiseScreen(Screen):
                 text = self.welcome_text()
                 show = f"Willkommen in {here['name']}!"
         elif self.phase == "leave":
-            text = show = f"Leinen los! Wir legen ab und fahren nach {tg['name']}."
+            show = f"Leinen los! Wir legen ab und fahren nach {tg['name']}."
+            text = (show + " " + FLIGHT_WEATHER_TEXT[self.weathers.get(tg["code"], "klar")].format(name=tg["name"])).strip()
         elif self.phase == "sea":
             rest = self.hours(self.stop) * (1 - min(1.0, self.t / self.sea_len()))
             text = f"Hier spricht Ihr Kapitän. Noch etwa {days_text(max(rest, 1), True)} bis {tg['name']}."
@@ -8576,7 +8602,7 @@ class CruiseScreen(Screen):
         p = self.here
         if self.last and self.round_trip:
             return f"Willkommen zurück in {p['name']}! Die Kreuzfahrt ist zu Ende. Bitte alle von Bord gehen."
-        text = f"Willkommen in {p['name']}! {p['hello']} {p['fact']}"
+        text = f"Willkommen in {p['name']}! {p['hello']} {FLIGHT_WEATHER_HERE[self.weather]} {p['fact']}".replace("  ", " ")
         return text + (" Hier endet die Kreuzfahrt." if self.last else "")
 
     def again(self):
@@ -8627,6 +8653,8 @@ class CruiseScreen(Screen):
             self.again()
         elif ch == "u":
             self.change()
+        elif ch == "g":
+            self.change_weather()
 
     def tick(self):
         t = self.t
@@ -8636,7 +8664,9 @@ class CruiseScreen(Screen):
             return True
         if self.phase == "leave" and t >= LEAVE_T:
             self.set_phase("sea")
-            if self.sea_amp >= 1.0:
+            if self.weather == "gewitter":
+                self.say(f"Gewitter auf See! Bitte gut festhalten – wir fahren nach {self.target['name']}.", 3.5)
+            elif self.sea_amp >= 1.0:
                 self.say(f"Hoher Seegang! Bitte gut festhalten – wir fahren nach {self.target['name']}.", 3.5)
             else:
                 self.say(f"Auf hoher See, Seegang {sea_name(self.sea_amp)}. Gute Fahrt nach {self.target['name']}!", 3)
@@ -8647,7 +8677,8 @@ class CruiseScreen(Screen):
             self.stop += 1
             self.start_port(f"Willkommen in {self.here['name']}!")
             self.app.sound.speak(self.welcome_text())
-        return self.phase in ("leave", "sea", "arrive") or time.monotonic() < self.message[1]
+        return (self.phase in ("leave", "sea", "arrive") or time.monotonic() < self.message[1]
+                or self.weather in PRECIPITATION)
 
     # --- Zeichnen ---
     def draw(self, c, w, h):
@@ -8663,6 +8694,8 @@ class CruiseScreen(Screen):
         title = self.cruise["title"] if self.phase == "port" else f"{self.here['name']} → {self.target['name']}"
         c.create_text(bx + bw + 30 * s, hh / 2, text=fit_text(tf, title, w - (bx + bw + 60 * s)), anchor="w",
                       font=tf, fill=text_color_for(color))
+        if not self.gangway:
+            draw_weather_button(self, c, app, w - panel_w - 20 * s, hh + 18 * s)
         self.draw_panel(c, w, h, w - panel_w, hh)
 
     def draw_scene(self, c, x1, y1, x2, y2, full_x2):
@@ -8674,6 +8707,11 @@ class CruiseScreen(Screen):
         frac = self.hop_progress()
         here, tg = self.here, self.target
         sky_a = here["sky"] if tg is None else [mix(here["sky"][i], tg["sky"][i], frac) for i in (0, 1)]
+        weather = self.weather
+        tint_ = WEATHER_TINT.get(weather)
+        grey = {"regen": 0.35, "schnee": 0.15, "gewitter": 0.6}.get(weather, 0.0)
+        if tint_:
+            sky_a = [mix(col, tint_[0], tint_[1]) for col in sky_a]
         top, bottom = mix(sky_a[0], "#0B1633", night), mix(sky_a[1], "#3B3F6E", night)
         hy = y1 + SEA_Y * H
         bands = 8
@@ -8689,10 +8727,18 @@ class CruiseScreen(Screen):
             c.create_oval(mx_ - 26 * s, my_ - 26 * s, mx_ + 26 * s, my_ + 26 * s, fill="#F4EFD2", outline="")
             c.create_oval(mx_ - 12 * s, my_ - 30 * s, mx_ + 36 * s, my_ + 18 * s, fill=mix(top, bottom, 0.15),
                           outline="")
-        else:
+        elif not tint_:
             sx_, sy_ = x1 + W * 0.86, y1 + H * 0.13
-            c.create_oval(sx_ - 30 * s, sy_ - 30 * s, sx_ + 30 * s, sy_ + 30 * s, fill="#FFE27A", outline="")
+            if weather == "sonne":
+                draw_sun(c, sx_, sy_, 34 * s, s)
+            else:
+                c.create_oval(sx_ - 30 * s, sy_ - 30 * s, sx_ + 30 * s, sy_ + 30 * s, fill="#FFE27A", outline="")
+        if night < 0.35 and weather == "regenbogen":
+            draw_rainbow(c, s, x1, y1, x2, hy)
+        if weather == "gewitter":
+            draw_lightning(c, s, x1, y1, x2, hy, t_now)
         cl_top, cl_bottom = mix("#FFFFFF", "#6B7398", night), mix("#E2E9F0", "#4E5679", night)
+        cl_top, cl_bottom = mix(cl_top, "#8A919C", grey * 0.7), mix(cl_bottom, "#59606C", grey)
         first = math.floor((X * 0.2 - 0.4) / 0.35)
         for i in range(first, first + int((full_x2 - x1) / W / 0.35) + 4):
             if rnd(i, 7) < 0.4:
@@ -8702,6 +8748,7 @@ class CruiseScreen(Screen):
 
         # Meer bis zum Horizont
         sea_top, sea_bottom = mix("#7FB6DA", "#1E2E52", night), mix("#1F5F8E", "#0B1633", night)
+        sea_top, sea_bottom = mix(sea_top, "#6E7F8C", grey * 0.6), mix(sea_bottom, "#34414E", grey * 0.5)
         wl = y1 + WL_Y * H
         for i in range(bands):
             c.create_rectangle(x1, hy + (y2 - hy) * i / bands, full_x2, hy + (y2 - hy) * (i + 1) / bands + 1,
@@ -8849,11 +8896,13 @@ class CruiseScreen(Screen):
                                       fill="#E9DCC0", width=max(1, 2 * s))
         if self.gangway:
             self.draw_gangway(c, wl + 0.03 * H)
+        if weather in PRECIPITATION:
+            draw_precipitation(c, s, weather, x1, y1, full_x2, y2, v, t_now)
 
         # Fahrt-Anzeige oben links
         if self.phase in ("leave", "sea", "arrive"):
             kn = int(round(18 * v))
-            text = f"{kn} Knoten  ·  {int(round(kn * 1.852))} km/h  ·  Seegang: {sea_name(self.sea_amp)}"
+            text = f"{kn} Knoten  ·  {int(round(kn * 1.852))} km/h  ·  Seegang: {sea_name(self.amp())}"
             f = app.font(17, "bold")
             tw = f.measure(text) + 30 * s
             round_rect(c, x1 + 20 * s, y1 + 18 * s, x1 + 20 * s + tw, y1 + 58 * s, 20 * s, fill="#1E2A38", outline="")

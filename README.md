@@ -435,6 +435,16 @@ das Ziel („zu sehen bei der Landung“).
 - Die Ansagen verraten das Wetter am Ziel („In Palma de Mallorca regnet es.“),
   und bei der Ankunft heißt es z. B. „Es regnet – Regenschirm nicht vergessen!“.
 
+### Wetter bei der Kreuzfahrt
+
+Auch jeder **Hafen** hat sein Wetter, passend zur Jahreszeit. Knopf und Taste
+`G` funktionieren wie beim Flugzeug: im Hafen gilt das Wetter dort, ab der
+Hälfte der Seefahrt das am Ziel. Über dem Meer regnet, schneit und blitzt es,
+der Himmel und das Wasser werden grau. Bei **Gewitter** ist der Seegang
+mindestens mäßig bis hoch, und der Kapitän bittet, sich gut festzuhalten. Bei
+**Sonne** und **Regenbogen** strahlt der Himmel über dem Hafen. Beim Ablegen
+verrät die Ansage das Wetter am Ziel, beim Einlaufen die Begrüßung.
+
 ### Hangar und Flugzeug-Waschanlage
 
 Am Boden (vor dem Abflug oder nach der Landung) rollt das Flugzeug mit `H`

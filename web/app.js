@@ -792,7 +792,7 @@ const HELP_SECTIONS = [
                                       [["T"], "Durchsage, Schiffshorn"],
                                       [["R"], "Rückflug, Reise noch einmal"],
                                       [["H"], "Hangar (Flugzeug)"],
-                                      [["G"], "Wetter (Flugzeug)"],
+                                      [["G"], "Wetter wechseln"],
                                       [["W"], "Im Hangar waschen"]]],
   ["Rakete", "#3B2F7A", [[["Enter"], "Countdown, im All schneller"],
                          [["Ö"], "Astronauten raus und rein"],
@@ -7611,6 +7611,8 @@ class CruiseScreen extends Screen {
     this.direction = direction;
     this.stop = start;
     this.seaAmp = SEA_STATES[0][1];     // Seegang der aktuellen Etappe (wird beim Ablegen ausgelost)
+    this.weathers = {};                 // Wetter je Hafen (Taste G wechselt es)
+    for (const code of this.cruise.ports) if (!(code in this.weathers)) this.weathers[code] = flightWeather(this.portsInfo[code], app.today);
     this.startPort("Willkommen an Bord! Drücke ▼ zum Ablegen.");
   }
 
@@ -7682,12 +7684,31 @@ class CruiseScreen extends Screen {
     if (phase === "leave") this.seaAmp = SEA_STATES[rollSea(CRUISE_SEA_WEIGHTS)][1];
   }
 
+  /** Wessen Wetter gerade zählt: im Hafen und beim Ablegen dort, ab der Hälfte der Seefahrt am Ziel. */
+  wxPlace() {
+    if (this.phase === "port" || this.phase === "leave" || (this.phase === "sea" && this.t < this.seaLen() / 2)) return this.here;
+    return this.target;
+  }
+  get weather() { return this.weathers[this.wxPlace().code] || "klar"; }
+
+  /** Taste G: anderes Wetter – im Hafen dort, unterwegs auf dem Meer. */
+  changeWeather() {
+    const place = this.wxPlace(), options = PHENOMENA.filter(w => w !== this.weather);
+    this.weathers[place.code] = options[Math.floor(Math.random() * options.length)];
+    this.say(`Wetter ${this.phase === "port" ? "in " + place.name : "auf See"}: ${WEATHER_NAMES[this.weather]}`, 2.5);
+    this.app.redraw();
+    this.app.animate();
+  }
+
+  /** Seegang der Etappe; bei Gewitter auf See mindestens mäßig bis hoch. */
+  amp() { return this.weather === "gewitter" ? Math.max(this.seaAmp, 0.85) : this.seaAmp; }
+
   /** Wellenhöhe 0…1: im Hafen glatt, beim Ablegen und Einlaufen übergeblendet. */
   sea() {
-    const t = this.t;
-    if (this.phase === "leave") return this.seaAmp * Math.min(1, t / LEAVE_T);
-    if (this.phase === "sea") return this.seaAmp;
-    if (this.phase === "arrive") return this.seaAmp * Math.max(0, 1 - t / ARRIVE_T);
+    const t = this.t, amp = this.amp();
+    if (this.phase === "leave") return amp * Math.min(1, t / LEAVE_T);
+    if (this.phase === "sea") return amp;
+    if (this.phase === "arrive") return amp * Math.max(0, 1 - t / ARRIVE_T);
     return 0;
   }
 
@@ -7760,7 +7781,10 @@ class CruiseScreen extends Screen {
         text = this.welcomeText();
         show = `Willkommen in ${this.here.name}!`;
       }
-    } else if (this.phase === "leave") text = show = `Leinen los! Wir legen ab und fahren nach ${tg.name}.`;
+    } else if (this.phase === "leave") {
+      show = `Leinen los! Wir legen ab und fahren nach ${tg.name}.`;
+      text = (show + " " + FLIGHT_WEATHER_TEXT[this.weathers[tg.code] || "klar"].replace("{name}", tg.name)).trim();
+    }
     else if (this.phase === "sea") {
       const rest = this.hours(this.stop) * (1 - Math.min(1, this.t / this.seaLen()));
       text = `Hier spricht Ihr Kapitän. Noch etwa ${daysText(Math.max(rest, 1), true)} bis ${tg.name}.`;
@@ -7774,7 +7798,7 @@ class CruiseScreen extends Screen {
   welcomeText() {
     const p = this.here;
     if (this.last && this.roundTrip) return `Willkommen zurück in ${p.name}! Die Kreuzfahrt ist zu Ende. Bitte alle von Bord gehen.`;
-    return `Willkommen in ${p.name}! ${p.hello} ${p.fact}` + (this.last ? " Hier endet die Kreuzfahrt." : "");
+    return `Willkommen in ${p.name}! ${p.hello} ${FLIGHT_WEATHER_HERE[this.weather]} ${p.fact}`.replace("  ", " ") + (this.last ? " Hier endet die Kreuzfahrt." : "");
   }
 
   /** Taste R: am Ende der Reise noch einmal (Rundreise) bzw. zurück (Reise in eine Richtung). */
@@ -7822,6 +7846,7 @@ class CruiseScreen extends Screen {
     else if (ch === "v") this.announce();
     else if (ch === "r") this.again();
     else if (ch === "u") this.change();
+    else if (ch === "g") this.changeWeather();
   }
 
   tick() {
@@ -7832,7 +7857,8 @@ class CruiseScreen extends Screen {
     }
     if (this.phase === "leave" && t >= LEAVE_T) {
       this.setPhase("sea");
-      if (this.seaAmp >= 1) this.say(`Hoher Seegang! Bitte gut festhalten – wir fahren nach ${this.target.name}.`, 3.5);
+      if (this.weather === "gewitter") this.say(`Gewitter auf See! Bitte gut festhalten – wir fahren nach ${this.target.name}.`, 3.5);
+      else if (this.seaAmp >= 1) this.say(`Hoher Seegang! Bitte gut festhalten – wir fahren nach ${this.target.name}.`, 3.5);
       else this.say(`Auf hoher See, Seegang ${seaName(this.seaAmp)}. Gute Fahrt nach ${this.target.name}!`, 3);
     } else if (this.phase === "sea" && t >= this.seaLen()) {
       this.setPhase("arrive");
@@ -7842,7 +7868,7 @@ class CruiseScreen extends Screen {
       this.startPort(`Willkommen in ${this.here.name}!`);
       this.app.sound.speak(this.welcomeText());
     }
-    return ["leave", "sea", "arrive"].includes(this.phase) || now() < this.message[1];
+    return ["leave", "sea", "arrive"].includes(this.phase) || now() < this.message[1] || PRECIPITATION.includes(this.weather);
   }
 
   // --- Zeichnen ---
@@ -7857,6 +7883,7 @@ class CruiseScreen extends Screen {
     const tf = app.font(28, "bold");
     const title = this.phase === "port" ? this.cruise.title : `${this.here.name} → ${this.target.name}`;
     c.text(bx + bw + 30 * s, hh / 2, fitText(tf, title, w - (bx + bw + 60 * s)), tf, textColorFor(color), "w");
+    if (!this.gangway) drawWeatherButton(this, c, app, w - panelW - 20 * s, hh + 18 * s);
     this.drawPanel(c, w, h, w - panelW, hh);
   }
 
@@ -7868,7 +7895,10 @@ class CruiseScreen extends Screen {
     const night = this.night();
     const frac = this.hopProgress();
     const here = this.here, tg = this.target;
-    const skyA = tg === null ? here.sky : [0, 1].map(i => mix(here.sky[i], tg.sky[i], frac));
+    let skyA = tg === null ? here.sky : [0, 1].map(i => mix(here.sky[i], tg.sky[i], frac));
+    const weather = this.weather, tint = WEATHER_TINT[weather];
+    const grey = { regen: 0.35, schnee: 0.15, gewitter: 0.6 }[weather] || 0;
+    if (tint) skyA = skyA.map(col => mix(col, tint[0], tint[1]));
     const top = mix(skyA[0], "#0B1633", night), bottom = mix(skyA[1], "#3B3F6E", night);
     const hy = y1 + SEA_Y * H;
     const bands = 8;
@@ -7883,11 +7913,14 @@ class CruiseScreen extends Screen {
       const mx = x1 + W * 0.82, my = y1 + H * 0.14;
       c.oval(mx - 26 * s, my - 26 * s, mx + 26 * s, my + 26 * s, { fill: "#F4EFD2" });
       c.oval(mx - 12 * s, my - 30 * s, mx + 36 * s, my + 18 * s, { fill: mix(top, bottom, 0.15) });
-    } else {
+    } else if (!tint) {
       const sx = x1 + W * 0.86, sy = y1 + H * 0.13;
-      c.oval(sx - 30 * s, sy - 30 * s, sx + 30 * s, sy + 30 * s, { fill: "#FFE27A" });
+      if (weather === "sonne") drawSun(c, sx, sy, 34 * s);
+      else c.oval(sx - 30 * s, sy - 30 * s, sx + 30 * s, sy + 30 * s, { fill: "#FFE27A" });
     }
-    const clTop = mix("#FFFFFF", "#6B7398", night), clBottom = mix("#E2E9F0", "#4E5679", night);
+    if (night < 0.35 && weather === "regenbogen") drawRainbow(c, x1, y1, x2, hy);
+    if (weather === "gewitter") drawLightning(c, s, x1, y1, x2, hy, tNow);
+    const clTop = mix(mix("#FFFFFF", "#6B7398", night), "#8A919C", grey * 0.7), clBottom = mix(mix("#E2E9F0", "#4E5679", night), "#59606C", grey);
     let first = Math.floor((X * 0.2 - 0.4) / 0.35);
     for (let i = first; i < first + Math.floor((fullX2 - x1) / W / 0.35) + 4; i++) {
       if (rnd(i, 7) < 0.4) continue;
@@ -7895,7 +7928,7 @@ class CruiseScreen extends Screen {
     }
 
     // Meer bis zum Horizont
-    const seaTop = mix("#7FB6DA", "#1E2E52", night), seaBottom = mix("#1F5F8E", "#0B1633", night);
+    const seaTop = mix(mix("#7FB6DA", "#1E2E52", night), "#6E7F8C", grey * 0.6), seaBottom = mix(mix("#1F5F8E", "#0B1633", night), "#34414E", grey * 0.5);
     const wl = y1 + WL_Y * H;
     for (let i = 0; i < bands; i++) c.rect(x1, hy + (y2 - hy) * i / bands, fullX2, hy + (y2 - hy) * (i + 1) / bands + 1, mix(seaTop, seaBottom, i / (bands - 1)));
     const k = SCENE_SCALE * H;
@@ -8029,11 +8062,12 @@ class CruiseScreen extends Screen {
       }
     }
     if (this.gangway) this.drawGangway(c, wl + 0.03 * H);
+    if (PRECIPITATION.includes(weather)) drawPrecipitation(c, s, weather, x1, y1, fullX2, y2, v, tNow);
 
     // Fahrt-Anzeige oben links
     if (["leave", "sea", "arrive"].includes(this.phase)) {
       const kn = Math.round(18 * v);
-      const text = `${kn} Knoten  ·  ${Math.round(kn * 1.852)} km/h  ·  Seegang: ${seaName(this.seaAmp)}`;
+      const text = `${kn} Knoten  ·  ${Math.round(kn * 1.852)} km/h  ·  Seegang: ${seaName(this.amp())}`;
       const f = app.font(17, "bold"), tw = f.measure(text) + 30 * s;
       c.roundRect(x1 + 20 * s, y1 + 18 * s, x1 + 20 * s + tw, y1 + 58 * s, 20 * s, { fill: "#1E2A38" });
       c.text(x1 + 20 * s + tw / 2, y1 + 38 * s, text, f, LED);
