@@ -35,6 +35,7 @@ const MODES = [
   ["schiff", "Kreuzfahrt", "#1F3A68", ["#FFFFFF", "#1F3A68"]],
   ["rakete", "Rakete", "#3B2F7A", ["#C9CED6", "#2A2B30"]],    // Edelstahl und schwarze Hitzeschutzkacheln
   ["uboot", "U-Boot", "#0B5E86", ["#F7C325", "#D9930A"]],     // gelbes Forschungs-U-Boot
+  ["reisebus", "Reisebus", "#00838F", ["#FFFFFF", "#00838F"]],  // Doppelstock-Reisebus, weiß mit Petrol
 ];
 const MODE = Object.fromEntries(MODES.map(m => [m[0], m]));
 
@@ -191,6 +192,7 @@ function drawVehicle(c, kind, cx, cy, length, flip = false) {
   if (kind === "faehre") return drawFerry(c, cx, cy, length, flip);
   if (kind === "rakete") return drawRocketIcon(c, cx, cy, length);
   if (kind === "uboot") return drawSubIcon(c, cx, cy, length);
+  if (kind === "reisebus") return drawCoachIcon(c, cx, cy, length, flip);
   if (kind === "schiff") {
     const wy = cy + 0.12 * length;
     drawCruiseShip(c, cx, wy, length, SHIP_COLORS[1], 0, flip);
@@ -321,6 +323,16 @@ function drawModeSign(c, app, kind, cx, cy, size) {
   } else if (kind === "schiff") {
     c.roundRect(cx - r, cy - r, cx + r, cy + r, size * 0.22, { fill: color });
     drawAnchor(c, cx, cy, r, "white", Math.max(2, size * 0.07));
+  } else if (kind === "reisebus") {
+    // Reisebus von der Seite, weiß auf Petrol, mit zwei Fensterreihen
+    c.roundRect(cx - r, cy - r, cx + r, cy + r, size * 0.22, { fill: color });
+    c.roundRect(cx - 0.7 * r, cy - 0.5 * r, cx + 0.72 * r, cy + 0.36 * r, size * 0.06, { fill: "white" });
+    c.rect(cx - 0.6 * r, cy - 0.4 * r, cx + 0.5 * r, cy - 0.2 * r, color);
+    c.rect(cx - 0.6 * r, cy - 0.08 * r, cx + 0.2 * r, cy + 0.1 * r, color);
+    c.rect(cx + 0.55 * r, cy - 0.4 * r, cx + 0.68 * r, cy + 0.1 * r, color);
+    for (const wx of [-0.45, -0.25, 0.45]) {
+      c.oval(cx + (wx - 0.12) * r, cy + 0.26 * r, cx + (wx + 0.12) * r, cy + 0.5 * r, { fill: "#2B2B2B", outline: "white", width: Math.max(1, size * 0.02) });
+    }
   } else if (kind === "uboot") {
     // gelbes U-Boot unter Wasser mit Luftblasen
     c.roundRect(cx - r, cy - r, cx + r, cy + r, size * 0.22, { fill: color });
@@ -805,6 +817,12 @@ const HELP_SECTIONS = [
                          [["S"], "Sonar: Ping!"],
                          [["V"], "Wissenswertes zum Ziel"],
                          [["R"], "Zurück nach Kiel"]]],
+  ["Reisebus", "#00838F", [[["Enter"], "Losfahren, auf der Autobahn schneller"],
+                           [["Ö"], "Gepäckklappe: Koffer ein- und ausladen"],
+                           [["P"], "Pause an der Raststätte"],
+                           [["V"], "Reiseleitung erzählt etwas"],
+                           [["G"], "Wetter wechseln"],
+                           [["R"], "Rückfahrt nach Berlin"]]],
   ["Überall", "#5A5A5A", [[["Esc"], "Einen Schritt zurück"],
                           [["F11"], "Vollbild"],
                           [["F10"], "Eltern: Startbahnhof"]]],
@@ -1228,7 +1246,7 @@ class LinesScreen extends Screen {
   titleText() {
     let label = MODE[this.kind][1];
     if (this.kind === "bbus" && this.region) label = this.app.data.regions[this.region].name;
-    const question = { flug: "Wohin fliegst du?", schiff: "Welche Reise machst du?", rakete: "Wohin fliegt die Rakete?", uboot: "Wohin taucht das U-Boot?" }[this.kind] || "Welche Linie nimmst du?";
+    const question = { flug: "Wohin fliegst du?", schiff: "Welche Reise machst du?", rakete: "Wohin fliegt die Rakete?", uboot: "Wohin taucht das U-Boot?", reisebus: "Wohin reist du?" }[this.kind] || "Welche Linie nimmst du?";
     return `${label}: ${question}`;
   }
 
@@ -1238,7 +1256,12 @@ class LinesScreen extends Screen {
     const d0 = line.directions[0];
     const first = d0[0], last = d0[d0.length - 1];
     {
-      if (this.kind === "uboot") {
+      if (this.kind === "reisebus") {
+        const tg = app.data.coach.targets[this.indices[i]];
+        c.text(tx, y1 + 40 * s, fitText(nameFont, tg.name, tw), nameFont, TEXT, "w");
+        c.text(tx, y1 + 66 * s, fitText(smallFont, tg.region, tw), smallFont, MUTED, "w");
+        c.text(tx, y1 + 92 * s, fitText(smallFont, `${tg.km} km · Fahrt ca. ${coachTimeText(tg.hours)}`, tw), smallFont, TEXT, "w");
+      } else if (this.kind === "uboot") {
         const tg = app.data.sea.targets[this.indices[i]];
         c.text(tx, y1 + 40 * s, fitText(nameFont, tg.name, tw), nameFont, TEXT, "w");
         c.text(tx, y1 + 66 * s, fitText(smallFont, tg.kind[0].toUpperCase() + tg.kind.slice(1), tw), smallFont, MUTED, "w");
@@ -1294,6 +1317,7 @@ class LinesScreen extends Screen {
     if (this.kind === "flug") this.app.show(new FlightScreen(this.app, gi, 0, this));
     else if (this.kind === "rakete") this.app.show(new RocketScreen(this.app, gi, 0, this));
     else if (this.kind === "uboot") this.app.show(new SubmarineScreen(this.app, gi, 0, this));
+    else if (this.kind === "reisebus") this.app.show(new CoachScreen(this.app, gi, 0, this));
     else if (this.kind === "schiff") this.app.show(new CruiseScreen(this.app, gi, 0, this));
     else this.app.show(new RideScreen(this.app, this.kind, gi, this));
   }
@@ -7393,6 +7417,1167 @@ class SubmarineScreen extends Screen {
 }
 
 // --------------------------------------------------------------------------
+// Reisebus ab Berlin ZOB: lange Fahrt über die Autobahn, die Landschaft wechselt
+// --------------------------------------------------------------------------
+
+const COACH_V = 0.6;           // Tempo bei 100 km/h (Fensterbreiten pro Sekunde)
+const COACH_A = COACH_V / 3.0; // Anfahren und Bremsen
+const BUS_X = 0.3;             // hier steht der Bus im Bild (Anteil der Breite)
+const F_FAR = 0.2, F_MID = 0.35, F_NEAR = 0.65;     // Parallaxe: Berge, Mittelgrund, Straßenrand
+const LM_F = 0.3, LM_DX = 0.33, LM_K = 0.0034;      // Wahrzeichen am Start und Ziel: Ebene, Lage, Größe
+const HOLD_T = 0.6;            // Gepäckklappe auf- bzw. zuklappen
+const CASE_COLORS = ["#E8483B", "#3D8BD4", "#F2B233", "#2F9E5B", "#8E6BBF", "#F07FA8"];
+const TULIP_COLORS = ["#E8483B", "#F2D43A", "#F07FA8"];
+
+// Landschaften: Himmel, Berge (Art, Farbe), Boden hinten und vorn, Dinge im Mittelgrund und am Straßenrand
+const BIOMES = {
+  stadt: { name: "Stadt", sky: ["#78B2E0", "#DCE9F2"], far: ["city", "#A7B4C0"], band: ["#9DA79C", "#A9B0A4"], near: ["#8FA286", "#97A88C"],
+    mid: ["block", "block", "tower", "tree"], side: ["tree", "bush", "lamp"], say: "Wir fahren noch durch die Stadt – viele Häuser und Autos." },
+  kiefern: { name: "Kiefernwald", sky: ["#74B0E0", "#DDEBF2"], far: ["forest", "#5F8466"], band: ["#CDBB86", "#B9B07A"], near: ["#C9B781", "#BFAF78"],
+    mid: ["pines", "pines", "pines", "stand"], side: ["pine", "pine", "birch"],
+    say: "Brandenburg hat ganz viel Kiefernwald. Der Boden ist sandig – fast wie am Strand!" },
+  felder: { name: "Felder und Windräder", sky: ["#6FAEE2", "#DFEDF5"], far: ["flat", "#7FA07A"], band: ["#9CC46A", "#C9B45E", "#8DB85E", "#B7C86E"],
+    near: ["#A3C86E", "#D3BE66", "#94BD62"], mid: ["wind", "wind", "village", "trees", "wind"], side: ["bush", "tree", "stand"],
+    say: "Felder, so weit man schauen kann! Die großen Windräder machen aus Wind Strom." },
+  raps: { name: "Rapsfelder", sky: ["#6AACE4", "#E2EEF6"], far: ["flat", "#80A07A"], band: ["#F2D43A", "#9CC46A", "#F0CF2E"], near: ["#F4D83E", "#A3C86E", "#F2D232"],
+    mid: ["wind", "village", "trees", "wind"], side: ["bush", "tree"], say: "Das leuchtend gelbe Feld ist Raps. Aus den kleinen Samen presst man Öl." },
+  seen: { name: "Seenland", sky: ["#6FB0E4", "#DDEEF6"], far: ["forest", "#5E8A66"], band: ["#8DBB6E", "#4F93C8", "#8DBB6E", "#4F93C8", "#7FB063"],
+    near: ["#8DBB6E", "#86B566"], mid: ["lake", "trees", "reeds", "lake", "village"], side: ["tree", "birch", "reeds"],
+    say: "Hier gibt es ganz viele Seen. Vielleicht siehst du ein Segelboot oder einen Kranich?" },
+  kueste: { name: "Ostseeküste", sky: ["#5FA8E2", "#DDF0F9"], far: ["sea", "#3F8FC6"], band: ["#3F8FC6"], near: ["#E3D39E", "#D9C891"],
+    mid: ["lighthouse", "thatch", "dune", "dune", "thatch"], side: ["grass", "grass", "bush"], say: "Riechst du das Meer? Hinter den Dünen liegt die Ostsee." },
+  heide: { name: "Heide", sky: ["#74AEDF", "#E3E8F0"], far: ["flat", "#7E8A6A"], band: ["#9A7AA6", "#8D9A6A", "#A583AE"], near: ["#A07EA8", "#8F9C6C"],
+    mid: ["sheep", "juniper", "birches", "sheep"], side: ["juniper", "birch"],
+    say: "Das ist Heide. Im Spätsommer blüht sie lila, und Heidschnucken – das sind Schafe – fressen hier." },
+  mittelgebirge: { name: "Mittelgebirge", sky: ["#78B0DA", "#E2EBEE"], far: ["hills", "#4E7A56"], band: ["#6F9E58", "#5A8A4E", "#7DAA5E"], near: ["#7DAA5E", "#6E9E54"],
+    mid: ["firs", "timber", "castle", "firs", "timber"], side: ["fir", "fir", "tree"],
+    say: "Jetzt wird es bergig! Auf den Hügeln wachsen dunkle Fichten, unten stehen Fachwerkhäuser." },
+  elbsandstein: { name: "Sandsteinfelsen", sky: ["#70ACDF", "#E3EDF0"], far: ["mesa", "#B89A74"], band: ["#7FAE5E", "#6E9E54"], near: ["#7FAE5E", "#74A556"],
+    mid: ["rocks", "firs", "rocks", "steamer"], side: ["fir", "pine", "tree"],
+    say: "Schau mal, die Felsen! Sie sind aus Sandstein, den Wind und Wasser in Millionen Jahren geformt haben." },
+  weinberge: { name: "Weinberge", sky: ["#6CAAE0", "#E6EEF0"], far: ["hills", "#8AA070"], band: ["#9DB56A", "#8CAA5E"], near: ["#9DB56A", "#93AE62"],
+    mid: ["vines", "vines", "village", "vines"], side: ["vine", "vine", "tree"], say: "An den sonnigen Hängen wachsen Weintrauben. Die Reihen heißen Weinberge." },
+  voralpen: { name: "Alpenvorland", sky: ["#5FA2DE", "#E2EEF8"], far: ["alps", "#8696B0"], band: ["#7DBB5E", "#6FAF52"], near: ["#80BE60", "#74B356"],
+    mid: ["cows", "onion", "farm", "cows", "firs"], side: ["fir", "tree", "bush"], say: "Ganz hinten siehst du schon die Alpen. Hier grasen Kühe auf saftigen Wiesen." },
+  alpen: { name: "Alpen", sky: ["#559CDC", "#E4F0FA"], far: ["alps", "#6E7E98"], band: ["#6FAF52", "#5E9E48"], near: ["#74B356", "#68A84C"],
+    mid: ["firs", "farm", "cows", "firs", "onion"], side: ["fir", "fir", "bush"], say: "Die Alpen! Die höchsten Gipfel haben sogar im Sommer Schnee." },
+  polder: { name: "Polder und Windmühlen", sky: ["#6FA8DE", "#E4ECF4"], far: ["flat", "#7EA07A"],
+    band: ["#7EC86A", "#4F93C8", "#7EC86A", "#E8483B", "#7EC86A", "#F2D43A", "#F07FA8"], near: ["#86CC6E", "#7EC468"],
+    mid: ["mill", "mill", "cows", "mill", "village"], side: ["tulips", "tulips", "bush"],
+    say: "Die Niederlande sind flach wie ein Pfannkuchen. Früher pumpten Windmühlen das Wasser aus dem Land." },
+  spreewald: { name: "Spreewald", sky: ["#72B0E0", "#DFEDE4"], far: ["forest", "#4F7A52"], band: ["#6FA05A", "#4C8FB5", "#6FA05A", "#62965A"], near: ["#6FA05A", "#66995A"],
+    mid: ["punt", "alders", "log", "alders", "punt"], side: ["tree", "reeds", "tree"],
+    say: "Der Spreewald: Hier gibt es mehr Kanäle als Straßen. Sogar die Post kommt manchmal mit dem Kahn!" },
+  faehre: { name: "Fähre über die Ostsee", sky: ["#5FA8E2", "#DDF0F9"], far: ["sea", "#3F8FC6"], band: ["#3F8FC6"], near: ["#2F7FB8"],
+    mid: ["ship", "gulls", "gulls"], side: [], say: "Der Bus fährt auf die Fähre! Jetzt geht es übers Meer nach Dänemark." },
+};
+
+/** Reisebus-Fahrten aus data/coach.json: vom ZOB in Berlin zu jedem Ziel und zurück. */
+function addCoach(data) {
+  if (data.lines.reisebus) return;
+  const coach = data.coach || { home: null, targets: [] };
+  data.coach = coach;
+  const lines = [];
+  if (coach.home) {
+    const home = "COACH:" + coach.home.code;
+    data.stations[home] = coach.home.stop;
+    for (const tg of coach.targets) {
+      const key = "COACH:" + tg.code;
+      data.stations[key] = tg.name;
+      lines.push({ name: tg.name, color: tg.color, directions: [[home, key], [key, home]] });
+    }
+  }
+  data.lines.reisebus = lines;
+}
+
+/** Fahrzeit: „1½ Std.“ bzw. gesprochen „eineinhalb Stunden“ (auf halbe Stunden gerundet). */
+function coachTimeText(hours, spoken = false) {
+  const h = Math.max(0.5, Math.round(hours * 2) / 2);
+  const whole = Math.floor(h), half = h % 1 >= 0.5;
+  if (spoken) {
+    if (whole === 0) return "eine halbe Stunde";
+    const words = { 1: "ein", 2: "zwei", 3: "drei", 4: "vier", 5: "fünf", 6: "sechs", 7: "sieben", 8: "acht", 9: "neun", 10: "zehn" };
+    if (half) return (whole === 1 ? "eineinhalb" : `${words[whole] || whole}einhalb`) + " Stunden";
+    return whole === 1 ? "eine Stunde" : `${words[whole] || whole} Stunden`;
+  }
+  return (half ? `${whole}½` : String(whole)) + " Std.";
+}
+
+/** Landschaften der Strecke als [[Art, von, bis]] in Anteilen der Strecke, in Fahrtrichtung. */
+function coachSegments(target, direction) {
+  let segs = [], a = 0;
+  for (const [key, end] of target.biomes) { segs.push([key, a, end]); a = end; }
+  if (direction === 1) segs = segs.reverse().map(([k, a0, b0]) => [k, 1 - b0, 1 - a0]);
+  return segs;
+}
+
+/** Schilder an der Strecke: [Anteil, Art, Text, …]. Blaue Entfernungstafeln kommen dazu. */
+function coachSigns(target, home, direction) {
+  const dest = direction === 0 ? target : home;
+  const km = target.km;
+  const signs = [];
+  for (const sg of target.signs) {
+    const [kind, frac] = sg;
+    if (direction === 0) signs.push([frac, kind, ...sg.slice(2)]);
+    else if (kind === "brown") signs.push([1 - frac, kind, sg[2]]);
+    else if (kind === "border") signs.push([1 - frac, "border", "Deutschland", "Deutschland", "Guten Tag"]);
+  }
+  if (direction === 1) signs.push([0.94, "land", "Berlin"]);
+  for (const frac of [0.12, 0.5, 0.82]) {
+    if (signs.every(sg => Math.abs(frac - sg[0]) > 0.05)) {
+      const rest = km * (1 - frac);
+      signs.push([frac, "blue", dest.name, `${rest > 30 ? Math.round(rest / 10) * 10 : Math.round(rest)} km`]);
+    }
+  }
+  return signs.sort((p, q) => p[0] - q[0] || String(p[1]).localeCompare(String(q[1])));
+}
+
+function boxShape(c, x1, y1, x2, y2, fill, outline, width = 1) {
+  c.polygon([[x1, y1], [x2, y1], [x2, y2], [x1, y2]], { fill, outline, width });
+}
+
+/** Doppelstock-Reisebus von der Seite: yb = Straße, L = Länge, hold = Gepäckklappe 0…1 offen. */
+function drawCoach(c, cx, yb, L, color = "#00838F", accent = "#FF8F00", wheel = 0, hold = 0, faces = [], dest = null, font = null, flip = false) {
+  const mx = flip ? -1 : 1;
+  const X = x => cx + mx * x * L;
+  const P = pts => pts.map(([x, y]) => [X(x), yb - y * L]);
+  const R = (xa, ya, xb, yb2, fill, outline, width) => boxShape(c, Math.min(X(xa), X(xb)), yb - yb2 * L, Math.max(X(xa), X(xb)), yb - ya * L, fill, outline, width);
+  const top = 0.33, bot = 0.045;
+  const dark = "#22303C", glass = "#2E4656";
+  c.oval(X(-0.52), yb - 0.012 * L, X(0.52), yb + 0.012 * L, { fill: "#3C4248" });
+  const body = [[-0.5, bot + 0.01], [-0.5, top - 0.03], [-0.49, top - 0.005], [-0.46, top], [0.43, top], [0.47, top - 0.01],
+    [0.495, top - 0.05], [0.505, bot + 0.03], [0.5, bot], [-0.49, bot]];
+  c.polygon(P(body), { fill: "#F7F8F8", outline: "#9AA3AB", width: Math.max(1, L / 300) });
+  c.polygon(P([[-0.5, bot + 0.01], [-0.5, 0.15], [-0.3, 0.12], [0.05, 0.085], [0.3, 0.07], [0.505, 0.066], [0.505, bot + 0.03], [0.5, bot], [-0.49, bot]]), { fill: color });
+  c.polygon(P([[-0.5, 0.165], [-0.3, 0.135], [0.05, 0.1], [0.3, 0.085], [0.505, 0.08], [0.505, 0.073], [0.3, 0.078], [0.05, 0.092], [-0.3, 0.127], [-0.5, 0.157]]), { fill: accent });
+  c.polygon(P([[-0.47, top - 0.025], [0.4, top - 0.025], [0.44, top - 0.03], [0.47, top - 0.085], [-0.47, top - 0.085]]), { fill: glass });
+  for (const [xa, xb] of [[-0.47, -0.3], [-0.28, -0.1], [0.1, 0.31]]) R(xa, top - 0.19, xb, top - 0.125, glass);
+  for (const [fx, deck, skin, hair] of faces) {
+    const hy = top - (deck ? 0.06 : 0.16), r = 0.018;
+    c.oval(X(fx) - r * L, yb - (hy + r) * L, X(fx) + r * L, yb - (hy - r) * L, { fill: skin });
+    c.oval(X(fx) - r * L, yb - (hy + r * 1.1) * L, X(fx) + r * L, yb - (hy + r * 0.1) * L, { fill: hair });
+  }
+  for (const x of [-0.3, -0.12, 0.06, 0.24]) c.line([X(x), yb - (top - 0.025) * L, X(x), yb - (top - 0.085) * L], { fill: "#F7F8F8", width: Math.max(1, L / 160) });
+  c.polygon(P([[0.44, top - 0.012], [0.475, top - 0.02], [0.5, top - 0.07], [0.507, bot + 0.07], [0.45, bot + 0.07]]), { fill: "#3B5568" });
+  c.line(P([[0.46, top - 0.02], [0.49, top - 0.11]]), { fill: "#7D98AB", width: Math.max(1, L / 250) });
+  c.oval(X(0.465) - 0.018 * L, yb - 0.19 * L, X(0.465) + 0.018 * L, yb - 0.154 * L, { fill: "#E0AC85" });
+  c.rect(X(0.465) - 0.02 * L, yb - 0.192 * L, X(0.465) + 0.02 * L, yb - 0.182 * L, "#1F3A68");
+  R(0.33, bot + 0.005, 0.42, 0.215, "#2E4656", "#9AA3AB");
+  c.line([X(0.375), yb - 0.215 * L, X(0.375), yb - (bot + 0.005) * L], { fill: "#9AA3AB", width: Math.max(1, L / 250) });
+  if (dest && font) {
+    R(0.31, 0.228, 0.44, 0.26, "#111111");
+    c.text(X(0.375), yb - 0.244 * L, dest, font, LED);
+  }
+  const hx1 = -0.2, hx2 = 0.27, hy1 = bot + 0.005, hy2 = bot + 0.065;
+  c.line([X(hx1), yb - hy2 * L, X(hx2), yb - hy2 * L], { fill: "#5A6670", width: Math.max(1, L / 400) });
+  if (hold > 0) {
+    R(hx1, hy1, hx2, hy2, "#1E252C");
+    const fy = hy1 + (hy2 - hy1) * hold;
+    c.polygon(P([[hx1, hy2], [hx2, hy2], [hx2, fy + 0.012 * hold], [hx1, fy + 0.012 * hold]]), { fill: color, outline: "#5A6670" });
+  } else {
+    for (const x of [-0.04, 0.12]) c.line([X(x), yb - hy2 * L, X(x), yb - hy1 * L], { fill: darker(color, 0.75), width: Math.max(1, L / 300) });
+  }
+  c.oval(X(0.49) - 0.01 * L, yb - 0.08 * L, X(0.49) + 0.01 * L, yb - 0.06 * L, { fill: "#FFF6B0" });
+  R(-0.5, 0.08, -0.492, 0.13, "#D7263D");
+  c.line(P([[0.495, top - 0.03], [0.53, top - 0.02], [0.535, top - 0.09]]), { fill: dark, width: Math.max(1, L / 180), join: "round" });
+  R(0.527, top - 0.12, 0.543, top - 0.08, dark);
+  for (const wx of [0.34, -0.27, -0.38]) {
+    const r = 0.052;
+    c.oval(X(wx) - r * L, yb - 2 * r * L, X(wx) + r * L, yb, { fill: "#2B2B2B" });
+    c.oval(X(wx) - r * 0.55 * L, yb - r * 1.55 * L, X(wx) + r * 0.55 * L, yb - r * 0.45 * L, { fill: "#A8AEB5" });
+    for (let k = 0; k < 3; k++) {
+      const a = wheel * mx + k * 2 * Math.PI / 3;
+      c.line([X(wx), yb - r * L, X(wx) + Math.cos(a) * r * 0.5 * L, yb - r * L + Math.sin(a) * r * 0.5 * L], { fill: "#5A6068", width: Math.max(1, L / 250) });
+    }
+  }
+}
+
+function drawCoachIcon(c, cx, cy, length, flip = false) {
+  drawCoach(c, cx, cy + 0.17 * length, length, MODE.reisebus[3][1], "#FF8F00", 0, 0, [], null, null, flip);
+}
+
+/** Höhe der Berge am Horizont (Anteil der Bildhöhe) für eine Landschaft an der Stelle u. */
+function coachFarH(kind, u) {
+  if (kind === "flat") return 0.012 + 0.006 * Math.sin(u * 7.1) + 0.004 * Math.sin(u * 23.0);
+  if (kind === "forest") return 0.03 + 0.008 * Math.sin(u * 5.3) + 0.012 * Math.abs(Math.sin(u * 61.0));
+  if (kind === "hills") return 0.075 + 0.04 * Math.sin(u * 3.1) + 0.02 * Math.sin(u * 7.3 + 1) + 0.006 * Math.abs(Math.sin(u * 53.0));
+  if (kind === "alps") {
+    const tri = v => 1 - 2 * Math.abs(v - Math.floor(v) - 0.5);
+    return 0.15 + 0.1 * tri(u * 2.7) + 0.05 * tri(u * 7.9 + 0.3) + 0.02 * tri(u * 19.0);
+  }
+  if (kind === "mesa") {
+    const top = Math.max(0, Math.min(1, (Math.sin(u * 4.3) + Math.sin(u * 1.7) * 0.5 - 0.1) * 6));
+    return 0.03 + 0.07 * top + 0.01 * Math.sin(u * 17.0);
+  }
+  if (kind === "city") return 0.02 + 0.06 * rnd(Math.floor(u * 22), 331) ** 2;
+  return 0;
+}
+
+// --- Dinge in der Landschaft (Fuß bei x, y; q = Pixel pro Einheit, 1 Einheit ≈ 1 % der Bildhöhe) ---
+
+function clPine(c, x, y, q, i) {
+  const h = (11 + 5 * rnd(i, 401)) * q;
+  c.line([x, y, x + 0.3 * q, y - h], { fill: "#A0603A", width: Math.max(1, 0.8 * q) });
+  c.oval(x - 3.2 * q, y - h - 2.2 * q, x + 2.8 * q, y - h + 1.8 * q, { fill: "#2F5E3A" });
+  c.oval(x - 1.2 * q, y - h - 3.4 * q, x + 3.8 * q, y - h + 0.4 * q, { fill: "#3A6E44" });
+}
+function clFir(c, x, y, q, i) {
+  const h = (12 + 6 * rnd(i, 402)) * q;
+  c.rect(x - 0.5 * q, y - 1.5 * q, x + 0.5 * q, y, "#5A3A22");
+  c.polygon([[x - 3.5 * q, y - 1.5 * q], [x + 3.5 * q, y - 1.5 * q], [x, y - h]], { fill: "#24502F" });
+}
+function clTree(c, x, y, q, i, col = "#4E8C4E") {
+  const h = (9 + 4 * rnd(i, 403)) * q;
+  c.rect(x - 0.6 * q, y - h * 0.5, x + 0.6 * q, y, "#6B4A2E");
+  c.oval(x - 4 * q, y - h - 1.5 * q, x + 4 * q, y - h * 0.4, { fill: col });
+  c.oval(x - 2.5 * q, y - h - 2.5 * q, x + 3 * q, y - h * 0.7, { fill: mix(col, "#FFFFFF", 0.12) });
+}
+function clBirch(c, x, y, q, i) {
+  const h = (10 + 4 * rnd(i, 404)) * q;
+  c.rect(x - 0.5 * q, y - h * 0.8, x + 0.5 * q, y, "#F2F2EE");
+  for (let k = 0; k < 3; k++) {
+    const yy = y - (2 + k * 2.5) * q;
+    c.line([x - 0.5 * q, yy, x + 0.2 * q, yy], { fill: "#2B2B2B", width: Math.max(1, 0.4 * q) });
+  }
+  c.oval(x - 2.8 * q, y - h - 1.5 * q, x + 2.8 * q, y - h * 0.45, { fill: "#8CBF5A" });
+}
+function clBush(c, x, y, q) {
+  c.oval(x - 3 * q, y - 3.2 * q, x + 3 * q, y + 0.3 * q, { fill: "#5E9A4E" });
+  c.oval(x - 1 * q, y - 4 * q, x + 3.5 * q, y, { fill: "#6AA85A" });
+}
+function clReeds(c, x, y, q, i) {
+  for (let k = 0; k < 6; k++) {
+    const dx = (k - 2.5) * 0.8 * q;
+    c.line([x + dx, y, x + dx * 1.4, y - (4 + 2 * rnd(i, 410 + k)) * q], { fill: "#8A8A3A", width: Math.max(1, 0.4 * q) });
+  }
+  c.oval(x - 0.4 * q, y - 6.4 * q, x + 0.4 * q, y - 4.6 * q, { fill: "#6B4A2E" });
+}
+function clGrass(c, x, y, q, i) {
+  for (let k = 0; k < 5; k++) {
+    const dx = (k - 2) * 0.9 * q;
+    c.line([x + dx, y, x + dx * 1.8, y - (2.5 + 1.5 * rnd(i, 420 + k)) * q], { fill: "#9AA05A", width: Math.max(1, 0.35 * q) });
+  }
+}
+function clLamp(c, x, y, q) {
+  c.line([x, y, x, y - 12 * q, x + 2 * q, y - 12.5 * q], { fill: "#6E7378", width: Math.max(1, 0.5 * q) });
+  c.oval(x + 1.2 * q, y - 13 * q, x + 3 * q, y - 12 * q, { fill: "#F4E6A0" });
+}
+/** Hochsitz für Jäger am Waldrand. */
+function clStand(c, x, y, q) {
+  const col = "#7A5A3A";
+  for (const dx of [-1.5, 1.5]) c.line([x + dx * q, y, x + dx * 0.6 * q, y - 8 * q], { fill: col, width: Math.max(1, 0.5 * q) });
+  for (let k = 0; k < 4; k++) {
+    const yy = y - (1.5 + k * 1.7) * q;
+    c.line([x - 1.3 * q, yy, x + 1.3 * q, yy], { fill: col, width: Math.max(1, 0.3 * q) });
+  }
+  c.rect(x - 1.8 * q, y - 11 * q, x + 1.8 * q, y - 8 * q, col);
+  c.polygon([[x - 2.4 * q, y - 11 * q], [x + 2.4 * q, y - 11 * q], [x, y - 13 * q]], { fill: "#5A4030" });
+}
+function clVine(c, x, y, q) {
+  c.line([x, y, x, y - 4 * q], { fill: "#6B4A2E", width: Math.max(1, 0.4 * q) });
+  c.oval(x - 1.6 * q, y - 5 * q, x + 1.6 * q, y - 2 * q, { fill: "#5E9A3E" });
+  c.oval(x - 0.6 * q, y - 2.6 * q, x + 0.6 * q, y - 1.4 * q, { fill: "#6E3A6E" });
+}
+function clJuniper(c, x, y, q) {
+  c.oval(x - 1.6 * q, y - 7 * q, x + 1.6 * q, y + 0.2 * q, { fill: "#2F5A3A" });
+}
+function clTulips(c, x, y, q, i) {
+  const cols = ["#E8483B", "#F2D43A", "#F07FA8", "#FFFFFF"];
+  for (let k = 0; k < 7; k++) {
+    const dx = (k - 3) * 1.3 * q;
+    const col = cols[Math.floor(rnd(i, 430) * 4 + Math.floor(k / 3)) % 4];
+    c.line([x + dx, y, x + dx, y - 2 * q], { fill: "#4E8C3E", width: Math.max(1, 0.3 * q) });
+    c.oval(x + dx - 0.6 * q, y - 2.8 * q, x + dx + 0.6 * q, y - 1.6 * q, { fill: col });
+  }
+}
+
+const SIDE_DRAW = { pine: clPine, fir: clFir, tree: clTree, birch: clBirch, bush: clBush, reeds: clReeds, grass: clGrass, lamp: clLamp,
+  stand: clStand, vine: clVine, juniper: clJuniper, tulips: clTulips };
+
+function clHouse(c, x, y, q, w, h, wall, roof, timber = false) {
+  c.rect(x - w / 2 * q, y - h * q, x + w / 2 * q, y, wall);
+  c.polygon([[x - (w / 2 + 0.8) * q, y - h * q], [x + (w / 2 + 0.8) * q, y - h * q], [x, y - (h + w * 0.5) * q]], { fill: roof });
+  if (timber) {
+    for (let k = 0; k <= Math.floor(w / 2); k++) {
+      const xx = x + (-w / 2 + k * 2) * q;
+      c.line([xx, y, xx, y - h * q], { fill: "#5A3A22", width: Math.max(1, 0.3 * q) });
+    }
+    c.line([x - w / 2 * q, y - h / 2 * q, x + w / 2 * q, y - h / 2 * q], { fill: "#5A3A22", width: Math.max(1, 0.3 * q) });
+  } else {
+    c.rect(x - 0.25 * w * q, y - h * 0.65 * q, x - 0.05 * w * q, y - h * 0.35 * q, "#CFE3F2");
+    c.rect(x + 0.05 * w * q, y - h * 0.65 * q, x + 0.25 * w * q, y - h * 0.35 * q, "#CFE3F2");
+  }
+}
+
+function clChurch(c, x, y, q, onion = false) {
+  c.rect(x - 4 * q, y - 6 * q, x + 4 * q, y, "#F2EEE4");
+  c.polygon([[x - 4.5 * q, y - 6 * q], [x + 4.5 * q, y - 6 * q], [x + 2 * q, y - 9 * q], [x - 2 * q, y - 9 * q]], { fill: "#B04A35" });
+  c.rect(x + 2 * q, y - 13 * q, x + 5 * q, y, "#F2EEE4");
+  if (onion) {
+    c.oval(x + 1.6 * q, y - 16.5 * q, x + 5.4 * q, y - 12.5 * q, { fill: "#4E7A5E" });
+    c.polygon([[x + 2.6 * q, y - 16 * q], [x + 4.4 * q, y - 16 * q], [x + 3.5 * q, y - 19 * q]], { fill: "#4E7A5E" });
+  } else {
+    c.polygon([[x + 1.6 * q, y - 13 * q], [x + 5.4 * q, y - 13 * q], [x + 3.5 * q, y - 20 * q]], { fill: "#3E4A54" });
+  }
+}
+
+/** Ein Ding im Mittelgrund der Landschaft. */
+function midObject(c, kind, x, y, q, i, t) {
+  const Q = (pts) => pts.map(([px, py]) => [x + px * q, y + py * q]);
+  if (kind === "wind") {
+    const h = 26 * q;
+    c.polygon([[x - 0.9 * q, y], [x + 0.9 * q, y], [x + 0.4 * q, y - h], [x - 0.4 * q, y - h]], { fill: "#F2F4F5" });
+    c.rect(x - 0.8 * q, y - h - 0.8 * q, x + 1.8 * q, y - h + 0.8 * q, "#E6EAEC");
+    const a0 = t * 1.6 + i;
+    for (let k = 0; k < 3; k++) {
+      const a = a0 + k * 2 * Math.PI / 3;
+      c.line([x, y - h, x + Math.cos(a) * 11 * q, y - h + Math.sin(a) * 11 * q], { fill: "#F7F8F8", width: Math.max(1, 0.9 * q) });
+    }
+  } else if (kind === "village") {
+    [[-9, "#F2E4C8"], [-3, "#E8D6B0"], [9, "#F0E8DC"]].forEach(([dx, col], k) => clHouse(c, x + dx * q, y, q, 5, 4 + rnd(i, 440 + k) * 2, col, "#B04A35"));
+    clChurch(c, x + 2 * q, y, q);
+  } else if (kind === "trees") {
+    for (let k = 0; k < 4; k++) clTree(c, x + (k - 1.5) * 5 * q, y, q * 0.9, i * 7 + k, "#4E8C4E");
+  } else if (kind === "pines") {
+    for (let k = 0; k < 6; k++) clPine(c, x + (k - 2.5) * 3.8 * q, y, q * (0.85 + 0.3 * rnd(i, 450 + k)), i * 9 + k);
+  } else if (kind === "firs") {
+    for (let k = 0; k < 5; k++) clFir(c, x + (k - 2) * 4.2 * q, y, q * (0.8 + 0.4 * rnd(i, 455 + k)), i * 9 + k);
+  } else if (kind === "birches") {
+    for (let k = 0; k < 3; k++) clBirch(c, x + (k - 1) * 4.5 * q, y, q, i * 5 + k);
+  } else if (kind === "alders") {
+    for (let k = 0; k < 3; k++) clTree(c, x + (k - 1) * 6 * q, y, q * 1.1, i * 5 + k, "#3F7A3C");
+  } else if (kind === "block") {
+    for (let k = 0; k < 3; k++) {
+      const w = (6 + 4 * rnd(i, 460 + k)) * q, h = (8 + 14 * rnd(i, 463 + k)) * q;
+      const bx = x + (k - 1) * 8 * q;
+      const col = ["#C9CED6", "#E3D9C6", "#B8C4CE", "#E8C9A0"][Math.floor(rnd(i, 466 + k) * 4)];
+      c.rect(bx - w / 2, y - h, bx + w / 2, y, col);
+      for (let yy = 0; yy < Math.floor(h / q / 3); yy++) {
+        c.line([bx - w / 2 + q, y - (yy * 3 + 2) * q, bx + w / 2 - q, y - (yy * 3 + 2) * q], { fill: "#8FA3B5", width: Math.max(1, q), dash: [Math.max(1, q), Math.max(1, q)] });
+      }
+    }
+  } else if (kind === "tower") {
+    const w = 7 * q, h = 30 * q;
+    c.rect(x - w / 2, y - h, x + w / 2, y, "#9FB3C4");
+    for (let yy = 0; yy < 9; yy++) c.line([x - w / 2 + q, y - (yy * 3 + 2) * q, x + w / 2 - q, y - (yy * 3 + 2) * q], { fill: "#D6E4EE", width: Math.max(1, q) });
+  } else if (kind === "tree") {
+    clTree(c, x, y, q, i);
+  } else if (kind === "lake") {
+    c.oval(x - 14 * q, y - 1.5 * q, x + 14 * q, y + 1.5 * q, { fill: "#4F93C8" });
+    c.polygon(Q([[-2, -0.6], [3, -0.6], [2.4, 0.4], [-1.4, 0.4]]), { fill: "#FFFFFF" });
+    c.polygon(Q([[0.4, -0.8], [0.4, -7], [3.4, -1]]), { fill: "#FFFFFF" });
+  } else if (kind === "reeds") {
+    for (let k = 0; k < 3; k++) clReeds(c, x + (k - 1) * 3 * q, y, q * 0.8, i * 3 + k);
+  } else if (kind === "lighthouse") {
+    const h = 22 * q;
+    for (let k = 0; k < 5; k++) {
+      const ya = y - h * k / 5, yb = y - h * (k + 1) / 5, wa = 2.6 - 1.0 * k / 5, wb = 2.6 - 1.0 * (k + 1) / 5;
+      c.polygon([[x - wa * q, ya], [x + wa * q, ya], [x + wb * q, yb], [x - wb * q, yb]], { fill: k % 2 === 0 ? "#D7263D" : "#FFFFFF" });
+    }
+    boxShape(c, x - 1.8 * q, y - h - 3 * q, x + 1.8 * q, y - h, "#FFF3B0", "#3A3A3A");
+    c.polygon([[x - 2.2 * q, y - h - 3 * q], [x + 2.2 * q, y - h - 3 * q], [x, y - h - 5.5 * q]], { fill: "#D7263D" });
+    if (Math.floor(t * 1.2) % 2 === 0) c.polygon([[x, y - h - 1.5 * q], [x + 14 * q, y - h - 4 * q], [x + 14 * q, y - h + 1 * q]], { fill: "#FFF7C8" });
+  } else if (kind === "thatch") {
+    c.rect(x - 6 * q, y - 4.5 * q, x + 6 * q, y, "#FFFFFF");
+    c.polygon(Q([[-7.5, -4], [7.5, -4], [3, -10], [-3, -10]]), { fill: "#8A7A52" });
+    c.rect(x - 3 * q, y - 3 * q, x - 1 * q, y - 1.2 * q, "#3D8BD4");
+    c.rect(x + 1.5 * q, y - 3 * q, x + 3.5 * q, y - 1.2 * q, "#3D8BD4");
+  } else if (kind === "dune") {
+    c.polygon(Q([[-14, 0], [-10, -3], [-6, -5], [-2, -5.8], [2, -6], [7, -4.5], [11, -2], [14, 0]]), { fill: "#E8D9A8" });
+    for (let k = 0; k < 5; k++) clGrass(c, x + (k - 2) * 4 * q, y - (Math.abs(k - 2) < 2 ? 3 : 1) * q, q, i * 5 + k);
+  } else if (kind === "sheep") {
+    for (let k = 0; k < 3; k++) {
+      const sx = x + (k - 1) * 5 * q;
+      c.oval(sx - 2 * q, y - 3 * q, sx + 2 * q, y - 0.8 * q, { fill: "#F2F0EA" });
+      c.oval(sx + 1.4 * q, y - 3.2 * q, sx + 2.8 * q, y - 1.8 * q, { fill: "#2B2B2B" });
+      for (const dx of [-1.2, 1.0]) c.line([sx + dx * q, y - q, sx + dx * q, y], { fill: "#2B2B2B", width: Math.max(1, 0.35 * q) });
+    }
+  } else if (kind === "juniper") {
+    for (let k = 0; k < 3; k++) clJuniper(c, x + (k - 1) * 4 * q, y, q * (0.8 + 0.4 * rnd(i, 470 + k)));
+  } else if (kind === "timber") {
+    clHouse(c, x - 5 * q, y, q, 7, 6, "#F2E4C8", "#B04A35", true);
+    clHouse(c, x + 4 * q, y, q, 6, 5, "#F6EBD6", "#8C3A2A", true);
+  } else if (kind === "castle") {
+    c.polygon(Q([[-14, 0], [-10, -5], [-6, -8], [0, -9], [6, -9], [10, -6], [14, 0]]), { fill: "#5E8A4E" });
+    c.rect(x - 5 * q, y - 14 * q, x + 5 * q, y - 8 * q, "#C9B59A");
+    c.rect(x + 3 * q, y - 19 * q, x + 6 * q, y - 8 * q, "#C9B59A");
+    c.polygon(Q([[2.5, -19], [6.5, -19], [4.5, -23]]), { fill: "#5A6E7A" });
+    for (let k = 0; k < 5; k++) c.rect(x - 5 * q + k * 2 * q, y - 15 * q, x - 4 * q + k * 2 * q, y - 14 * q, "#C9B59A");
+  } else if (kind === "rocks") {
+    for (let k = 0; k < 3; k++) {
+      const rx = x + (k - 1) * 6 * q, rh = (12 + 10 * rnd(i, 475 + k)) * q, rw = (3 + 2 * rnd(i, 478 + k)) * q;
+      c.polygon([[rx - rw, y], [rx + rw, y], [rx + rw * 0.8, y - rh], [rx - rw * 0.7, y - rh]], { fill: "#C9A27A" });
+      c.line([rx - rw * 0.2, y, rx - rw * 0.1, y - rh], { fill: "#A9825C", width: Math.max(1, 0.5 * q) });
+      c.polygon([[rx - 2 * q, y - rh], [rx + 2 * q, y - rh], [rx, y - rh - 4 * q]], { fill: "#2F5E3A" });
+    }
+  } else if (kind === "steamer") {
+    c.rect(x - 18 * q, y - 0.5 * q, x + 18 * q, y + 1.5 * q, "#4F8FB0");
+    c.polygon(Q([[-8, -0.5], [8, -0.5], [7, -2.5], [-7, -2.5]]), { fill: "#FFFFFF" });
+    c.rect(x - 5 * q, y - 4.5 * q, x + 5 * q, y - 2.5 * q, "#FFFFFF");
+    c.rect(x - 0.6 * q, y - 8 * q, x + 0.6 * q, y - 4.5 * q, "#2B2B2B");
+    c.oval(x + 2 * q, y - 4 * q, x + 5 * q, y - 0.8 * q, { fill: "#C9302C" });
+  } else if (kind === "vines") {
+    c.polygon(Q([[-16, 0], [-11, -5], [-6, -9], [1, -11], [8, -11], [12, -7], [16, 0]]), { fill: "#8CAA5E" });
+    for (let k = 0; k < 6; k++) {
+      const yy = y - (1.2 + k * 1.4) * q, span = 14 - k * 1.8;
+      c.line([x - span * q, yy, x + span * q * 0.9, yy - 0.6 * q], { fill: "#4E7A34", width: Math.max(1, 0.7 * q), dash: [Math.max(1, q), Math.max(1, q * 0.6)] });
+    }
+  } else if (kind === "cows") {
+    for (let k = 0; k < 2; k++) {
+      const kx = x + (k - 0.5) * 7 * q;
+      c.rect(kx - 2.5 * q, y - 3.5 * q, kx + 2.5 * q, y - 1.2 * q, "#FFFFFF");
+      c.oval(kx - 1.6 * q, y - 3.5 * q, kx + 0.2 * q, y - 2.2 * q, { fill: "#2B2B2B" });
+      c.rect(kx + 2.3 * q, y - 4 * q, kx + 3.8 * q, y - 2.4 * q, "#FFFFFF");
+      for (const dx of [-2, -1, 1.4, 2.2]) c.line([kx + dx * q, y - 1.2 * q, kx + dx * q, y], { fill: "#5A5A5A", width: Math.max(1, 0.35 * q) });
+    }
+  } else if (kind === "onion") {
+    clChurch(c, x, y, q, true);
+    clHouse(c, x - 8 * q, y, q, 5, 4, "#F4EEE2", "#8C4A2A");
+  } else if (kind === "farm") {
+    c.rect(x - 7 * q, y - 5 * q, x + 7 * q, y, "#F4EEE2");
+    c.rect(x - 7 * q, y - 8 * q, x + 7 * q, y - 5 * q, "#9A6A3A");
+    c.polygon(Q([[-9, -8], [9, -8], [0, -12]]), { fill: "#6E4A2E" });
+    for (let k = 0; k < 4; k++) c.rect(x + (-5.5 + k * 3) * q, y - 7.5 * q, x + (-4 + k * 3) * q, y - 6.6 * q, "#E8483B");
+  } else if (kind === "mill") {
+    c.polygon(Q([[-3, 0], [3, 0], [1.8, -12], [-1.8, -12]]), { fill: "#6E4A3A" });
+    c.polygon(Q([[-2.2, -12], [2.2, -12], [0, -15]]), { fill: "#3A3A3A" });
+    const a0 = t * 0.9 + i, hx = x, hy = y - 12.5 * q;
+    for (let k = 0; k < 4; k++) {
+      const a = a0 + k * Math.PI / 2;
+      const ex = hx + Math.cos(a) * 10 * q, ey = hy + Math.sin(a) * 10 * q, nx = -Math.sin(a) * 1.3 * q, ny = Math.cos(a) * 1.3 * q;
+      const bx = hx + Math.cos(a) * 2 * q, by = hy + Math.sin(a) * 2 * q;
+      c.polygon([[bx, by], [ex, ey], [ex + nx, ey + ny], [bx + nx, by + ny]], { fill: "#F2EEE4", outline: "#5A4A3A" });
+    }
+  } else if (kind === "punt") {
+    c.rect(x - 16 * q, y - 0.5 * q, x + 16 * q, y + 1.5 * q, "#4C8FB5");
+    c.polygon(Q([[-8, -0.5], [8, -0.5], [9, -1.6], [-9, -1.6]]), { fill: "#5A3A22" });
+    for (let k = 0; k < 3; k++) {
+      c.oval(x + (-5 + k * 3) * q, y - 4 * q, x + (-3.6 + k * 3) * q, y - 2.6 * q, { fill: SKIN[k] });
+      c.rect(x + (-5.2 + k * 3) * q, y - 2.6 * q, x + (-3.4 + k * 3) * q, y - 1.6 * q, SHIRT[k + 1]);
+    }
+    c.line([x + 6 * q, y - 6 * q, x + 9 * q, y + 1.5 * q], { fill: "#8A6A3A", width: Math.max(1, 0.4 * q) });
+    c.oval(x + 5.3 * q, y - 6.6 * q, x + 6.7 * q, y - 5.2 * q, { fill: SKIN[0] });
+  } else if (kind === "log") {
+    c.rect(x - 5 * q, y - 5 * q, x + 5 * q, y, "#8A5A34");
+    c.polygon(Q([[-7, -5], [7, -5], [0, -10]]), { fill: "#7A6A4A" });
+    c.rect(x - 1 * q, y - 3.5 * q, x + 1.4 * q, y - 1.5 * q, "#2E5A7A");
+  } else if (kind === "ship") {
+    c.polygon(Q([[-14, -3], [14, -3], [11, 0], [-12, 0]]), { fill: "#F4F4F4" });
+    c.rect(x - 9 * q, y - 6 * q, x + 7 * q, y - 3 * q, "#FFFFFF");
+    c.rect(x + 2 * q, y - 9 * q, x + 5 * q, y - 6 * q, "#C8102E");
+    c.line([x - 12 * q, y - 1.5 * q, x + 12 * q, y - 1.5 * q], { fill: "#1F3A68", width: Math.max(1, 0.8 * q) });
+  } else if (kind === "gulls") {
+    for (let k = 0; k < 3; k++) {
+      const gx = x + (k - 1) * 6 * q, gy = y - (14 + 5 * rnd(i, 480 + k)) * q + Math.sin(t * 2 + k) * q;
+      const wing = 2.5 * q * (0.8 + 0.4 * Math.abs(Math.sin(t * 6 + k + i)));
+      c.line([gx - wing, gy - wing * 0.4, gx, gy, gx + wing, gy - wing * 0.4], { fill: "#F4F4F4", width: Math.max(1, 0.5 * q), join: "round" });
+    }
+  }
+}
+
+/** Schild am Straßenrand: blau (Entfernung), braun (Sehenswürdigkeit), weiß (Bundesland), Europa (Grenze). */
+function drawRoadSign(c, app, x, yGround, s, sign, H) {
+  const kind = sign[1];
+  const f = app.font(15, "bold"), f2 = app.font(12, "bold");
+  let lines, fill, ink;
+  if (kind === "blue") [lines, fill, ink] = [[sign[2] + "  " + sign[3]], "#1D5FA8", "white"];
+  else if (kind === "brown") [lines, fill, ink] = [[sign[2]], "#7A4A28", "white"];
+  else if (kind === "land") [lines, fill, ink] = [["Willkommen in", sign[2]], "#FFFFFF", "#2B2B2B"];
+  else [lines, fill, ink] = [[sign[2]], "#1D4FA8", "white"];
+  const tw = Math.max(...lines.map(t => f.measure(t))) + 24 * s + (kind === "border" ? 40 * s : 0);
+  const th = 30 * s * lines.length + 8 * s;
+  const top = yGround - 0.3 * H;
+  for (const dx of [-tw * 0.3, tw * 0.3]) c.rect(x + dx - 2 * s, top + th, x + dx + 2 * s, yGround, "#8E969E");
+  c.roundRect(x - tw / 2, top, x + tw / 2, top + th, 6 * s, { fill, outline: kind !== "land" ? "white" : "#2B2B2B", width: Math.max(1, 2 * s) });
+  const tx = x + (kind === "border" ? 20 * s : 0);
+  lines.forEach((t, k) => c.text(tx, top + 19 * s + k * 30 * s, t, k === lines.length - 1 ? f : f2, ink));
+  if (kind === "border") {
+    const ex = x - tw / 2 + 24 * s, ey = top + th / 2, er = 12 * s;
+    for (let k = 0; k < 12; k++) {
+      const a = 2 * Math.PI * k / 12, sx = ex + Math.cos(a) * er, sy = ey + Math.sin(a) * er;
+      c.oval(sx - 1.8 * s, sy - 1.8 * s, sx + 1.8 * s, sy + 1.8 * s, { fill: "#FFD617" });
+    }
+  }
+}
+
+class CoachScreen extends Screen {
+  /** Reisebus-Fahrt: am ZOB einsteigen (Gepäck mit Ö einladen), über die Autobahn durch wechselnde Landschaften,
+   *  Pause an der Raststätte (P), Ankunft am Ziel – und zurück (R). */
+  constructor(app, index, direction = 0, linesScreen = null) {
+    super(app);
+    this.kind = "reisebus";
+    this.index = index;
+    this.linesScreen = linesScreen;
+    this.line = app.data.lines.reisebus[index];
+    this.dest = app.data.coach.targets[index];
+    this.home = app.data.coach.home;
+    this.direction = direction;
+    const rng = seededRandom(this.dest.code);
+    const seats = [];
+    for (let k = 0; k < 9; k++) seats.push([-0.43 + k * 0.1, true]);
+    seats.push([-0.42, false], [-0.2, false], [0.15, false], [0.25, false]);
+    this.faces = [];
+    for (const [fx, deck] of seats) { const sk = rng.choice(SKIN), ha = rng.choice(HAIR); if (rng.random() < 0.75) this.faces.push([fx, deck, sk, ha]); }
+    this.walkers = [0, 1, 2, 3].map(() => randomLook(rng));
+    this.weathers = {};
+    for (const p of [this.home, this.dest]) this.weathers[p.code] = flightWeather(p, app.today);
+    this.startStop();
+  }
+
+  startStop() {
+    this.phase = "stop";
+    this.X = 0;
+    this.v = 0;
+    this.boostUntil = 0;
+    this.last = now();
+    this.wheel = 0;
+    this.hold = null;
+    this.restAt = null;
+    this.restSpot = null;      // wo die Raststätte steht (bleibt sichtbar, bis sie aus dem Bild ist)
+    this.restT0 = null;
+    this.fact = 0;
+    this.passed = new Set();
+    this.biomeNow = null;
+    this.segs = coachSegments(this.dest, this.direction);
+    this.signs = coachSigns(this.dest, this.home, this.direction);
+    this.total = COACH_V * (14 + 3.5 * this.dest.hours);
+    this.say(`Reisebus ${this.direction === 0 ? this.target.to : "nach Berlin"}! Ö: Gepäck · ▼: Los`, 4);
+  }
+
+  // --- Zustand ---
+  get origin() { return this.direction === 0 ? this.home : this.dest; }
+  get target() { return this.direction === 0 ? this.dest : Object.assign({}, this.home, { to: "nach Berlin", at: "in Berlin" }); }
+  say(text, seconds = 2.5) { this.message = [text, now() + seconds]; }
+  progress() { return Math.max(0, Math.min(1, this.X / this.total)); }
+
+  /** [[Landschaft, Gewicht]] an der Stelle Xr der Strecke – an den Grenzen gehen zwei ineinander über. */
+  biomeMix(Xr) {
+    const f = Math.max(0, Math.min(1, Xr / this.total)), tw = 0.7 / this.total, segs = this.segs;
+    for (let k = 0; k < segs.length; k++) {
+      const [key, a, b] = segs[k];
+      if (f <= b || k === segs.length - 1) {
+        if (k + 1 < segs.length && f > b - tw / 2) {
+          const w = (f - (b - tw / 2)) / tw;
+          return [[key, 1 - w], [segs[k + 1][0], w]];
+        }
+        if (k > 0 && f < a + tw / 2) {
+          const w = ((a + tw / 2) - f) / tw;
+          return [[key, 1 - w], [segs[k - 1][0], w]];
+        }
+        return [[key, 1]];
+      }
+    }
+    return [[segs[segs.length - 1][0], 1]];
+  }
+  biomePick(Xr, r) {
+    const m = this.biomeMix(Xr);
+    return m.length > 1 && r < m[1][1] ? m[1][0] : m[0][0];
+  }
+  biomeAtBus() {
+    const m = this.biomeMix(this.X);
+    return m.reduce((p, q) => (q[1] > p[1] ? q : p))[0];
+  }
+  wxPlace() { return this.progress() < 0.5 ? this.origin : this.target; }
+  get weather() { return this.weathers[this.wxPlace().code] || "klar"; }
+  kmLeft() { return this.dest.km * (1 - this.progress()); }
+
+  // --- Bewegung ---
+  /** Bus ein Stück weiterfahren lassen (Anfahren, Reisetempo, Bremsen vor der Raststätte und am Ziel). */
+  advance(dt) {
+    while (dt > 0) {
+      const step = Math.min(dt, 0.05);
+      dt -= step;
+      if (!["drive", "rest_in", "arrive"].includes(this.phase)) continue;
+      if (this.phase === "drive") {
+        const goal = COACH_V * (now() < this.boostUntil ? 1.8 : 1.0);
+        this.v = this.v < goal ? Math.min(goal, this.v + COACH_A * step) : Math.max(goal, this.v - COACH_A * step);
+        const brake = this.v * this.v / (2 * COACH_A);
+        if (this.total - this.X <= brake) {
+          this.phase = "arrive";
+          this.say(`Gleich sind wir da – ${this.target.at}!`, 3);
+        }
+      } else {
+        const goalX = this.phase === "arrive" ? this.total : this.restAt;
+        this.v = Math.sqrt(Math.max(0, 2 * COACH_A * (goalX - this.X)));
+        if (goalX - this.X < 0.002 || this.v < 0.01) {
+          this.X = goalX;
+          this.v = 0;
+          if (this.phase === "arrive") {
+            this.phase = "arrived";
+            this.fact = 0;
+            this.say(`Willkommen ${this.target.at}!`, 4);
+            this.app.sound.speak(this.welcomeText());
+          } else {
+            this.phase = "rest";
+            this.restT0 = now();
+            this.say("Pause an der Raststätte! Beine vertreten, Eis essen … ▼: weiter", 4);
+            this.app.sound.speak("Pause an der Raststätte! Alle dürfen kurz aussteigen.");
+          }
+          return;
+        }
+      }
+      this.X += this.v * step;
+      this.wheel += this.v * step * 40;
+    }
+  }
+
+  /** Schilder und neue Landschaften ansagen, wenn der Bus daran vorbeikommt. */
+  events() {
+    this.signs.forEach((sg, k) => {
+      if (this.passed.has(k) || this.X < sg[0] * this.total) return;
+      this.passed.add(k);
+      if (sg[1] === "border") {
+        const text = `Wir fahren über die Grenze – willkommen in ${sg[3]}! Hier sagt man „${sg[4]}“.`;
+        this.say(text, 4);
+        this.app.sound.speak(text);
+      } else if (sg[1] === "land") this.say(`Willkommen in ${sg[2]}!`, 3);
+      else if (sg[1] === "brown") this.say(`Braunes Schild: ${sg[2]} – hier gibt es etwas Schönes zu sehen!`, 3);
+    });
+    const b = this.biomeAtBus();
+    if (b !== this.biomeNow) {
+      if (this.biomeNow !== null && (this.phase === "drive" || this.phase === "arrive")) {
+        if (b === "faehre") { this.say(BIOMES[b].say, 4); this.app.sound.speak(BIOMES[b].say); }
+        else if (this.biomeNow === "faehre") this.say("Der Bus rollt wieder von der Fähre an Land.", 3);
+        else this.say(`Die Landschaft ändert sich: ${BIOMES[b].name}`, 3);
+      }
+      this.biomeNow = b;
+    }
+  }
+
+  // --- Aktionen ---
+  go() {
+    const app = this.app;
+    if (this.hold) this.say("Erst die Gepäckklappe schließen: Taste Ö", 2);
+    else if (this.phase === "stop") {
+      this.phase = "drive";
+      const text = `Alle eingestiegen? Anschnallen, bitte – es geht los ${this.target.to}!`;
+      this.say(text, 3);
+      app.sound.speak(text);
+    } else if (this.phase === "drive") {
+      this.boostUntil = now() + 2.5;
+      this.say("Schneller! (Aber nur auf der Autobahn …)", 1.5);
+    } else if (this.phase === "rest") {
+      this.phase = "drive";
+      this.restAt = null;
+      this.say("Alle wieder an Bord? Weiter geht's!", 2.5);
+    } else if (this.phase === "arrived") {
+      this.say(this.direction === 0 ? "Zurück nach Berlin? Drücke R." : `Nochmal ${this.dest.to}? Drücke R.`, 2.5);
+    }
+    app.animate();
+  }
+
+  /** Taste P: an der nächsten Raststätte anhalten. */
+  pause() {
+    if (this.phase === "drive" && this.total - this.X > 2.5) {
+      this.phase = "rest_in";
+      this.restAt = this.restSpot = this.X + this.v * this.v / (2 * COACH_A) + 0.4;
+      this.say("Blinker rechts – wir fahren auf die Raststätte.", 3);
+    } else if (this.phase === "rest") this.go();
+    else if (this.phase === "stop" || this.phase === "arrived") this.say("Eine Pause gibt es unterwegs – auf der Autobahn an der Raststätte.", 2.5);
+    else this.say("Jetzt nicht – wir sind gleich da!", 2);
+    this.app.animate();
+  }
+
+  /** Taste Ö: Gepäckklappe auf, die Koffer werden ein- bzw. ausgeladen; nochmal Ö: Klappe zu. */
+  toggleHold() {
+    const t = now();
+    if (this.phase !== "stop" && this.phase !== "arrived") this.say("Die Gepäckklappe bleibt während der Fahrt zu!", 2);
+    else if (this.hold) {
+      const h = this.hold;
+      if (h.closing === null) {
+        if (t < h.done) this.say("Moment – gleich sind alle Koffer verstaut!", 1.5);
+        else { h.closing = t; this.say("Klappe zu!", 1.5); }
+      }
+    } else {
+      const way = this.phase === "stop" ? "in" : "out";
+      this.hold = { t0: t, closing: null, way, done: t + HOLD_T + 0.45 * CASE_COLORS.length + 0.8 };
+      this.say(way === "in" ? "Der Fahrer lädt die Koffer in den Gepäckraum." : "Der Fahrer holt die Koffer aus dem Gepäckraum.", 3);
+      this.app.sound.play("bus");
+    }
+    this.app.animate();
+  }
+
+  changeWeather() {
+    const place = this.wxPlace(), options = PHENOMENA.filter(w => w !== this.weather);
+    this.weathers[place.code] = options[Math.floor(Math.random() * options.length)];
+    this.say(`Wetter: ${WEATHER_NAMES[this.weather]}`, 2.5);
+    this.app.redraw();
+    this.app.animate();
+  }
+
+  /** Taste V: Die Reiseleitung erzählt etwas. */
+  announce() {
+    const tg = this.target, ph = this.phase;
+    let text, show;
+    if (ph === "stop") {
+      text = `Herzlich willkommen im Reisebus ${tg.to}! Die Fahrt dauert etwa ${coachTimeText(this.dest.hours, true)}. Bitte anschnallen!`;
+      if (this.direction === 0 && this.dest.country !== "Deutschland") text += ` Wir fahren ins Ausland, nach ${this.dest.country}.`;
+      show = `${this.origin.name} → ${tg.name} · ca. ${coachTimeText(this.dest.hours)}`;
+    } else if (["drive", "rest_in", "arrive"].includes(ph)) {
+      const b = BIOMES[this.biomeAtBus()], rest = this.kmLeft();
+      let facts = [b.say, `Noch etwa ${rest > 30 ? Math.round(rest / 10) * 10 : Math.round(rest)} Kilometer bis ${tg.name}.`];
+      if (this.direction === 0) facts = facts.concat(this.dest.facts);
+      text = show = facts[this.fact % facts.length];
+      this.fact += 1;
+    } else if (ph === "rest") {
+      text = show = "Hier an der Raststätte gibt es Toiletten, Essen und Eis. Gleich geht es weiter!";
+    } else {
+      const facts = this.direction === 0 ? this.dest.facts : this.home.facts;
+      text = show = facts[this.fact % facts.length];
+      this.fact += 1;
+    }
+    this.app.sound.speak(text);
+    this.say(show, 4);
+    this.app.animate();
+  }
+
+  welcomeText() {
+    if (this.direction === 1) return "Willkommen zurück in Berlin am ZOB! Bitte das Gepäck nicht vergessen.";
+    const tg = this.dest;
+    return `Willkommen ${tg.at}! ${tg.hello} ${FLIGHT_WEATHER_HERE[this.weather]} ${tg.facts[0]}`.replace("  ", " ");
+  }
+
+  returnTrip() {
+    if (this.phase !== "arrived") this.say("Erst ankommen – dann geht es zurück.", 2);
+    else if (this.hold) this.say("Erst die Gepäckklappe schließen: Taste Ö", 2.5);
+    else {
+      this.app.sound.stop();
+      this.direction = 1 - this.direction;
+      this.startStop();
+      this.app.redraw();
+    }
+    this.app.animate();
+  }
+
+  back() {
+    this.app.sound.stop();
+    this.app.show(this.linesScreen || new LinesScreen(this.app, "reisebus", this.index));
+  }
+
+  key(k, char) {
+    const ch = (char || "").toLowerCase();
+    if (DOOR_KEYS.has(char)) this.toggleHold();
+    else if (KEYS_NEXT.has(k) || KEYS_OK.has(k)) this.go();
+    else if (KEYS_BACK.has(k)) this.back();
+    else if (ch === "v") this.announce();
+    else if (ch === "r") this.returnTrip();
+    else if (ch === "p") this.pause();
+    else if (ch === "g") this.changeWeather();
+  }
+
+  tick() {
+    const t = now();
+    const dt = Math.min(0.25, t - this.last);
+    this.last = t;
+    this.advance(dt);
+    this.events();
+    if (this.hold && this.hold.closing !== null && t - this.hold.closing > HOLD_T) this.hold = null;
+    return true;
+  }
+
+  // --- Zeichnen ---
+  draw(c, w, h) {
+    const app = this.app, s = app.s;
+    const panelW = Math.min(430 * s, w * 0.38);
+    this.drawScene(c, 0, HEADER_H * s, w - panelW, h, w);
+    const color = this.line.color;
+    const [hh, left] = header(app, c, w, color, () => this.back());
+    const bx = left + 30 * s;
+    const bw = drawBadge(c, bx, hh / 2, this.dest.name, color, "reisebus", 64 * s, app.font(30, "bold"), 5 * s);
+    const tf = app.font(28, "bold");
+    c.text(bx + bw + 30 * s, hh / 2, fitText(tf, `${this.origin.name} → ${this.target.name}`, w - (bx + bw + 60 * s)), tf, textColorFor(color), "w");
+    drawWeatherButton(this, c, app, w - panelW - 20 * s, hh + 18 * s);
+    this.drawPanel(c, w, h, w - panelW, hh);
+  }
+
+  /** Bildlage des Wahrzeichens am Start bzw. Ziel (Mitte). */
+  lmX(x1, W, atEnd) {
+    return x1 + W * (BUS_X + LM_DX + ((atEnd ? this.total : 0) - this.X) * LM_F);
+  }
+
+  drawScene(c, x1, y1, x2, y2, fullX2) {
+    const app = this.app, s = app.s;
+    const W = x2 - x1, H = y2 - y1, X = this.X, tNow = now();
+    const busX = x1 + BUS_X * W;
+    const here = this.biomeMix(X);
+    const weather = this.weather, tint = WEATHER_TINT[weather];
+    const grey = { regen: 0.35, schnee: 0.15, gewitter: 0.6 }[weather] || 0;
+    const blend = (fn, m) => { let col = fn(BIOMES[m[0][0]]); for (const [k, wgt] of m.slice(1)) col = mix(col, fn(BIOMES[k]), wgt); return col; };
+
+    // Himmel
+    let sky = [0, 1].map(i => blend(b => b.sky[i], here));
+    if (tint) sky = sky.map(col => mix(col, tint[0], tint[1]));
+    const hy = y1 + 0.5 * H, bands = 8;
+    for (let i = 0; i < bands; i++) c.rect(x1, y1 + (hy - y1) * i / bands, fullX2, y1 + (hy - y1) * (i + 1) / bands + 1, mix(sky[0], sky[1], i / (bands - 1)));
+    if (!tint) {
+      if (weather === "sonne") drawSun(c, x1 + 0.84 * W, y1 + 0.13 * H, 34 * s);
+      else c.oval(x1 + 0.84 * W - 28 * s, y1 + 0.13 * H - 28 * s, x1 + 0.84 * W + 28 * s, y1 + 0.13 * H + 28 * s, { fill: "#FFE27A" });
+    }
+    if (weather === "regenbogen") drawRainbow(c, x1, y1, x2, hy);
+    if (weather === "gewitter") drawLightning(c, s, x1, y1, x2, hy, tNow);
+    const clTop = mix("#FFFFFF", "#8A919C", grey * 0.7), clBottom = mix("#E2E9F0", "#59606C", grey);
+    let first = Math.floor((X * 0.08 - 0.4) / 0.33);
+    for (let i = first; i < first + Math.floor((fullX2 - x1) / W / 0.33) + 4; i++) {
+      if (rnd(i, 7) < 0.45) continue;
+      drawCloud(c, x1 + (i * 0.33 - X * 0.08 + 0.02 * tNow) * W, y1 + (0.06 + 0.18 * rnd(i, 5)) * H, (0.03 + 0.025 * rnd(i, 6)) * H, clTop, clBottom);
+    }
+
+    // Berge am Horizont: Streifen für Streifen, damit die Landschaften ineinander übergehen
+    const n = 64, sw = (fullX2 - x1) / n;
+    let prev = null;
+    for (let k = 0; k <= n; k++) {
+      const xs = x1 + k * sw, dx = (xs - busX) / W, u = X * F_FAR + dx;
+      const m = this.biomeMix(X + dx / F_FAR);
+      const hgt = m.reduce((acc, [key, wgt]) => acc + coachFarH(BIOMES[key].far[0], u) * wgt, 0);
+      const snow = m.reduce((acc, [key, wgt]) => acc + (BIOMES[key].far[0] === "alps" ? wgt : 0), 0);
+      const sea = m.reduce((acc, [key, wgt]) => acc + (BIOMES[key].far[0] === "sea" ? wgt : 0), 0);
+      const col = mix(blend(b => b.far[1], m), sky[1], (0.35 - 0.2 * snow) + 0.3 * grey);
+      const cur = [xs, hy - hgt * H, col, snow, hgt, sea];
+      if (prev) {
+        const [px, py, pcol, psnow, phgt, psea] = prev;
+        if (phgt > 0.002 || hgt > 0.002) c.polygon([[px, hy + 1], [px, py], [xs + 1, cur[1]], [xs + 1, hy + 1]], { fill: pcol });
+        const line = hy - 0.24 * H;                              // Schneegrenze: nur die Gipfel sind weiß
+        if (psnow > 0.5 && (py < line || cur[1] < line)) {
+          c.polygon([[px, py], [xs + 1, cur[1]], [xs + 1, Math.max(cur[1], line)], [px, Math.max(py, line)]], { fill: mix("#FFFFFF", sky[1], 0.1) });
+        }
+        if (psea > 0.5) c.rect(px, hy - 1, xs + 1, hy + 0.03 * H, mix("#3F8FC6", sky[1], 0.25));
+      }
+      prev = cur;
+    }
+
+    // Boden: hinten (langsam) und vorn (schneller), in Feldern
+    const ground = (ya, yb, f, seg, palKey, salt) => {
+      const a = Math.floor((X * f + (x1 - busX) / W) / seg) - 1, b = Math.floor((X * f + (fullX2 - busX) / W) / seg) + 1;
+      for (let i = a; i <= b; i++) {
+        const u = (i + 0.5) * seg;
+        const pal = BIOMES[this.biomePick(u / f, rnd(i, salt + 1))][palKey];
+        const col = pal[Math.floor(rnd(i, salt) * pal.length)];
+        const sx1 = busX + (i * seg - X * f) * W;
+        if (TULIP_COLORS.includes(col)) {                       // Tulpenfeld: bunte Streifen im Grün
+          for (let r = 0; r < 5; r++) c.rect(sx1, ya + (yb - ya) * r / 5, sx1 + seg * W + 1, ya + (yb - ya) * (r + 1) / 5 + 1, mix(r % 2 === 0 ? col : "#7EC86A", "#7A828C", grey * 0.35));
+          continue;
+        }
+        c.rect(sx1, ya, sx1 + seg * W + 1, yb, mix(col, "#7A828C", grey * 0.35));
+      }
+    };
+    const seaHere = here.reduce((acc, [k, wgt]) => acc + (BIOMES[k].far[0] === "sea" ? wgt : 0), 0);
+    ground(hy + (seaHere > 0.5 ? 0.03 * H : 0), y1 + 0.585 * H, F_MID, 0.11, "band", 301);
+    ground(y1 + 0.585 * H, y1 + 0.705 * H, F_NEAR, 0.17, "near", 311);
+
+    // Wahrzeichen am Start und am Ziel
+    const lms = [];
+    for (const [atEnd, place] of [[false, this.origin], [true, this.target]]) {
+      const lx = this.lmX(x1, W, atEnd);
+      if (-0.8 * W < lx - x1 && lx - x1 < 1.9 * W) {
+        lms.push(lx);
+        const k = LM_K * H, gy = y1 + 0.63 * H, half = 0.75 * W;
+        c.rect(lx - half, y1 + 0.585 * H, lx + half, y1 + 0.705 * H, place.ground);
+        c.rect(lx - half, gy - 0.02 * H, lx + half, y1 + 0.585 * H + 1, place.far);
+        drawShapes(c, place.scene, lx, gy, k, [-half / k, half / k]);
+      }
+    }
+    const nearLandmark = x => lms.some(lx => Math.abs(x - lx) < 0.8 * W);
+
+    // Mittelgrund: Windräder, Dörfer, Wälder, Burgen …
+    let seg = 0.16;
+    first = Math.floor((X * F_MID + (x1 - busX) / W) / seg) - 2;
+    let last = Math.floor((X * F_MID + (fullX2 - busX) / W) / seg) + 2;
+    for (let i = first; i <= last; i++) {
+      const u = i * seg + rnd(i, 321) * seg * 0.5;
+      const opts = BIOMES[this.biomePick(u / F_MID, rnd(i, 322))].mid;
+      if (!opts.length || rnd(i, 323) < 0.25) continue;
+      const ox = busX + (u - X * F_MID) * W;
+      if (nearLandmark(ox)) continue;
+      midObject(c, opts[Math.floor(rnd(i, 324) * opts.length)], ox, y1 + 0.585 * H, 0.0055 * H, i, tNow);
+    }
+
+    // Straßenrand: Bäume und Büsche
+    seg = 0.09;
+    first = Math.floor((X * F_NEAR + (x1 - busX) / W) / seg) - 2;
+    last = Math.floor((X * F_NEAR + (fullX2 - busX) / W) / seg) + 2;
+    for (let i = first; i <= last; i++) {
+      const u = i * seg + rnd(i, 331) * seg * 0.6;
+      const opts = BIOMES[this.biomePick(u / F_NEAR, rnd(i, 332))].side;
+      if (!opts.length || rnd(i, 333) < 0.2) continue;
+      const ox = busX + (u - X * F_NEAR) * W;
+      if (nearLandmark(ox) && rnd(i, 334) < 0.7) continue;
+      SIDE_DRAW[opts[Math.floor(rnd(i, 335) * opts.length)]](c, ox, y1 + (0.69 + 0.012 * rnd(i, 336)) * H, 0.0095 * H, i);
+    }
+
+    // Autobahn – oder auf der Fähre das Autodeck mitten auf dem Meer
+    const ferry = here.reduce((acc, [k, wgt]) => acc + (k === "faehre" ? wgt : 0), 0) > 0.5;
+    const roadY = y1 + 0.925 * H, L = Math.min(0.5 * W, 1.0 * H);
+    if (ferry) {
+      for (let i = 0; i < 6; i++) c.rect(x1, y1 + 0.705 * H + i * 0.05 * H, fullX2, y1 + 0.705 * H + (i + 1) * 0.05 * H + 1, mix("#2F7FB8", "#1B4F7A", i / 5));
+      for (let i = Math.floor(X / 0.15) - 1; i < Math.floor(X / 0.15) + Math.floor((fullX2 - x1) / W / 0.15) + 3; i++) {
+        const wx = busX + (i * 0.15 + rnd(i, 341) * 0.06 - X) * W, yy = y1 + (0.72 + 0.2 * rnd(i, 342)) * H;
+        c.line([wx, yy, wx + 0.04 * W, yy], { fill: "#8FC3E6", width: Math.max(1, 2 * s) });
+      }
+      // Aufbau der Fähre hinter dem Bus: Fensterreihe, Brücke, roter Schornstein; darunter das Autodeck
+      const sx1 = busX - 0.72 * L, sx2 = busX + 0.7 * L;
+      c.rect(sx1 + 0.12 * L, roadY - 0.78 * L, sx1 + 0.24 * L, roadY - 0.6 * L, "#C8102E");
+      c.rect(sx1 + 0.12 * L, roadY - 0.8 * L, sx1 + 0.24 * L, roadY - 0.76 * L, "#2B2B2B");
+      boxShape(c, sx1 + 0.02 * L, roadY - 0.6 * L, busX + 0.2 * L, roadY - 0.36 * L, "#FFFFFF", "#C9CED6");
+      boxShape(c, busX - 0.02 * L, roadY - 0.72 * L, busX + 0.2 * L, roadY - 0.6 * L, "#FFFFFF", "#C9CED6");
+      c.rect(busX + 0.01 * L, roadY - 0.69 * L, busX + 0.19 * L, roadY - 0.64 * L, "#2E4656");
+      for (let k = 0; k < 11; k++) {
+        const wx = sx1 + (0.06 + k * 0.075) * L;
+        c.rect(wx, roadY - 0.54 * L, wx + 0.045 * L, roadY - 0.48 * L, "#9FD8F2");
+      }
+      c.rect(sx1, roadY - 0.36 * L, sx2, roadY, "#5A6068");
+      c.rect(sx1, roadY - 0.36 * L, sx2, roadY - 0.34 * L, "#C9CED6");
+      c.rect(sx1, roadY - 0.01 * L, sx2, roadY, "#3A3F45");
+    } else {
+      const sideCol = blend(b => b.near[0], here);
+      c.rect(x1, y1 + 0.705 * H, fullX2, y1 + 0.745 * H, "#6E7378");
+      c.rect(x1, y1 + 0.745 * H, fullX2, y1 + 0.76 * H, mix(sideCol, "#7A828C", 0.4));
+      c.rect(x1, y1 + 0.76 * H, fullX2, y1 + 0.94 * H, "#80858A");
+      c.rect(x1, y1 + 0.94 * H, fullX2, y2, mix(sideCol, "#7A828C", grey * 0.35));
+      c.line([x1, y1 + 0.935 * H, fullX2, y1 + 0.935 * H], { fill: "#F4F4F4", width: Math.max(1, 3 * s) });
+      for (const [laneY, dash] of [[0.725, 0.09], [0.8, 0.12]]) {
+        const f0 = Math.floor((X - (busX - x1) / W) / dash) - 1;
+        for (let i = f0; i < f0 + Math.floor((fullX2 - x1) / W / dash) + 3; i++) {
+          const dx1 = busX + (i * dash - X) * W;
+          c.line([dx1, y1 + laneY * H, dx1 + dash * 0.45 * W, y1 + laneY * H], { fill: "#F4F4F4", width: Math.max(1, 2 * s) });
+        }
+      }
+      // Leitplanke in der Mitte
+      c.line([x1, y1 + 0.748 * H, fullX2, y1 + 0.748 * H], { fill: "#C9CED6", width: Math.max(2, 4 * s) });
+      let f0 = Math.floor((X - (busX - x1) / W) / 0.05) - 1;
+      for (let i = f0; i < f0 + Math.floor((fullX2 - x1) / W / 0.05) + 3; i++) {
+        const px = busX + (i * 0.05 - X) * W;
+        c.line([px, y1 + 0.746 * H, px, y1 + 0.762 * H], { fill: "#8E969E", width: Math.max(1, 2 * s) });
+      }
+      // Gegenverkehr und Überholer (nicht im Stand)
+      if (["drive", "rest_in", "arrive"].includes(this.phase)) {
+        const vrel = this.v / COACH_V;
+        const wrap = (v, m) => ((v % m) + m) % m;
+        for (let i = 0; i < 6; i++) {
+          const xx = wrap(i * 0.6 + rnd(i, 351) * 0.3 - X - tNow * 0.5, 3.6) - 0.6;
+          this.drawCar(c, x1 + xx * W, y1 + 0.742 * H, 0.055 * W, CASE_COLORS[i % 6], true, i);
+        }
+        for (let i = 0; i < 2; i++) {
+          const xx = wrap(i * 1.7 + rnd(i, 352) + tNow * 0.13 * (0.3 + vrel), 3.4) - 0.6;
+          this.drawCar(c, x1 + xx * W, y1 + 0.79 * H, 0.075 * W, ["#5A6E8A", "#E8E4DC"][i], false, i + 7);
+        }
+      }
+      // Bushaltestelle am Start und am Ziel: Bordstein und Bussteig
+      for (const base of [0, this.total]) {
+        const bx1 = busX + (base - 0.55 - X) * W, bx2 = busX + (base + 0.75 - X) * W;
+        if (bx2 < x1 || bx1 > fullX2) continue;
+        c.rect(bx1, y1 + 0.94 * H, bx2, y2, "#C9CED2");
+        c.rect(bx1, y1 + 0.94 * H, bx2, y1 + 0.955 * H, "#E6E8EA");
+        const px = busX + (base + 0.62 - X) * W;
+        c.line([px, y2 - 2 * s, px, y1 + 0.78 * H], { fill: "#6E7378", width: Math.max(2, 4 * s) });
+        c.oval(px - 16 * s, y1 + 0.75 * H, px + 16 * s, y1 + 0.75 * H + 32 * s, { fill: "#F2D21B", outline: "#2E7D32", width: Math.max(1, 3 * s) });
+        c.text(px, y1 + 0.75 * H + 16 * s, "H", app.font(18, "bold"), "#2E7D32");
+      }
+      // Leitpfosten vorn am Rand
+      f0 = Math.floor((X * 1.08 - (busX - x1) / W) / 0.25) - 1;
+      for (let i = f0; i < f0 + Math.floor((fullX2 - x1) / W / 0.25) + 3; i++) {
+        const px = busX + (i * 0.25 - X * 1.08) * W;
+        if ([0, this.total].some(b => busX + (b - 0.55 - X) * W < px && px < busX + (b + 0.75 - X) * W)) continue;
+        c.rect(px - 3 * s, y1 + 0.955 * H, px + 3 * s, y1 + 0.99 * H, "#F4F4F4");
+        c.rect(px - 3 * s, y1 + 0.962 * H, px + 3 * s, y1 + 0.97 * H, "#2B2B2B");
+      }
+    }
+
+    // Schilder am Straßenrand
+    for (const sg of this.signs) {
+      const sx = busX + (sg[0] * this.total + 0.9 - X) * W;
+      if (x1 - 0.3 * W < sx && sx < fullX2 + 0.3 * W && !ferry) drawRoadSign(c, app, sx, y1 + 0.705 * H, s, sg, H);
+    }
+
+    // Raststätte
+    if (this.restSpot !== null && Math.abs(this.restSpot - X) < 2.0) {
+      const rx = busX + (this.restSpot - X) * W + 0.25 * W, gy = y1 + 0.705 * H;
+      c.rect(rx - 0.2 * W, gy - 0.12 * H, rx + 0.12 * W, gy, "#E8E2D4");
+      c.rect(rx - 0.21 * W, gy - 0.13 * H, rx + 0.13 * W, gy - 0.115 * H, "#1D5FA8");
+      c.rect(rx - 0.18 * W, gy - 0.1 * H, rx + 0.1 * W, gy - 0.04 * H, "#9FD8F2");
+      c.rect(rx + 0.15 * W, gy - 0.14 * H, rx + 0.42 * W, gy - 0.125 * H, "#F4F4F4");
+      for (const px of [rx + 0.17 * W, rx + 0.4 * W]) c.rect(px - 2 * s, gy - 0.125 * H, px + 2 * s, gy, "#A8AEB5");
+      for (const px of [rx + 0.24 * W, rx + 0.33 * W]) c.rect(px - 7 * s, gy - 0.05 * H, px + 7 * s, gy, "#E8483B");
+      c.roundRect(rx - 0.08 * W, gy - 0.26 * H, rx + 0.08 * W, gy - 0.16 * H, 6 * s, { fill: "#1D5FA8", outline: "white", width: Math.max(1, 2 * s) });
+      c.text(rx, gy - 0.21 * H, "Raststätte", app.font(15, "bold"), "white");
+      c.line([rx, gy - 0.16 * H, rx, gy - 0.13 * H], { fill: "#8E969E", width: Math.max(2, 3 * s) });
+    }
+
+    // Der Reisebus
+    const bob = !ferry ? Math.sin(tNow * 9) * 0.8 * s * Math.min(1, this.v / COACH_V) : Math.sin(tNow * 1.3) * 2 * s;
+    let holdOpen = 0;
+    if (this.hold) {
+      holdOpen = Math.min(1, (tNow - this.hold.t0) / HOLD_T);
+      if (this.hold.closing !== null) holdOpen = Math.max(0, 1 - (tNow - this.hold.closing) / HOLD_T);
+    }
+    drawCoach(c, busX, roadY + bob, L, MODE.reisebus[3][1], "#FF8F00", this.wheel, holdOpen, this.faces, this.target.name,
+      app.font(Math.max(7, L / s * 0.022), "bold"));
+    if (ferry) {
+      // Rumpf vor dem Bus mit Bug nach rechts, davor Wasser mit Wellen
+      const sx1 = busX - 0.72 * L, sx2 = busX + 0.7 * L, wl = roadY + 0.07 * L;
+      c.polygon([[sx1, roadY - 0.05 * L], [sx2, roadY - 0.05 * L], [sx2 + 0.14 * L, roadY - 0.36 * L], [sx2 + 0.2 * L, roadY - 0.36 * L],
+        [sx2 + 0.08 * L, wl], [sx1 + 0.03 * L, wl]], { fill: "#F4F4F4", outline: "#C9CED6" });
+      c.polygon([[sx1, roadY - 0.005 * L], [sx2 + 0.1 * L, roadY - 0.005 * L], [sx2 + 0.095 * L, roadY + 0.02 * L], [sx1 + 0.01 * L, roadY + 0.02 * L]], { fill: "#1F3A68" });
+      c.rect(x1, wl, fullX2, y2, "#2A74AA");
+      for (let i = Math.floor(X / 0.11) - 1; i < Math.floor(X / 0.11) + Math.floor((fullX2 - x1) / W / 0.11) + 3; i++) {
+        const wx = busX + (i * 0.11 + rnd(i, 343) * 0.05 - X) * W;
+        c.line([wx, wl + 3 * s, wx + 0.05 * W, wl + 3 * s], { fill: "#CFE8F6", width: Math.max(1, 3 * s) });
+      }
+    }
+    if (this.hold) this.drawLuggage(c, busX, roadY, L, y1, H, tNow);
+    if (this.phase === "rest" && this.restT0) this.drawBreak(c, busX, roadY, L, y1, H, tNow - this.restT0);
+    if (PRECIPITATION.includes(weather)) drawPrecipitation(c, s, weather, x1, y1, fullX2, y2, this.v / COACH_V, tNow);
+
+    // Anzeige oben links
+    if (["drive", "rest_in", "arrive"].includes(this.phase)) {
+      const kmh = Math.round(100 * this.v / COACH_V);
+      const text = `${kmh} km/h  ·  noch ${Math.round(this.kmLeft())} km  ·  ${BIOMES[this.biomeAtBus()].name}`;
+      const f = app.font(17, "bold"), tw = f.measure(text) + 30 * s;
+      c.roundRect(x1 + 20 * s, y1 + 18 * s, x1 + 20 * s + tw, y1 + 58 * s, 20 * s, { fill: "#1E2A38" });
+      c.text(x1 + 20 * s + tw / 2, y1 + 38 * s, text, f, LED);
+    }
+  }
+
+  /** Kleines Auto (Gegenverkehr fährt nach links); y = Straße. */
+  drawCar(c, x, y, length, color, left, i) {
+    const m = left ? -1 : 1, h = 0.32 * length;
+    if (rnd(i, 360) < 0.25) {
+      const [tx1, tx2] = m > 0 ? [x - 0.5 * length, x + 0.28 * length] : [x - 0.28 * length, x + 0.5 * length];
+      const [cx1, cx2] = m > 0 ? [x + 0.3 * length, x + 0.5 * length] : [x - 0.5 * length, x - 0.3 * length];
+      boxShape(c, tx1, y - 0.55 * length, tx2, y - 0.1 * length, "#E6E8EA", "#9AA3AB");
+      c.rect(cx1, y - 0.4 * length, cx2, y - 0.1 * length, color);
+    } else {
+      c.polygon([[x - 0.5 * length, y - 0.1 * length], [x - 0.5 * length, y - h * 0.6], [x - 0.2 * m * length, y - h], [x + 0.2 * m * length, y - h],
+        [x + 0.5 * length, y - h * 0.55], [x + 0.5 * length, y - 0.1 * length]], { fill: color });
+      c.polygon([[x - 0.14 * m * length, y - h * 0.92], [x + 0.16 * m * length, y - h * 0.92], [x + 0.26 * m * length, y - h * 0.6], [x - 0.24 * m * length, y - h * 0.6]], { fill: "#CFE3F2" });
+    }
+    for (const wx of [-0.3, 0.3]) c.oval(x + wx * length - 0.08 * length, y - 0.17 * length, x + wx * length + 0.08 * length, y - 0.01 * length, { fill: "#2B2B2B" });
+  }
+
+  /** Koffer wandern zwischen Bussteig und Gepäckraum; der Fahrer hilft. */
+  drawLuggage(c, busX, roadY, L, y1, H, tNow) {
+    const h = this.hold, t = tNow - h.t0 - HOLD_T, closing = h.closing !== null;
+    const sideY = y1 + 0.985 * H;
+    drawPerson(c, busX + 0.33 * L, sideY, 0.2 * H, { skin: "#E0AC85", hair: "#5A3A22", shirt: "#1F3A68", pants: "#2F3E5C", size: 1.0, hat: true }, "stand");
+    CASE_COLORS.forEach((col, k) => {
+      const sx = busX + (-0.32 + k * 0.085) * L, sy = sideY;
+      const hx = busX + (-0.17 + k * 0.07) * L, hy = roadY - 0.06 * L;
+      let f = t < 0 ? 0 : Math.max(0, Math.min(1, (t - k * 0.45) / 0.6));
+      if (h.way === "out") f = 1 - f;
+      if (closing || (h.way === "in" && f >= 1)) return;
+      const x = sx + (hx - sx) * f, y = sy + (hy - sy) * f - Math.sin(Math.PI * f) * 0.08 * L;
+      const cw = 0.055 * L, ch = 0.07 * L;
+      c.roundRect(x - cw / 2, y - ch, x + cw / 2, y, 0.01 * L, { fill: col, outline: darker(col, 0.6) });
+      c.line([x - cw * 0.2, y - ch, x - cw * 0.2, y - ch - 0.015 * L, x + cw * 0.2, y - ch - 0.015 * L, x + cw * 0.2, y - ch], { fill: "#3A3A3A", width: Math.max(1, L / 250) });
+    });
+  }
+
+  /** Pause an der Raststätte: ein paar Fahrgäste steigen aus und vertreten sich die Beine. */
+  drawBreak(c, busX, roadY, L, y1, H, t) {
+    const s = this.app.s, sideY = y1 + 0.99 * H, doorX = busX + 0.375 * L;
+    this.walkers.forEach((look, k) => {
+      const tk = t - 0.8 - k * 0.6;
+      if (tk < 0) return;
+      const goal = busX + (-0.35 + k * 0.22) * L + (k >= 2 ? 0.5 * L : 0);
+      const f = Math.min(1, tk / 1.4), x = doorX + (goal - doorX) * f;
+      drawPerson(c, x, sideY - (1 - f) * 0.06 * L, 0.2 * H, look, f < 1 ? "walk" : "stand", tk * 8);
+      if (f >= 1 && k % 2 === 0) {
+        const ix = x + 0.15 * 0.2 * H * look.size, iy = sideY - 0.3 * 0.2 * H * look.size;
+        c.polygon([[ix - 4 * s, iy], [ix + 4 * s, iy], [ix, iy + 11 * s]], { fill: "#D9A85A" });
+        c.oval(ix - 5 * s, iy - 8 * s, ix + 5 * s, iy + 2 * s, { fill: ["#F07FA8", "#FFF3C4"][Math.floor(k / 2) % 2] });
+      }
+    });
+  }
+
+  drawPanel(c, w, h, px1, top) {
+    const app = this.app, s = app.s;
+    const px2 = w - 24 * s, py = top + 24 * s, pw = px2 - px1 - 48 * s;
+    c.roundRect(px1 + 5 * s, py + 7 * s, px2 + 5 * s, h - 24 * s + 7 * s, 26 * s, { fill: SHADOW });
+    c.roundRect(px1, py, px2, h - 24 * s, 26 * s, { fill: PANEL });
+    const ix = px1 + 24 * s;
+    const labelFont = app.font(14, "bold"), bigFont = app.font(26, "bold"), midFont = app.font(17, "bold");
+    // Karte mit der Strecke
+    if (!app.seaMap) app.seaMap = new SeaMap(app.data.flights.land);
+    let route = this.dest.route.map(p => [p[0], p[1]]);
+    if (this.direction === 1) route = route.reverse();
+    const mapH = Math.min(pw * 0.6, (h - top) * 0.25);
+    const mx1 = ix - 8 * s, my1 = py + 16 * s, mx2 = ix + pw + 8 * s, my2 = py + 16 * s + mapH;
+    const ports = [[this.origin.lat, this.origin.lon, this.origin.name], [this.target.lat, this.target.lon, this.target.name]];
+    app.seaMap.draw(c, [route], mx1, my1, mx2, my2, s, 0, this.progress(), ports, app.font(11, "bold"),
+      (cc, x, y, flip) => drawCoach(cc, x, y + 5 * s, 34 * s, MODE.reisebus[3][1], "#FF8F00", 0, 0, [], null, null, flip), 0.9);
+    let y = my2 + 24 * s;
+    const tg = this.target;
+    c.text(ix, y, "REISEBUS", labelFont, "#F7D117", "w");
+    c.text(ix + pw, y, `${this.origin.name} → ${tg.name}`, app.font(14), "#B8C4D0", "e");
+    y += 22 * s;
+    c.text(ix, y, fitText(bigFont, tg.name, pw), bigFont, "white", "nw");
+    y += bigFont.linespace();
+    const sub = this.direction === 0 ? `${this.dest.country} · ${this.dest.region}` : "Deutschland · Zentraler Omnibusbahnhof";
+    c.text(ix, y, fitText(midFont, sub, pw), midFont, "#CFE8FF", "nw");
+    y += midFont.linespace();
+    c.text(ix, y, fitText(midFont, `${this.dest.km} km · Fahrt ca. ${coachTimeText(this.dest.hours)}`, pw), midFont, "#9FE3B0", "nw");
+    y += midFont.linespace() + 8 * s;
+    // Streifen mit allen Landschaften der Strecke, der Bus darauf
+    const barH = 16 * s;
+    for (const [key, a, b] of this.segs) {
+      const col = key !== "kueste" && key !== "faehre" ? BIOMES[key].near[0] : BIOMES[key].band[0];
+      c.rect(ix + pw * a, y, ix + pw * b, y + barH, col);
+    }
+    for (const sg of this.signs) if (sg[1] === "border") c.line([ix + pw * sg[0], y - 3 * s, ix + pw * sg[0], y + barH + 3 * s], { fill: "#1D4FA8", width: Math.max(2, 3 * s) });
+    const bxp = ix + pw * this.progress();
+    c.polygon([[bxp - 7 * s, y - 8 * s], [bxp + 7 * s, y - 8 * s], [bxp, y + 2 * s]], { fill: "#FFFFFF" });
+    y += barH + 6 * s;
+    const lf = app.font(14, "bold");
+    c.text(ix, y, fitText(lf, "Landschaft: " + BIOMES[this.biomeAtBus()].name, pw), lf, "#F2C38B", "nw");
+    y += 20 * s;
+    const still = this.phase === "stop" || this.phase === "arrived";
+    const buttons = [[this.phase === "drive" ? "▶▶" : "▼", () => this.go(), ["stop", "drive", "rest"].includes(this.phase), "#F7D117", PANEL, 30],
+      ["Ansage", () => this.announce(), true, "#3D8BD4", "white", 17],
+      ["P", () => this.pause(), this.phase === "drive" || this.phase === "rest", "#1D5FA8", "white", 30],
+      ["Ö", () => this.toggleHold(), still, "#2BA59B", "white", 30],
+      ["R", () => this.returnTrip(), this.phase === "arrived", "#8E6BBF", "white", 30]];
+    const bgap = 10 * s, bsize = Math.min(84 * s, (pw - (buttons.length - 1) * bgap) / buttons.length);
+    const by2 = h - 50 * s, btnY = by2 - bsize - 76 * s;
+    let bx1 = (px1 + px2) / 2 - (buttons.length * bsize + (buttons.length - 1) * bgap) / 2;
+    for (const [sym, cb, enabled, bg, fg, size] of buttons) {
+      c.roundRect(bx1, btnY, bx1 + bsize, btnY + bsize, 20 * s, { fill: enabled ? bg : "#3A4A5C" });
+      c.text(bx1 + bsize / 2, btnY + bsize / 2, sym, app.font(bsize > 70 * s ? size : size * 0.8, "bold"), enabled ? fg : "#5A6A7C");
+      if (enabled) app.hit(bx1, btnY, bx1 + bsize, btnY + bsize, cb);
+      bx1 += bsize + bgap;
+    }
+    let label, cb = null;
+    if (this.phase === "stop") [label, cb] = ["▶  Losfahren", () => this.go()];
+    else if (this.phase === "rest") [label, cb] = ["▶  Weiterfahren", () => this.go()];
+    else if (this.phase === "arrived") [label, cb] = [this.direction === 0 ? "⟲  Zurück nach Berlin" : `▶  Nochmal ${this.dest.to}`, () => this.returnTrip()];
+    else label = "Gute Fahrt!";
+    const rbw = px2 - px1 - 48 * s, rbh = 56 * s, rby = by2 - rbh;
+    c.roundRect(ix, rby, ix + rbw, rby + rbh, 28 * s, { fill: cb ? "white" : "#3A4A5C" });
+    const bf = app.font(20, "bold");
+    c.text(ix + rbw / 2, rby + rbh / 2, fitText(bf, label, rbw - 20 * s), bf, cb ? PANEL : "#8A9AAC");
+    if (cb) app.hit(ix, rby, ix + rbw, rby + rbh, cb);
+    let [text, until] = this.message;
+    if (!(text && now() < until)) {
+      text = {
+        stop: "Ö: Gepäck einladen · ▼: Los",
+        drive: "Autobahn – ▼ schneller · P: Raststätte · V: Reiseleitung",
+        rest_in: "Wir fahren auf die Raststätte …",
+        rest: "Pause! ▼ oder P: weiterfahren",
+        arrive: "Gleich da …",
+        arrived: `Willkommen ${tg.at}! Ö: Gepäck · V: Wissenswertes · R: Rückfahrt`,
+      }[this.phase];
+      if (this.hold) text = "Ö: Gepäckklappe schließen";
+    }
+    const boxY1 = y + 14 * s, boxY2 = btnY - 14 * s;
+    if (boxY2 - boxY1 >= 40 * s) {
+      c.roundRect(ix, boxY1, ix + pw, boxY2, 14 * s, { fill: "#11181F", outline: "#3A4A5C", width: 2 * s });
+      const mf = app.font(boxY2 - boxY1 > 70 * s ? 22 : 19, "bold"), lh = mf.linespace();
+      const lines = wrapText(mf, text, pw - 24 * s, Math.max(2, Math.floor((boxY2 - boxY1) / lh))).slice(0, Math.max(1, Math.floor((boxY2 - boxY1 - 8 * s) / lh)));
+      let ty = (boxY1 + boxY2) / 2 - lh * (lines.length - 1) / 2;
+      for (const ln of lines) { c.text((px1 + px2) / 2, ty, ln, mf, "#FFB000"); ty += lh; }
+    }
+  }
+}
+
+// --------------------------------------------------------------------------
 // Kreuzfahrt ab Hamburg, Kiel oder Warnemünde
 // --------------------------------------------------------------------------
 
@@ -7546,16 +8731,17 @@ class SeaMap {
     this.cacheItems = [];
   }
 
-  draw(c, legs, x1, y1, x2, y2, s, leg, frac, ports, font) {
+  /** marker(c, x, y, flip) zeichnet das Fahrzeug (sonst ein Kreuzfahrtschiff). */
+  draw(c, legs, x1, y1, x2, y2, s, leg, frac, ports, font, marker = null, padMin = 2.5) {
     const pts = legs.flat();
     const lats = pts.map(p => p[0]), lons = pts.map(p => p[1]);
-    const pad = Math.max(2.5, 0.15 * Math.max(Math.max(...lats) - Math.min(...lats), Math.max(...lons) - Math.min(...lons)));
+    const pad = Math.max(padMin, 0.15 * Math.max(Math.max(...lats) - Math.min(...lats), Math.max(...lons) - Math.min(...lons)));
     const la1 = Math.min(...lats) - pad, la2 = Math.max(...lats) + pad, lo1 = Math.min(...lons) - pad, lo2 = Math.max(...lons) + pad;
     const cosM = Math.cos((la1 + la2) / 2 * Math.PI / 180);
     const scale = Math.min((x2 - x1) / ((lo2 - lo1) * cosM), (y2 - y1) / (la2 - la1));
     const latC = (la1 + la2) / 2, lonC = (lo1 + lo2) / 2, cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
     const proj = (lat, lon) => [cx + (lon - lonC) * cosM * scale, cy - (lat - latC) * scale];
-    const key = [pts[0].join(), pts.length, Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2)].join("|");
+    const key = [pts[0].join(), pts.length, Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), pad].join("|");
     if (this.cacheKey !== key) {
       this.cacheItems = [];
       for (const ring of this.land) {
@@ -7595,7 +8781,8 @@ class SeaMap {
     const [px, py] = part[part.length - 1];
     let [ax, ay] = part.length >= 2 ? part[part.length - 2] : xy[0];
     if (part.length < 2 || (Math.abs(px - ax) < 0.01 && Math.abs(py - ay) < 0.01)) [ax, ay] = xy[0];
-    drawCruiseShip(c, px, py + 2 * s, 30 * s, SHIP_COLORS[1], 0, px < ax);
+    if (marker) marker(c, px, py, px < ax);
+    else drawCruiseShip(c, px, py + 2 * s, 30 * s, SHIP_COLORS[1], 0, px < ax);
   }
 }
 
@@ -8230,6 +9417,9 @@ class SearchIndex {
           extra = [searchNorm(data.space.targets[gi].kind), searchNorm("Weltraum Starship Planet")];
         } else if (kind === "uboot") {
           extra = [searchNorm(data.sea.targets[gi].kind), searchNorm("Meer Tauchen Tiefsee Unterwasser")];
+        } else if (kind === "reisebus") {
+          const tg = data.coach.targets[gi];
+          extra = [searchNorm(tg.region), searchNorm(tg.country), searchNorm("Fernbus Urlaub Ausflug Reise")];
         } else if (kind === "schiff") {
           const cr = data.cruises.cruises[gi];
           extra = [searchNorm(cr.title)].concat(cr.ports.map(p => searchNorm(data.cruises.ports[p].name)));
@@ -8246,7 +9436,7 @@ class SearchIndex {
     const seen = new Set();
     const entries = Object.entries(data.stations).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
     for (const [key, name] of entries) {
-      if (key.startsWith("AP:") || key.startsWith("PORT:") || key.startsWith("SPACE:") || key.startsWith("SEA:") || seen.has(name)) continue;
+      if (key.startsWith("AP:") || key.startsWith("PORT:") || key.startsWith("SPACE:") || key.startsWith("SEA:") || key.startsWith("COACH:") || seen.has(name)) continue;
       seen.add(name);
       this.stations.push([key, name, searchNorm(name), stationBase(name), served[key] || 0]);
     }
@@ -8289,6 +9479,7 @@ function openLine(app, kind, gi, backScreen = null) {
   if (kind === "flug") app.show(new FlightScreen(app, gi, 0, back));
   else if (kind === "rakete") app.show(new RocketScreen(app, gi, 0, back));
   else if (kind === "uboot") app.show(new SubmarineScreen(app, gi, 0, back));
+  else if (kind === "reisebus") app.show(new CoachScreen(app, gi, 0, back));
   else if (kind === "schiff") app.show(new CruiseScreen(app, gi, 0, back));
   else app.show(new RideScreen(app, kind, gi, back));
   app.animate();
@@ -8354,6 +9545,7 @@ class SearchScreen extends Screen {
     if (kind === "flug") return [`Flughafen BER → ${st[stops[stops.length - 1]]}`, "Flugzeug"];
     if (kind === "rakete") return [`Erde → ${st[stops[stops.length - 1]]}`, "Rakete"];
     if (kind === "uboot") return [`Kiel → ${st[stops[stops.length - 1]]}`, "U-Boot"];
+    if (kind === "reisebus") return [`Berlin → ${st[stops[stops.length - 1]]}`, "Reisebus"];
     if (kind === "schiff") {
       const cr = app.data.cruises.cruises[gi];
       return [cr.title, "Kreuzfahrt ab " + app.data.cruises.ports[cr.ports[0]].name];
@@ -9434,6 +10626,7 @@ class App {
     addCruises(data);
     addSpace(data);
     addSea(data);
+    addCoach(data);
     this.data = data;
     this.s = 1;
     this.width = 1280;

@@ -648,6 +648,44 @@ Bug. Bei hohem Seegang gibt es Schaumkronen, Gischt spritzt am Bug, und die
 Durchsage heißt „Hoher Seegang! Bitte gut festhalten!“. Im Hafen ist das
 Wasser glatt.
 
+## Reisebus
+
+Der **Reisebus** fährt vom **Berliner ZOB** (am Funkturm) zu 16 Reisezielen. Anders als der Linienbus hält er nicht an jeder Ecke: Er fährt stundenlang über die Autobahn, und **die Landschaft draußen ändert sich** je nach Gegend.
+
+| Ziel | Land / Gegend | Strecke | Fahrt ca. |
+|---|---|---|---|
+| Spreewald | Kähne, Kanäle und Gurken | 100 km | 1½ Std. |
+| Müritz | Seenland mit Segelbooten | 150 km | 2 Std. |
+| Dresden | Frauenkirche an der Elbe | 190 km | 2½ Std. |
+| Leipzig | Völkerschlachtdenkmal | 190 km | 2½ Std. |
+| Usedom | Ostseeinsel mit Seebrücke | 220 km | 3½ Std. |
+| Bastei | Sächsische Schweiz | 230 km | 3 Std. |
+| Harz | Brocken und Fachwerk | 230 km | 3 Std. |
+| Hamburg | Hafen und Elbphilharmonie | 290 km | 3½ Std. |
+| Rügen | Kreidefelsen an der Ostsee | 300 km | 4 Std. |
+| Prag | Tschechien | 350 km | 4½ Std. |
+| Breslau | Polen | 350 km | 4½ Std. |
+| Kopenhagen | Dänemark, mit der Fähre | 440 km | 7½ Std. |
+| München | Bayern | 590 km | 7½ Std. |
+| Amsterdam | Niederlande | 650 km | 8½ Std. |
+| Wien | Österreich | 680 km | 9½ Std. |
+| Neuschwanstein | Märchenschloss in den Alpen | 700 km | 9 Std. |
+
+**Landschaften unterwegs:** Stadt, Kiefernwald, Felder mit Windrädern, Rapsfelder, Seenland, Ostseeküste mit Leuchtturm, Heide mit Schafen, Mittelgebirge mit Fachwerk und Burg, Sandsteinfelsen, Weinberge, Alpenvorland mit Zwiebeltürmen, Alpen mit Schneegipfeln, Polder mit Windmühlen und Tulpen, Spreewald mit Kähnen und die Fähre über die Ostsee. Berge, Mittelgrund und Straßenrand ziehen unterschiedlich schnell vorbei. Wo zwei Landschaften aufeinandertreffen, gehen sie ineinander über. Oben links stehen Tempo, Restkilometer und die aktuelle Landschaft. Rechts zeigen eine Karte und ein farbiger Streifen die ganze Strecke.
+
+**Unterwegs** gibt es blaue Entfernungstafeln, braune Schilder zu Sehenswürdigkeiten, „Willkommen in …“-Schilder an Landesgrenzen und das blaue Europa-Schild an Staatsgrenzen. An der Grenze sagt die Reiseleitung an, wie man im Nachbarland „Guten Tag“ sagt. Nach Kopenhagen rollt der Bus auf die Fähre.
+
+| Taste | Was passiert |
+|---|---|
+| `Enter` / `↓` | Losfahren, auf der Autobahn kurz schneller, nach der Pause weiter |
+| `Ö` | Gepäckklappe auf: Der Fahrer lädt die Koffer ein (am ZOB) oder aus (am Ziel). Nochmal `Ö`: Klappe zu |
+| `P` | Blinker rechts: Pause an der Raststätte. Fahrgäste steigen aus und essen Eis |
+| `V` | Die Reiseleitung erzählt etwas über die Landschaft oder das Ziel |
+| `G` | Wetter wechseln |
+| `R` | Am Ziel: Rückfahrt nach Berlin (bzw. nochmal hin) |
+
+Das Wetter kommt wie beim Fliegen vom echten Datum. Bis zur Hälfte der Strecke gilt das Wetter am Start, danach das am Ziel. Die Ziele stehen in `data/coach.json`.
+
 ## Fahrt nach …
 
 Im Hauptmenü plant der orangefarbene Knopf **„Fahrt nach …“** eine Fahrt

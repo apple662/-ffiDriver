@@ -69,6 +69,7 @@ MODES = [
     ("schiff", "Kreuzfahrt", "#1F3A68", ("#FFFFFF", "#1F3A68")),
     ("rakete", "Rakete", "#3B2F7A", ("#C9CED6", "#2A2B30")),    # Edelstahl und schwarze Hitzeschutzkacheln
     ("uboot", "U-Boot", "#0B5E86", ("#F7C325", "#D9930A")),     # gelbes Forschungs-U-Boot
+    ("reisebus", "Reisebus", "#00838F", ("#FFFFFF", "#00838F")),  # Doppelstock-Reisebus, weiß mit Petrol
 ]
 MODE = {m[0]: m for m in MODES}
 
@@ -126,6 +127,8 @@ def draw_vehicle(c, kind, cx, cy, length, flip=False):
         return draw_rocket_icon(c, cx, cy, length)
     if kind == "uboot":
         return draw_sub_icon(c, cx, cy, length)
+    if kind == "reisebus":
+        return draw_coach_icon(c, cx, cy, length, flip=flip)
     if kind == "schiff":
         wy = cy + 0.12 * length
         draw_cruise_ship(c, cx, wy, length, flip=flip)
@@ -270,6 +273,16 @@ def draw_mode_sign(c, app, kind, cx, cy, size):
     elif kind == "schiff":
         round_rect(c, cx - r, cy - r, cx + r, cy + r, size * 0.22, fill=color, outline="")
         draw_anchor(c, cx, cy, r, "white", max(2, size * 0.07))
+    elif kind == "reisebus":
+        # Reisebus von der Seite, weiß auf Petrol, mit zwei Fensterreihen
+        round_rect(c, cx - r, cy - r, cx + r, cy + r, size * 0.22, fill=color, outline="")
+        round_rect(c, cx - 0.7 * r, cy - 0.5 * r, cx + 0.72 * r, cy + 0.36 * r, size * 0.06, fill="white", outline="")
+        c.create_rectangle(cx - 0.6 * r, cy - 0.4 * r, cx + 0.5 * r, cy - 0.2 * r, fill=color, outline="")
+        c.create_rectangle(cx - 0.6 * r, cy - 0.08 * r, cx + 0.2 * r, cy + 0.1 * r, fill=color, outline="")
+        c.create_rectangle(cx + 0.55 * r, cy - 0.4 * r, cx + 0.68 * r, cy + 0.1 * r, fill=color, outline="")
+        for wx in (-0.45, -0.25, 0.45):
+            c.create_oval(cx + (wx - 0.12) * r, cy + 0.26 * r, cx + (wx + 0.12) * r, cy + 0.5 * r, fill="#2B2B2B", outline="white",
+                          width=max(1, size * 0.02))
     elif kind == "uboot":
         # gelbes U-Boot unter Wasser mit Luftblasen
         round_rect(c, cx - r, cy - r, cx + r, cy + r, size * 0.22, fill=color, outline="")
@@ -1082,6 +1095,12 @@ HELP_SECTIONS = [
                            (["S"], "Sonar: Ping!"),
                            (["V"], "Wissenswertes zum Ziel"),
                            (["R"], "Zurück nach Kiel")]),
+    ("Reisebus", "#00838F", [(["Enter"], "Losfahren, auf der Autobahn schneller"),
+                             (["Ö"], "Gepäckklappe: Koffer ein- und ausladen"),
+                             (["P"], "Pause an der Raststätte"),
+                             (["V"], "Reiseleitung erzählt etwas"),
+                             (["G"], "Wetter wechseln"),
+                             (["R"], "Rückfahrt nach Berlin")]),
     ("Überall", "#5A5A5A", [(["Esc"], "Einen Schritt zurück"),
                             (["F11"], "Vollbild"),
                             (["F10"], "Eltern: Startbahnhof")]),
@@ -1274,7 +1293,8 @@ class LinesScreen(Screen):
         if self.kind == "bbus" and self.region:
             label = self.app.data["regions"][self.region]["name"]
         question = {"flug": "Wohin fliegst du?", "schiff": "Welche Reise machst du?",
-                    "rakete": "Wohin fliegt die Rakete?", "uboot": "Wohin taucht das U-Boot?"}.get(self.kind,
+                    "rakete": "Wohin fliegt die Rakete?", "uboot": "Wohin taucht das U-Boot?",
+                    "reisebus": "Wohin reist du?"}.get(self.kind,
                                                                                          "Welche Linie nimmst du?")
         return f"{label}: {question}"
 
@@ -1284,7 +1304,13 @@ class LinesScreen(Screen):
         stations = app.data["stations"]
         first, last = line["directions"][0][0], line["directions"][0][-1]
         if True:
-            if self.kind == "uboot":
+            if self.kind == "reisebus":
+                tg = app.data["coach"]["targets"][self.indices[i]]
+                c.create_text(tx, y1 + 40 * s, text=fit_text(name_font, tg["name"], tw), anchor="w", font=name_font, fill=TEXT)
+                c.create_text(tx, y1 + 66 * s, text=fit_text(small_font, tg["region"], tw), anchor="w", font=small_font, fill=MUTED)
+                c.create_text(tx, y1 + 92 * s, text=fit_text(small_font, f"{tg['km']} km · Fahrt ca. {coach_time_text(tg['hours'])}", tw),
+                              anchor="w", font=small_font, fill=TEXT)
+            elif self.kind == "uboot":
                 tg = app.data["sea"]["targets"][self.indices[i]]
                 kind = tg["kind"][0].upper() + tg["kind"][1:]
                 c.create_text(tx, y1 + 40 * s, text=fit_text(name_font, tg["name"], tw), anchor="w", font=name_font, fill=TEXT)
@@ -1351,6 +1377,8 @@ class LinesScreen(Screen):
             self.app.show(RocketScreen(self.app, gi, 0, self))
         elif self.kind == "uboot":
             self.app.show(SubmarineScreen(self.app, gi, 0, self))
+        elif self.kind == "reisebus":
+            self.app.show(CoachScreen(self.app, gi, 0, self))
         elif self.kind == "schiff":
             self.app.show(CruiseScreen(self.app, gi, 0, self))
         else:
@@ -8139,6 +8167,1321 @@ class SubmarineScreen(Screen):
 
 
 # --------------------------------------------------------------------------
+# Reisebus ab Berlin ZOB: lange Fahrt über die Autobahn, die Landschaft wechselt
+# --------------------------------------------------------------------------
+
+COACH_FILE = BASE / "data" / "coach.json"
+COACH_V = 0.6           # Tempo bei 100 km/h (Fensterbreiten pro Sekunde)
+COACH_A = COACH_V / 3.0  # Anfahren und Bremsen
+BUS_X = 0.3             # hier steht der Bus im Bild (Anteil der Breite)
+F_FAR, F_MID, F_NEAR = 0.2, 0.35, 0.65     # Parallaxe: Berge, Mittelgrund, Straßenrand
+LM_F, LM_DX, LM_K = 0.3, 0.33, 0.0034      # Wahrzeichen am Start und Ziel: Ebene, Lage, Größe
+HOLD_T = 0.6            # Gepäckklappe auf- bzw. zuklappen
+CASE_COLORS = ("#E8483B", "#3D8BD4", "#F2B233", "#2F9E5B", "#8E6BBF", "#F07FA8")
+TULIP_COLORS = ("#E8483B", "#F2D43A", "#F07FA8")
+
+# Landschaften: Himmel, Berge (Art, Farbe), Boden hinten und vorn, Dinge im Mittelgrund und am Straßenrand
+BIOMES = {
+    "stadt": {"name": "Stadt", "sky": ("#78B2E0", "#DCE9F2"), "far": ("city", "#A7B4C0"),
+              "band": ("#9DA79C", "#A9B0A4"), "near": ("#8FA286", "#97A88C"), "mid": ("block", "block", "tower", "tree"),
+              "side": ("tree", "bush", "lamp"), "say": "Wir fahren noch durch die Stadt – viele Häuser und Autos."},
+    "kiefern": {"name": "Kiefernwald", "sky": ("#74B0E0", "#DDEBF2"), "far": ("forest", "#5F8466"),
+                "band": ("#CDBB86", "#B9B07A"), "near": ("#C9B781", "#BFAF78"), "mid": ("pines", "pines", "pines", "stand"),
+                "side": ("pine", "pine", "birch"),
+                "say": "Brandenburg hat ganz viel Kiefernwald. Der Boden ist sandig – fast wie am Strand!"},
+    "felder": {"name": "Felder und Windräder", "sky": ("#6FAEE2", "#DFEDF5"), "far": ("flat", "#7FA07A"),
+               "band": ("#9CC46A", "#C9B45E", "#8DB85E", "#B7C86E"), "near": ("#A3C86E", "#D3BE66", "#94BD62"),
+               "mid": ("wind", "wind", "village", "trees", "wind"), "side": ("bush", "tree", "stand"),
+               "say": "Felder, so weit man schauen kann! Die großen Windräder machen aus Wind Strom."},
+    "raps": {"name": "Rapsfelder", "sky": ("#6AACE4", "#E2EEF6"), "far": ("flat", "#80A07A"),
+             "band": ("#F2D43A", "#9CC46A", "#F0CF2E"), "near": ("#F4D83E", "#A3C86E", "#F2D232"),
+             "mid": ("wind", "village", "trees", "wind"), "side": ("bush", "tree"),
+             "say": "Das leuchtend gelbe Feld ist Raps. Aus den kleinen Samen presst man Öl."},
+    "seen": {"name": "Seenland", "sky": ("#6FB0E4", "#DDEEF6"), "far": ("forest", "#5E8A66"),
+             "band": ("#8DBB6E", "#4F93C8", "#8DBB6E", "#4F93C8", "#7FB063"), "near": ("#8DBB6E", "#86B566"),
+             "mid": ("lake", "trees", "reeds", "lake", "village"), "side": ("tree", "birch", "reeds"),
+             "say": "Hier gibt es ganz viele Seen. Vielleicht siehst du ein Segelboot oder einen Kranich?"},
+    "kueste": {"name": "Ostseeküste", "sky": ("#5FA8E2", "#DDF0F9"), "far": ("sea", "#3F8FC6"),
+               "band": ("#3F8FC6",), "near": ("#E3D39E", "#D9C891"), "mid": ("lighthouse", "thatch", "dune", "dune", "thatch"),
+               "side": ("grass", "grass", "bush"), "say": "Riechst du das Meer? Hinter den Dünen liegt die Ostsee."},
+    "heide": {"name": "Heide", "sky": ("#74AEDF", "#E3E8F0"), "far": ("flat", "#7E8A6A"),
+              "band": ("#9A7AA6", "#8D9A6A", "#A583AE"), "near": ("#A07EA8", "#8F9C6C"), "mid": ("sheep", "juniper", "birches", "sheep"),
+              "side": ("juniper", "birch"), "say": "Das ist Heide. Im Spätsommer blüht sie lila, und Heidschnucken – das sind Schafe – fressen hier."},
+    "mittelgebirge": {"name": "Mittelgebirge", "sky": ("#78B0DA", "#E2EBEE"), "far": ("hills", "#4E7A56"),
+                      "band": ("#6F9E58", "#5A8A4E", "#7DAA5E"), "near": ("#7DAA5E", "#6E9E54"),
+                      "mid": ("firs", "timber", "castle", "firs", "timber"), "side": ("fir", "fir", "tree"),
+                      "say": "Jetzt wird es bergig! Auf den Hügeln wachsen dunkle Fichten, unten stehen Fachwerkhäuser."},
+    "elbsandstein": {"name": "Sandsteinfelsen", "sky": ("#70ACDF", "#E3EDF0"), "far": ("mesa", "#B89A74"),
+                     "band": ("#7FAE5E", "#6E9E54"), "near": ("#7FAE5E", "#74A556"), "mid": ("rocks", "firs", "rocks", "steamer"),
+                     "side": ("fir", "pine", "tree"),
+                     "say": "Schau mal, die Felsen! Sie sind aus Sandstein, den Wind und Wasser in Millionen Jahren geformt haben."},
+    "weinberge": {"name": "Weinberge", "sky": ("#6CAAE0", "#E6EEF0"), "far": ("hills", "#8AA070"),
+                  "band": ("#9DB56A", "#8CAA5E"), "near": ("#9DB56A", "#93AE62"), "mid": ("vines", "vines", "village", "vines"),
+                  "side": ("vine", "vine", "tree"), "say": "An den sonnigen Hängen wachsen Weintrauben. Die Reihen heißen Weinberge."},
+    "voralpen": {"name": "Alpenvorland", "sky": ("#5FA2DE", "#E2EEF8"), "far": ("alps", "#8696B0"),
+                 "band": ("#7DBB5E", "#6FAF52"), "near": ("#80BE60", "#74B356"), "mid": ("cows", "onion", "farm", "cows", "firs"),
+                 "side": ("fir", "tree", "bush"), "say": "Ganz hinten siehst du schon die Alpen. Hier grasen Kühe auf saftigen Wiesen."},
+    "alpen": {"name": "Alpen", "sky": ("#559CDC", "#E4F0FA"), "far": ("alps", "#6E7E98"),
+              "band": ("#6FAF52", "#5E9E48"), "near": ("#74B356", "#68A84C"), "mid": ("firs", "farm", "cows", "firs", "onion"),
+              "side": ("fir", "fir", "bush"), "say": "Die Alpen! Die höchsten Gipfel haben sogar im Sommer Schnee."},
+    "polder": {"name": "Polder und Windmühlen", "sky": ("#6FA8DE", "#E4ECF4"), "far": ("flat", "#7EA07A"),
+               "band": ("#7EC86A", "#4F93C8", "#7EC86A", "#E8483B", "#7EC86A", "#F2D43A", "#F07FA8"), "near": ("#86CC6E", "#7EC468"),
+               "mid": ("mill", "mill", "cows", "mill", "village"), "side": ("tulips", "tulips", "bush"),
+               "say": "Die Niederlande sind flach wie ein Pfannkuchen. Früher pumpten Windmühlen das Wasser aus dem Land."},
+    "spreewald": {"name": "Spreewald", "sky": ("#72B0E0", "#DFEDE4"), "far": ("forest", "#4F7A52"),
+                  "band": ("#6FA05A", "#4C8FB5", "#6FA05A", "#62965A"), "near": ("#6FA05A", "#66995A"),
+                  "mid": ("punt", "alders", "log", "alders", "punt"), "side": ("tree", "reeds", "tree"),
+                  "say": "Der Spreewald: Hier gibt es mehr Kanäle als Straßen. Sogar die Post kommt manchmal mit dem Kahn!"},
+    "faehre": {"name": "Fähre über die Ostsee", "sky": ("#5FA8E2", "#DDF0F9"), "far": ("sea", "#3F8FC6"),
+               "band": ("#3F8FC6",), "near": ("#2F7FB8",), "mid": ("ship", "gulls", "gulls"), "side": (),
+               "say": "Der Bus fährt auf die Fähre! Jetzt geht es übers Meer nach Dänemark."},
+}
+
+
+def add_coach(data):
+    """Reisebus-Fahrten aus ``data/coach.json``: vom ZOB in Berlin zu jedem Ziel und zurück."""
+    if "reisebus" in data["lines"]:
+        return
+    try:
+        coach = json.loads(COACH_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        coach = {"home": None, "targets": []}
+    data["coach"] = coach
+    stations = data["stations"]
+    lines = []
+    if coach["home"]:
+        home = "COACH:" + coach["home"]["code"]
+        stations[home] = coach["home"]["stop"]
+        for tg in coach["targets"]:
+            key = "COACH:" + tg["code"]
+            stations[key] = tg["name"]
+            lines.append({"name": tg["name"], "color": tg["color"], "directions": [[home, key], [key, home]]})
+    data["lines"]["reisebus"] = lines
+
+
+def coach_time_text(hours, spoken=False):
+    """Fahrzeit: „1½ Std.“ bzw. gesprochen „eineinhalb Stunden“ (auf halbe Stunden gerundet)."""
+    h = max(0.5, math.floor(hours * 2 + 0.5) / 2)
+    whole, half = int(h), h % 1 >= 0.5
+    if spoken:
+        if whole == 0:
+            return "eine halbe Stunde"
+        words = {1: "ein", 2: "zwei", 3: "drei", 4: "vier", 5: "fünf", 6: "sechs", 7: "sieben", 8: "acht", 9: "neun", 10: "zehn"}
+        if half:
+            return ("eineinhalb" if whole == 1 else f"{words.get(whole, whole)}einhalb") + " Stunden"
+        return "eine Stunde" if whole == 1 else f"{words.get(whole, whole)} Stunden"
+    return (f"{whole}½" if half else str(whole)) + " Std."
+
+
+def coach_segments(target, direction):
+    """Landschaften der Strecke als [(Art, von, bis)] in Anteilen der Strecke, in Fahrtrichtung."""
+    segs, a = [], 0.0
+    for key, end in target["biomes"]:
+        segs.append((key, a, end))
+        a = end
+    if direction == 1:
+        segs = [(k, 1 - b, 1 - a) for k, a, b in reversed(segs)]
+    return segs
+
+
+def coach_signs(target, home, direction):
+    """Schilder an der Strecke: (Anteil, Art, Text, …). Blaue Entfernungstafeln kommen dazu."""
+    dest = target if direction == 0 else home
+    km = target["km"]
+    signs = []
+    for sg in target["signs"]:
+        kind, frac = sg[0], sg[1]
+        if direction == 0:
+            signs.append((frac, kind) + tuple(sg[2:]))
+        elif kind == "brown":
+            signs.append((1 - frac, kind, sg[2]))
+        elif kind == "border":
+            signs.append((1 - frac, "border", "Deutschland", "Deutschland", "Guten Tag"))
+    if direction == 1:
+        signs.append((0.94, "land", "Berlin"))
+    for frac in (0.12, 0.5, 0.82):
+        if all(abs(frac - s[0]) > 0.05 for s in signs):
+            rest = km * (1 - frac)
+            signs.append((frac, "blue", dest["name"], f"{int(round(rest / 10) * 10) if rest > 30 else int(round(rest))} km"))
+    return sorted(signs)
+
+
+def draw_coach(c, cx, yb, L, color="#00838F", accent="#FF8F00", wheel=0.0, hold=0.0, faces=(), dest=None, font=None,
+               flip=False):
+    """Doppelstock-Reisebus von der Seite: ``yb`` = Straße, ``L`` = Länge, ``hold`` = Gepäckklappe 0…1 offen."""
+    mx = -1 if flip else 1
+
+    def X(x):
+        return cx + mx * x * L
+
+    def P(pts):
+        return [v for x, y in pts for v in (X(x), yb - y * L)]
+
+    top, bot = 0.33, 0.045
+    dark, glass = "#22303C", "#2E4656"
+    # Schatten unter dem Bus
+    c.create_oval(X(-0.52), yb - 0.012 * L, X(0.52), yb + 0.012 * L, fill="#3C4248", outline="")
+    # Wagenkasten: hinten rund, vorne leicht schräg
+    body = [(-0.5, bot + 0.01), (-0.5, top - 0.03), (-0.49, top - 0.005), (-0.46, top), (0.43, top), (0.47, top - 0.01),
+            (0.495, top - 0.05), (0.505, bot + 0.03), (0.5, bot)]
+    c.create_polygon(P(body + [(-0.49, bot)]), fill="#F7F8F8", outline="#9AA3AB", width=max(1, L / 300))
+    # Farbiger Schwung der Lackierung und Zierstreifen
+    c.create_polygon(P([(-0.5, bot + 0.01), (-0.5, 0.15), (-0.3, 0.12), (0.05, 0.085), (0.3, 0.07), (0.505, 0.066), (0.505, bot + 0.03),
+                        (0.5, bot), (-0.49, bot)]), fill=color, outline="")
+    c.create_polygon(P([(-0.5, 0.165), (-0.3, 0.135), (0.05, 0.1), (0.3, 0.085), (0.505, 0.08), (0.505, 0.073), (0.3, 0.078),
+                        (0.05, 0.092), (-0.3, 0.127), (-0.5, 0.157)]), fill=accent, outline="")
+    # Oberdeck: durchgehendes Panoramafenster
+    c.create_polygon(P([(-0.47, top - 0.025), (0.4, top - 0.025), (0.44, top - 0.03), (0.47, top - 0.085), (-0.47, top - 0.085)]),
+                     fill=glass, outline="")
+    # Unterdeck: Fenster hinten und vorne, dazwischen die Treppe
+    for x1, x2 in ((-0.47, -0.3), (-0.28, -0.1), (0.1, 0.31)):
+        c.create_rectangle(X(x1) if mx > 0 else X(x2), yb - (top - 0.125) * L, X(x2) if mx > 0 else X(x1), yb - (top - 0.19) * L,
+                           fill=glass, outline="")
+    # Fahrgäste (Köpfe) in den Fenstern
+    for fx, deck, skin, hair in faces:
+        hy = top - (0.06 if deck else 0.16)
+        r = 0.018
+        c.create_oval(X(fx) - r * L, yb - (hy + r) * L, X(fx) + r * L, yb - (hy - r) * L, fill=skin, outline="")
+        c.create_oval(X(fx) - r * L, yb - (hy + r * 1.1) * L, X(fx) + r * L, yb - (hy + r * 0.1) * L, fill=hair, outline="")
+    # Fensterholme
+    for x in (-0.3, -0.12, 0.06, 0.24):
+        c.create_line(X(x), yb - (top - 0.025) * L, X(x), yb - (top - 0.085) * L, fill="#F7F8F8", width=max(1, L / 160))
+    # Große Frontscheibe über beide Stockwerke
+    c.create_polygon(P([(0.44, top - 0.012), (0.475, top - 0.02), (0.5, top - 0.07), (0.507, bot + 0.07), (0.45, bot + 0.07)]),
+                     fill="#3B5568", outline="")
+    c.create_line(P([(0.46, top - 0.02), (0.49, top - 0.11)]), fill="#7D98AB", width=max(1, L / 250))
+    # Fahrer
+    c.create_oval(X(0.465) - 0.018 * L, yb - 0.19 * L, X(0.465) + 0.018 * L, yb - 0.154 * L, fill="#E0AC85", outline="")
+    c.create_rectangle(X(0.465) - 0.02 * L, yb - 0.192 * L, X(0.465) + 0.02 * L, yb - 0.182 * L, fill="#1F3A68", outline="")
+    # Tür vorn mit Zielanzeige darüber
+    c.create_rectangle(min(X(0.33), X(0.42)), yb - 0.215 * L, max(X(0.33), X(0.42)), yb - (bot + 0.005) * L, fill="#2E4656",
+                       outline="#9AA3AB")
+    c.create_line(X(0.375), yb - 0.215 * L, X(0.375), yb - (bot + 0.005) * L, fill="#9AA3AB", width=max(1, L / 250))
+    if dest and font:
+        c.create_rectangle(min(X(0.31), X(0.44)), yb - 0.26 * L, max(X(0.31), X(0.44)), yb - 0.228 * L, fill="#111111", outline="")
+        c.create_text(X(0.375), yb - 0.244 * L, text=dest, font=font, fill=LED)
+    # Gepäckraum zwischen den Achsen: Klappe schwenkt nach oben
+    hx1, hx2, hy1, hy2 = -0.2, 0.27, bot + 0.005, bot + 0.065
+    c.create_line(X(hx1), yb - hy2 * L, X(hx2), yb - hy2 * L, fill="#5A6670", width=max(1, L / 400))
+    if hold > 0:
+        c.create_rectangle(min(X(hx1), X(hx2)), yb - hy2 * L, max(X(hx1), X(hx2)), yb - hy1 * L, fill="#1E252C", outline="")
+        fy = hy1 + (hy2 - hy1) * hold
+        c.create_polygon(P([(hx1, hy2), (hx2, hy2), (hx2, fy + 0.012 * hold), (hx1, fy + 0.012 * hold)]), fill=color,
+                         outline="#5A6670")
+    else:
+        for x in (-0.04, 0.12):
+            c.create_line(X(x), yb - hy2 * L, X(x), yb - hy1 * L, fill=darker(color, 0.75), width=max(1, L / 300))
+    # Scheinwerfer, Rücklicht, Spiegel
+    c.create_oval(X(0.49) - 0.01 * L, yb - 0.08 * L, X(0.49) + 0.01 * L, yb - 0.06 * L, fill="#FFF6B0", outline="")
+    c.create_rectangle(min(X(-0.5), X(-0.492)), yb - 0.13 * L, max(X(-0.5), X(-0.492)), yb - 0.08 * L, fill="#D7263D", outline="")
+    c.create_line(P([(0.495, top - 0.03), (0.53, top - 0.02), (0.535, top - 0.09)]), fill=dark, width=max(1, L / 180), smooth=True)
+    c.create_rectangle(min(X(0.527), X(0.543)), yb - (top - 0.08) * L, max(X(0.527), X(0.543)), yb - (top - 0.12) * L, fill=dark,
+                       outline="")
+    # Drei Achsen: vorn eine, hinten zwei
+    for wx in (0.34, -0.27, -0.38):
+        r = 0.052
+        c.create_oval(X(wx) - r * L, yb - 2 * r * L, X(wx) + r * L, yb, fill="#2B2B2B", outline="")
+        c.create_oval(X(wx) - r * 0.55 * L, yb - r * 1.55 * L, X(wx) + r * 0.55 * L, yb - r * 0.45 * L, fill="#A8AEB5", outline="")
+        for k in range(3):
+            a = wheel * mx + k * 2 * math.pi / 3
+            c.create_line(X(wx), yb - r * L, X(wx) + math.cos(a) * r * 0.5 * L, yb - r * L + math.sin(a) * r * 0.5 * L,
+                          fill="#5A6068", width=max(1, L / 250))
+
+
+def draw_coach_icon(c, cx, cy, length, flip=False):
+    draw_coach(c, cx, cy + 0.17 * length, length, MODE["reisebus"][3][1], "#FF8F00", flip=flip)
+
+
+def coach_far_h(kind, u):
+    """Höhe der Berge am Horizont (Anteil der Bildhöhe) für eine Landschaft an der Stelle u."""
+    if kind == "flat":
+        return 0.012 + 0.006 * math.sin(u * 7.1) + 0.004 * math.sin(u * 23.0)
+    if kind == "forest":
+        return 0.03 + 0.008 * math.sin(u * 5.3) + 0.012 * abs(math.sin(u * 61.0))
+    if kind == "hills":
+        return 0.075 + 0.04 * math.sin(u * 3.1) + 0.02 * math.sin(u * 7.3 + 1) + 0.006 * abs(math.sin(u * 53.0))
+    if kind == "alps":
+        def tri(v):
+            return 1 - 2 * abs(v - math.floor(v) - 0.5)
+        return 0.15 + 0.1 * tri(u * 2.7) + 0.05 * tri(u * 7.9 + 0.3) + 0.02 * tri(u * 19.0)
+    if kind == "mesa":
+        top = max(0.0, min(1.0, (math.sin(u * 4.3) + math.sin(u * 1.7) * 0.5 - 0.1) * 6))
+        return 0.03 + 0.07 * top + 0.01 * math.sin(u * 17.0)
+    if kind == "city":
+        return 0.02 + 0.06 * rnd(int(math.floor(u * 22)), 331) ** 2
+    return 0.0
+
+
+# --- Dinge in der Landschaft (Fuß bei x, y; q = Pixel pro Einheit, 1 Einheit ≈ 1 % der Bildhöhe) ---
+
+def cl_pine(c, x, y, q, i):
+    h = (11 + 5 * rnd(i, 401)) * q
+    c.create_line(x, y, x + 0.3 * q, y - h, fill="#A0603A", width=max(1, 0.8 * q))
+    c.create_oval(x - 3.2 * q, y - h - 2.2 * q, x + 2.8 * q, y - h + 1.8 * q, fill="#2F5E3A", outline="")
+    c.create_oval(x - 1.2 * q, y - h - 3.4 * q, x + 3.8 * q, y - h + 0.4 * q, fill="#3A6E44", outline="")
+
+
+def cl_fir(c, x, y, q, i):
+    h = (12 + 6 * rnd(i, 402)) * q
+    c.create_rectangle(x - 0.5 * q, y - 1.5 * q, x + 0.5 * q, y, fill="#5A3A22", outline="")
+    c.create_polygon(x - 3.5 * q, y - 1.5 * q, x + 3.5 * q, y - 1.5 * q, x, y - h, fill="#24502F", outline="")
+
+
+def cl_tree(c, x, y, q, i, col="#4E8C4E"):
+    h = (9 + 4 * rnd(i, 403)) * q
+    c.create_rectangle(x - 0.6 * q, y - h * 0.5, x + 0.6 * q, y, fill="#6B4A2E", outline="")
+    c.create_oval(x - 4 * q, y - h - 1.5 * q, x + 4 * q, y - h * 0.4, fill=col, outline="")
+    c.create_oval(x - 2.5 * q, y - h - 2.5 * q, x + 3 * q, y - h * 0.7, fill=mix(col, "#FFFFFF", 0.12), outline="")
+
+
+def cl_birch(c, x, y, q, i):
+    h = (10 + 4 * rnd(i, 404)) * q
+    c.create_rectangle(x - 0.5 * q, y - h * 0.8, x + 0.5 * q, y, fill="#F2F2EE", outline="")
+    for k in range(3):
+        yy = y - (2 + k * 2.5) * q
+        c.create_line(x - 0.5 * q, yy, x + 0.2 * q, yy, fill="#2B2B2B", width=max(1, 0.4 * q))
+    c.create_oval(x - 2.8 * q, y - h - 1.5 * q, x + 2.8 * q, y - h * 0.45, fill="#8CBF5A", outline="")
+
+
+def cl_bush(c, x, y, q, i):
+    c.create_oval(x - 3 * q, y - 3.2 * q, x + 3 * q, y + 0.3 * q, fill="#5E9A4E", outline="")
+    c.create_oval(x - 1 * q, y - 4 * q, x + 3.5 * q, y, fill="#6AA85A", outline="")
+
+
+def cl_reeds(c, x, y, q, i):
+    for k in range(6):
+        dx = (k - 2.5) * 0.8 * q
+        c.create_line(x + dx, y, x + dx * 1.4, y - (4 + 2 * rnd(i, 410 + k)) * q, fill="#8A8A3A", width=max(1, 0.4 * q))
+    c.create_oval(x - 0.4 * q, y - 6.4 * q, x + 0.4 * q, y - 4.6 * q, fill="#6B4A2E", outline="")
+
+
+def cl_grass(c, x, y, q, i):
+    for k in range(5):
+        dx = (k - 2) * 0.9 * q
+        c.create_line(x + dx, y, x + dx * 1.8, y - (2.5 + 1.5 * rnd(i, 420 + k)) * q, fill="#9AA05A", width=max(1, 0.35 * q))
+
+
+def cl_lamp(c, x, y, q, i):
+    c.create_line(x, y, x, y - 12 * q, x + 2 * q, y - 12.5 * q, fill="#6E7378", width=max(1, 0.5 * q))
+    c.create_oval(x + 1.2 * q, y - 13 * q, x + 3 * q, y - 12 * q, fill="#F4E6A0", outline="")
+
+
+def cl_stand(c, x, y, q, i):
+    """Hochsitz für Jäger am Waldrand."""
+    col = "#7A5A3A"
+    for dx in (-1.5, 1.5):
+        c.create_line(x + dx * q, y, x + dx * 0.6 * q, y - 8 * q, fill=col, width=max(1, 0.5 * q))
+    for k in range(4):
+        yy = y - (1.5 + k * 1.7) * q
+        c.create_line(x - 1.3 * q, yy, x + 1.3 * q, yy, fill=col, width=max(1, 0.3 * q))
+    c.create_rectangle(x - 1.8 * q, y - 11 * q, x + 1.8 * q, y - 8 * q, fill=col, outline="")
+    c.create_polygon(x - 2.4 * q, y - 11 * q, x + 2.4 * q, y - 11 * q, x, y - 13 * q, fill="#5A4030", outline="")
+
+
+def cl_vine(c, x, y, q, i):
+    c.create_line(x, y, x, y - 4 * q, fill="#6B4A2E", width=max(1, 0.4 * q))
+    c.create_oval(x - 1.6 * q, y - 5 * q, x + 1.6 * q, y - 2 * q, fill="#5E9A3E", outline="")
+    c.create_oval(x - 0.6 * q, y - 2.6 * q, x + 0.6 * q, y - 1.4 * q, fill="#6E3A6E", outline="")
+
+
+def cl_juniper(c, x, y, q, i):
+    c.create_oval(x - 1.6 * q, y - 7 * q, x + 1.6 * q, y + 0.2 * q, fill="#2F5A3A", outline="")
+
+
+def cl_tulips(c, x, y, q, i):
+    cols = ("#E8483B", "#F2D43A", "#F07FA8", "#FFFFFF")
+    for k in range(7):
+        dx = (k - 3) * 1.3 * q
+        col = cols[int(rnd(i, 430) * 4 + k // 3) % 4]
+        c.create_line(x + dx, y, x + dx, y - 2 * q, fill="#4E8C3E", width=max(1, 0.3 * q))
+        c.create_oval(x + dx - 0.6 * q, y - 2.8 * q, x + dx + 0.6 * q, y - 1.6 * q, fill=col, outline="")
+
+
+SIDE_DRAW = {"pine": cl_pine, "fir": cl_fir, "tree": cl_tree, "birch": cl_birch, "bush": cl_bush, "reeds": cl_reeds,
+             "grass": cl_grass, "lamp": cl_lamp, "stand": cl_stand, "vine": cl_vine, "juniper": cl_juniper, "tulips": cl_tulips}
+
+
+def cl_house(c, x, y, q, w, h, wall, roof, timber=False):
+    c.create_rectangle(x - w / 2 * q, y - h * q, x + w / 2 * q, y, fill=wall, outline="")
+    c.create_polygon(x - (w / 2 + 0.8) * q, y - h * q, x + (w / 2 + 0.8) * q, y - h * q, x, y - (h + w * 0.5) * q, fill=roof,
+                     outline="")
+    if timber:
+        for k in range(int(w // 2) + 1):
+            xx = x + (-w / 2 + k * 2) * q
+            c.create_line(xx, y, xx, y - h * q, fill="#5A3A22", width=max(1, 0.3 * q))
+        c.create_line(x - w / 2 * q, y - h / 2 * q, x + w / 2 * q, y - h / 2 * q, fill="#5A3A22", width=max(1, 0.3 * q))
+    else:
+        c.create_rectangle(x - 0.25 * w * q, y - h * 0.65 * q, x - 0.05 * w * q, y - h * 0.35 * q, fill="#CFE3F2", outline="")
+        c.create_rectangle(x + 0.05 * w * q, y - h * 0.65 * q, x + 0.25 * w * q, y - h * 0.35 * q, fill="#CFE3F2", outline="")
+
+
+def cl_church(c, x, y, q, onion=False):
+    c.create_rectangle(x - 4 * q, y - 6 * q, x + 4 * q, y, fill="#F2EEE4", outline="")
+    c.create_polygon(x - 4.5 * q, y - 6 * q, x + 4.5 * q, y - 6 * q, x + 2 * q, y - 9 * q, x - 2 * q, y - 9 * q, fill="#B04A35",
+                     outline="")
+    c.create_rectangle(x + 2 * q, y - 13 * q, x + 5 * q, y, fill="#F2EEE4", outline="")
+    if onion:
+        c.create_oval(x + 1.6 * q, y - 16.5 * q, x + 5.4 * q, y - 12.5 * q, fill="#4E7A5E", outline="")
+        c.create_polygon(x + 2.6 * q, y - 16 * q, x + 4.4 * q, y - 16 * q, x + 3.5 * q, y - 19 * q, fill="#4E7A5E", outline="")
+    else:
+        c.create_polygon(x + 1.6 * q, y - 13 * q, x + 5.4 * q, y - 13 * q, x + 3.5 * q, y - 20 * q, fill="#3E4A54", outline="")
+
+
+def mid_object(c, kind, x, y, q, i, t):
+    """Ein Ding im Mittelgrund der Landschaft."""
+    if kind == "wind":
+        h = 26 * q
+        c.create_polygon(x - 0.9 * q, y, x + 0.9 * q, y, x + 0.4 * q, y - h, x - 0.4 * q, y - h, fill="#F2F4F5", outline="")
+        c.create_rectangle(x - 0.8 * q, y - h - 0.8 * q, x + 1.8 * q, y - h + 0.8 * q, fill="#E6EAEC", outline="")
+        a0 = t * 1.6 + i
+        for k in range(3):
+            a = a0 + k * 2 * math.pi / 3
+            c.create_line(x, y - h, x + math.cos(a) * 11 * q, y - h + math.sin(a) * 11 * q, fill="#F7F8F8", width=max(1, 0.9 * q))
+    elif kind == "village":
+        for k, (dx, col) in enumerate(((-9, "#F2E4C8"), (-3, "#E8D6B0"), (9, "#F0E8DC"))):
+            cl_house(c, x + dx * q, y, q, 5, 4 + rnd(i, 440 + k) * 2, col, "#B04A35")
+        cl_church(c, x + 2 * q, y, q)
+    elif kind == "trees":
+        for k in range(4):
+            cl_tree(c, x + (k - 1.5) * 5 * q, y, q * 0.9, i * 7 + k, "#4E8C4E")
+    elif kind == "pines":
+        for k in range(6):
+            cl_pine(c, x + (k - 2.5) * 3.8 * q, y, q * (0.85 + 0.3 * rnd(i, 450 + k)), i * 9 + k)
+    elif kind == "firs":
+        for k in range(5):
+            cl_fir(c, x + (k - 2) * 4.2 * q, y, q * (0.8 + 0.4 * rnd(i, 455 + k)), i * 9 + k)
+    elif kind == "birches":
+        for k in range(3):
+            cl_birch(c, x + (k - 1) * 4.5 * q, y, q, i * 5 + k)
+    elif kind == "alders":
+        for k in range(3):
+            cl_tree(c, x + (k - 1) * 6 * q, y, q * 1.1, i * 5 + k, "#3F7A3C")
+    elif kind == "block":
+        for k in range(3):
+            w, h = (6 + 4 * rnd(i, 460 + k)) * q, (8 + 14 * rnd(i, 463 + k)) * q
+            bx = x + (k - 1) * 8 * q
+            col = ("#C9CED6", "#E3D9C6", "#B8C4CE", "#E8C9A0")[int(rnd(i, 466 + k) * 4)]
+            c.create_rectangle(bx - w / 2, y - h, bx + w / 2, y, fill=col, outline="")
+            for yy in range(int(h / q / 3)):
+                c.create_line(bx - w / 2 + q, y - (yy * 3 + 2) * q, bx + w / 2 - q, y - (yy * 3 + 2) * q, fill="#8FA3B5",
+                              width=max(1, q), dash=(max(1, int(q)), max(1, int(q))))
+    elif kind == "tower":
+        w, h = 7 * q, 30 * q
+        c.create_rectangle(x - w / 2, y - h, x + w / 2, y, fill="#9FB3C4", outline="")
+        for yy in range(9):
+            c.create_line(x - w / 2 + q, y - (yy * 3 + 2) * q, x + w / 2 - q, y - (yy * 3 + 2) * q, fill="#D6E4EE", width=max(1, q))
+    elif kind == "tree":
+        cl_tree(c, x, y, q, i)
+    elif kind == "lake":
+        c.create_oval(x - 14 * q, y - 1.5 * q, x + 14 * q, y + 1.5 * q, fill="#4F93C8", outline="")
+        c.create_polygon(x - 2 * q, y - 0.6 * q, x + 3 * q, y - 0.6 * q, x + 2.4 * q, y + 0.4 * q, x - 1.4 * q, y + 0.4 * q,
+                         fill="#FFFFFF", outline="")
+        c.create_polygon(x + 0.4 * q, y - 0.8 * q, x + 0.4 * q, y - 7 * q, x + 3.4 * q, y - 1 * q, fill="#FFFFFF", outline="")
+    elif kind == "reeds":
+        for k in range(3):
+            cl_reeds(c, x + (k - 1) * 3 * q, y, q * 0.8, i * 3 + k)
+    elif kind == "lighthouse":
+        h = 22 * q
+        for k in range(5):
+            ya, yb = y - h * k / 5, y - h * (k + 1) / 5
+            wa, wb = 2.6 - 1.0 * k / 5, 2.6 - 1.0 * (k + 1) / 5
+            c.create_polygon(x - wa * q, ya, x + wa * q, ya, x + wb * q, yb, x - wb * q, yb,
+                             fill="#D7263D" if k % 2 == 0 else "#FFFFFF", outline="")
+        c.create_rectangle(x - 1.8 * q, y - h - 3 * q, x + 1.8 * q, y - h, fill="#FFF3B0", outline="#3A3A3A")
+        c.create_polygon(x - 2.2 * q, y - h - 3 * q, x + 2.2 * q, y - h - 3 * q, x, y - h - 5.5 * q, fill="#D7263D", outline="")
+        if int(t * 1.2) % 2 == 0:
+            c.create_polygon(x, y - h - 1.5 * q, x + 14 * q, y - h - 4 * q, x + 14 * q, y - h + 1 * q, fill="#FFF7C8", outline="")
+    elif kind == "thatch":
+        c.create_rectangle(x - 6 * q, y - 4.5 * q, x + 6 * q, y, fill="#FFFFFF", outline="")
+        c.create_polygon(x - 7.5 * q, y - 4 * q, x + 7.5 * q, y - 4 * q, x + 3 * q, y - 10 * q, x - 3 * q, y - 10 * q,
+                         fill="#8A7A52", outline="")
+        c.create_rectangle(x - 3 * q, y - 3 * q, x - 1 * q, y - 1.2 * q, fill="#3D8BD4", outline="")
+        c.create_rectangle(x + 1.5 * q, y - 3 * q, x + 3.5 * q, y - 1.2 * q, fill="#3D8BD4", outline="")
+    elif kind == "dune":
+        c.create_polygon(x - 14 * q, y, x - 6 * q, y - 5 * q, x + 2 * q, y - 6 * q, x + 14 * q, y, fill="#E8D9A8", outline="",
+                         smooth=True)
+        for k in range(5):
+            cl_grass(c, x + (k - 2) * 4 * q, y - (3 if abs(k - 2) < 2 else 1) * q, q, i * 5 + k)
+    elif kind == "sheep":
+        for k in range(3):
+            sx = x + (k - 1) * 5 * q
+            c.create_oval(sx - 2 * q, y - 3 * q, sx + 2 * q, y - 0.8 * q, fill="#F2F0EA", outline="")
+            c.create_oval(sx + 1.4 * q, y - 3.2 * q, sx + 2.8 * q, y - 1.8 * q, fill="#2B2B2B", outline="")
+            for dx in (-1.2, 1.0):
+                c.create_line(sx + dx * q, y - q, sx + dx * q, y, fill="#2B2B2B", width=max(1, 0.35 * q))
+    elif kind == "juniper":
+        for k in range(3):
+            cl_juniper(c, x + (k - 1) * 4 * q, y, q * (0.8 + 0.4 * rnd(i, 470 + k)), i)
+    elif kind == "timber":
+        cl_house(c, x - 5 * q, y, q, 7, 6, "#F2E4C8", "#B04A35", timber=True)
+        cl_house(c, x + 4 * q, y, q, 6, 5, "#F6EBD6", "#8C3A2A", timber=True)
+    elif kind == "castle":
+        c.create_polygon(x - 14 * q, y, x - 6 * q, y - 8 * q, x + 6 * q, y - 9 * q, x + 14 * q, y, fill="#5E8A4E", outline="",
+                         smooth=True)
+        c.create_rectangle(x - 5 * q, y - 14 * q, x + 5 * q, y - 8 * q, fill="#C9B59A", outline="")
+        c.create_rectangle(x + 3 * q, y - 19 * q, x + 6 * q, y - 8 * q, fill="#C9B59A", outline="")
+        c.create_polygon(x + 2.5 * q, y - 19 * q, x + 6.5 * q, y - 19 * q, x + 4.5 * q, y - 23 * q, fill="#5A6E7A", outline="")
+        for k in range(5):
+            c.create_rectangle(x - 5 * q + k * 2 * q, y - 15 * q, x - 4 * q + k * 2 * q, y - 14 * q, fill="#C9B59A", outline="")
+    elif kind == "rocks":
+        for k in range(3):
+            rx, rh, rw = x + (k - 1) * 6 * q, (12 + 10 * rnd(i, 475 + k)) * q, (3 + 2 * rnd(i, 478 + k)) * q
+            c.create_polygon(rx - rw, y, rx + rw, y, rx + rw * 0.8, y - rh, rx - rw * 0.7, y - rh, fill="#C9A27A", outline="")
+            c.create_line(rx - rw * 0.2, y, rx - rw * 0.1, y - rh, fill="#A9825C", width=max(1, 0.5 * q))
+            c.create_polygon(rx - 2 * q, y - rh, rx + 2 * q, y - rh, rx, y - rh - 4 * q, fill="#2F5E3A", outline="")
+    elif kind == "steamer":
+        c.create_rectangle(x - 18 * q, y - 0.5 * q, x + 18 * q, y + 1.5 * q, fill="#4F8FB0", outline="")
+        c.create_polygon(x - 8 * q, y - 0.5 * q, x + 8 * q, y - 0.5 * q, x + 7 * q, y - 2.5 * q, x - 7 * q, y - 2.5 * q, fill="#FFFFFF",
+                         outline="")
+        c.create_rectangle(x - 5 * q, y - 4.5 * q, x + 5 * q, y - 2.5 * q, fill="#FFFFFF", outline="")
+        c.create_rectangle(x - 0.6 * q, y - 8 * q, x + 0.6 * q, y - 4.5 * q, fill="#2B2B2B", outline="")
+        c.create_oval(x + 2 * q, y - 4 * q, x + 5 * q, y - 0.8 * q, fill="#C9302C", outline="")
+    elif kind == "vines":
+        c.create_polygon(x - 16 * q, y, x - 6 * q, y - 9 * q, x + 8 * q, y - 11 * q, x + 16 * q, y, fill="#8CAA5E", outline="",
+                         smooth=True)
+        for k in range(6):
+            yy = y - (1.2 + k * 1.4) * q
+            span = 14 - k * 1.8
+            c.create_line(x - span * q, yy, x + span * q * 0.9, yy - 0.6 * q, fill="#4E7A34", width=max(1, 0.7 * q),
+                          dash=(max(1, int(q)), max(1, int(q * 0.6))))
+    elif kind == "cows":
+        for k in range(2):
+            kx = x + (k - 0.5) * 7 * q
+            c.create_rectangle(kx - 2.5 * q, y - 3.5 * q, kx + 2.5 * q, y - 1.2 * q, fill="#FFFFFF", outline="")
+            c.create_oval(kx - 1.6 * q, y - 3.5 * q, kx + 0.2 * q, y - 2.2 * q, fill="#2B2B2B", outline="")
+            c.create_rectangle(kx + 2.3 * q, y - 4 * q, kx + 3.8 * q, y - 2.4 * q, fill="#FFFFFF", outline="")
+            for dx in (-2, -1, 1.4, 2.2):
+                c.create_line(kx + dx * q, y - 1.2 * q, kx + dx * q, y, fill="#5A5A5A", width=max(1, 0.35 * q))
+    elif kind == "onion":
+        cl_church(c, x, y, q, onion=True)
+        cl_house(c, x - 8 * q, y, q, 5, 4, "#F4EEE2", "#8C4A2A")
+    elif kind == "farm":
+        c.create_rectangle(x - 7 * q, y - 5 * q, x + 7 * q, y, fill="#F4EEE2", outline="")
+        c.create_rectangle(x - 7 * q, y - 8 * q, x + 7 * q, y - 5 * q, fill="#9A6A3A", outline="")
+        c.create_polygon(x - 9 * q, y - 8 * q, x + 9 * q, y - 8 * q, x, y - 12 * q, fill="#6E4A2E", outline="")
+        for k in range(4):
+            c.create_rectangle(x + (-5.5 + k * 3) * q, y - 7.5 * q, x + (-4 + k * 3) * q, y - 6.6 * q, fill="#E8483B", outline="")
+    elif kind == "mill":
+        c.create_polygon(x - 3 * q, y, x + 3 * q, y, x + 1.8 * q, y - 12 * q, x - 1.8 * q, y - 12 * q, fill="#6E4A3A", outline="")
+        c.create_polygon(x - 2.2 * q, y - 12 * q, x + 2.2 * q, y - 12 * q, x, y - 15 * q, fill="#3A3A3A", outline="")
+        a0 = t * 0.9 + i
+        hx, hy = x, y - 12.5 * q
+        for k in range(4):
+            a = a0 + k * math.pi / 2
+            ex, ey = hx + math.cos(a) * 10 * q, hy + math.sin(a) * 10 * q
+            nx, ny = -math.sin(a) * 1.3 * q, math.cos(a) * 1.3 * q
+            c.create_polygon(hx + math.cos(a) * 2 * q, hy + math.sin(a) * 2 * q, ex, ey, ex + nx, ey + ny,
+                             hx + math.cos(a) * 2 * q + nx, hy + math.sin(a) * 2 * q + ny, fill="#F2EEE4", outline="#5A4A3A")
+    elif kind == "punt":
+        c.create_rectangle(x - 16 * q, y - 0.5 * q, x + 16 * q, y + 1.5 * q, fill="#4C8FB5", outline="")
+        c.create_polygon(x - 8 * q, y - 0.5 * q, x + 8 * q, y - 0.5 * q, x + 9 * q, y - 1.6 * q, x - 9 * q, y - 1.6 * q, fill="#5A3A22",
+                         outline="")
+        for k in range(3):
+            c.create_oval(x + (-5 + k * 3) * q, y - 4 * q, x + (-3.6 + k * 3) * q, y - 2.6 * q, fill=SKIN[k], outline="")
+            c.create_rectangle(x + (-5.2 + k * 3) * q, y - 2.6 * q, x + (-3.4 + k * 3) * q, y - 1.6 * q, fill=SHIRT[k + 1], outline="")
+        c.create_line(x + 6 * q, y - 6 * q, x + 9 * q, y + 1.5 * q, fill="#8A6A3A", width=max(1, 0.4 * q))
+        c.create_oval(x + 5.3 * q, y - 6.6 * q, x + 6.7 * q, y - 5.2 * q, fill=SKIN[0], outline="")
+    elif kind == "log":
+        c.create_rectangle(x - 5 * q, y - 5 * q, x + 5 * q, y, fill="#8A5A34", outline="")
+        c.create_polygon(x - 7 * q, y - 5 * q, x + 7 * q, y - 5 * q, x, y - 10 * q, fill="#7A6A4A", outline="")
+        c.create_rectangle(x - 1 * q, y - 3.5 * q, x + 1.4 * q, y - 1.5 * q, fill="#2E5A7A", outline="")
+    elif kind == "ship":
+        c.create_polygon(x - 14 * q, y - 3 * q, x + 14 * q, y - 3 * q, x + 11 * q, y, x - 12 * q, y, fill="#F4F4F4", outline="")
+        c.create_rectangle(x - 9 * q, y - 6 * q, x + 7 * q, y - 3 * q, fill="#FFFFFF", outline="")
+        c.create_rectangle(x + 2 * q, y - 9 * q, x + 5 * q, y - 6 * q, fill="#C8102E", outline="")
+        c.create_line(x - 12 * q, y - 1.5 * q, x + 12 * q, y - 1.5 * q, fill="#1F3A68", width=max(1, 0.8 * q))
+    elif kind == "gulls":
+        for k in range(3):
+            gx, gy = x + (k - 1) * 6 * q, y - (14 + 5 * rnd(i, 480 + k)) * q + math.sin(t * 2 + k) * q
+            wing = 2.5 * q * (0.8 + 0.4 * abs(math.sin(t * 6 + k + i)))
+            c.create_line(gx - wing, gy - wing * 0.4, gx, gy, gx + wing, gy - wing * 0.4, fill="#F4F4F4", width=max(1, 0.5 * q),
+                          smooth=True)
+
+
+def draw_road_sign(c, app, x, y_ground, s, sign, H):
+    """Schild am Straßenrand: blau (Entfernung), braun (Sehenswürdigkeit), weiß (Bundesland), Europa (Grenze)."""
+    kind = sign[1]
+    f = app.font(15, "bold")
+    f2 = app.font(12, "bold")
+    if kind == "blue":
+        lines, fill, ink = [sign[2] + "  " + sign[3]], "#1D5FA8", "white"
+    elif kind == "brown":
+        lines, fill, ink = [sign[2]], "#7A4A28", "white"
+    elif kind == "land":
+        lines, fill, ink = ["Willkommen in", sign[2]], "#FFFFFF", "#2B2B2B"
+    else:
+        lines, fill, ink = [sign[2]], "#1D4FA8", "white"
+    tw = max(f.measure(t) for t in lines) + 24 * s + (40 * s if kind == "border" else 0)
+    th = 30 * s * len(lines) + 8 * s
+    top = y_ground - 0.3 * H
+    for dx in (-tw * 0.3, tw * 0.3):
+        c.create_rectangle(x + dx - 2 * s, top + th, x + dx + 2 * s, y_ground, fill="#8E969E", outline="")
+    round_rect(c, x - tw / 2, top, x + tw / 2, top + th, 6 * s, fill=fill, outline="white" if kind != "land" else "#2B2B2B",
+               width=max(1, 2 * s))
+    tx = x + (20 * s if kind == "border" else 0)
+    for k, t in enumerate(lines):
+        c.create_text(tx, top + 19 * s + k * 30 * s, text=t, font=f if k == len(lines) - 1 else f2, fill=ink)
+    if kind == "border":
+        ex, ey, er = x - tw / 2 + 24 * s, top + th / 2, 12 * s
+        for k in range(12):
+            a = 2 * math.pi * k / 12
+            sx, sy = ex + math.cos(a) * er, ey + math.sin(a) * er
+            c.create_oval(sx - 1.8 * s, sy - 1.8 * s, sx + 1.8 * s, sy + 1.8 * s, fill="#FFD617", outline="")
+
+
+class CoachScreen(Screen):
+    """Reisebus-Fahrt: am ZOB einsteigen (Gepäck mit Ö einladen), über die Autobahn durch wechselnde Landschaften,
+    Pause an der Raststätte (P), Ankunft am Ziel – und zurück (R)."""
+
+    def __init__(self, app, index, direction=0, lines_screen=None):
+        super().__init__(app)
+        self.kind = "reisebus"
+        self.index = index
+        self.lines_screen = lines_screen
+        self.line = app.data["lines"]["reisebus"][index]
+        self.dest = app.data["coach"]["targets"][index]
+        self.home = app.data["coach"]["home"]
+        self.direction = direction
+        rng = random.Random(self.dest["code"])
+        seats = [(-0.43 + k * 0.1, True) for k in range(9)] + [(-0.42, False), (-0.2, False), (0.15, False), (0.25, False)]
+        self.faces = [(fx, deck, rng.choice(SKIN), rng.choice(HAIR)) for fx, deck in seats if rng.random() < 0.75]
+        self.walkers = [random_look(rng) for _ in range(4)]
+        self.weathers = {p["code"]: flight_weather(p, app.today) for p in (self.home, self.dest)}
+        self.start_stop()
+
+    def start_stop(self):
+        self.phase = "stop"
+        self.X = 0.0
+        self.v = 0.0
+        self.boost_until = 0.0
+        self.last = time.monotonic()
+        self.wheel = 0.0
+        self.hold = None
+        self.rest_at = None
+        self.rest_spot = None      # wo die Raststätte steht (bleibt sichtbar, bis sie aus dem Bild ist)
+        self.rest_t0 = None
+        self.fact = 0
+        self.passed = set()
+        self.biome_now = None
+        self.segs = coach_segments(self.dest, self.direction)
+        self.signs = coach_signs(self.dest, self.home, self.direction)
+        self.total = COACH_V * (14 + 3.5 * self.dest["hours"])
+        self.say(f"Reisebus {self.target['to'] if self.direction == 0 else 'nach Berlin'}! Ö: Gepäck · ▼: Los", 4)
+
+    # --- Zustand ---
+    @property
+    def origin(self):
+        return self.home if self.direction == 0 else self.dest
+
+    @property
+    def target(self):
+        return self.dest if self.direction == 0 else dict(self.home, to="nach Berlin", at="in Berlin")
+
+    def say(self, text, seconds=2.5):
+        self.message = (text, time.monotonic() + seconds)
+
+    def progress(self):
+        return max(0.0, min(1.0, self.X / self.total))
+
+    def biome_mix(self, Xr):
+        """[(Landschaft, Gewicht)] an der Stelle Xr der Strecke – an den Grenzen gehen zwei ineinander über."""
+        f = max(0.0, min(1.0, Xr / self.total))
+        tw = 0.7 / self.total
+        for k, (key, a, b) in enumerate(self.segs):
+            if f <= b or k == len(self.segs) - 1:
+                if k + 1 < len(self.segs) and f > b - tw / 2:
+                    w = (f - (b - tw / 2)) / tw
+                    return [(key, 1 - w), (self.segs[k + 1][0], w)]
+                if k > 0 and f < a + tw / 2:
+                    w = ((a + tw / 2) - f) / tw
+                    return [(key, 1 - w), (self.segs[k - 1][0], w)]
+                return [(key, 1.0)]
+        return [(self.segs[-1][0], 1.0)]
+
+    def biome_pick(self, Xr, r):
+        m = self.biome_mix(Xr)
+        return m[1][0] if len(m) > 1 and r < m[1][1] else m[0][0]
+
+    def biome_at_bus(self):
+        m = self.biome_mix(self.X)
+        return max(m, key=lambda e: e[1])[0]
+
+    def wx_place(self):
+        return self.origin if self.progress() < 0.5 else self.target
+
+    @property
+    def weather(self):
+        return self.weathers.get(self.wx_place()["code"], "klar")
+
+    def km_left(self):
+        return self.dest["km"] * (1 - self.progress())
+
+    # --- Bewegung ---
+    def advance(self, dt):
+        """Bus ein Stück weiterfahren lassen (Anfahren, Reisetempo, Bremsen vor der Raststätte und am Ziel)."""
+        while dt > 0:
+            step = min(dt, 0.05)
+            dt -= step
+            if self.phase in ("drive", "rest_in", "arrive"):
+                if self.phase == "drive":
+                    goal = COACH_V * (1.8 if time.monotonic() < self.boost_until else 1.0)
+                    self.v = min(goal, self.v + COACH_A * step) if self.v < goal else max(goal, self.v - COACH_A * step)
+                    brake = self.v * self.v / (2 * COACH_A)
+                    if self.total - self.X <= brake:
+                        self.phase = "arrive"
+                        self.say(f"Gleich sind wir da – {self.target['at']}!", 3)
+                else:
+                    goal_x = self.total if self.phase == "arrive" else self.rest_at
+                    self.v = math.sqrt(max(0.0, 2 * COACH_A * (goal_x - self.X)))
+                    if goal_x - self.X < 0.002 or self.v < 0.01:
+                        self.X, self.v = goal_x, 0.0
+                        if self.phase == "arrive":
+                            self.phase = "arrived"
+                            self.fact = 0
+                            self.say(f"Willkommen {self.target['at']}!", 4)
+                            self.app.sound.speak(self.welcome_text())
+                        else:
+                            self.phase = "rest"
+                            self.rest_t0 = time.monotonic()
+                            self.say("Pause an der Raststätte! Beine vertreten, Eis essen … ▼: weiter", 4)
+                            self.app.sound.speak("Pause an der Raststätte! Alle dürfen kurz aussteigen.")
+                        return
+                self.X += self.v * step
+                self.wheel += self.v * step * 40
+
+    def events(self):
+        """Schilder und neue Landschaften ansagen, wenn der Bus daran vorbeikommt."""
+        for sg in self.signs:
+            sx = sg[0] * self.total
+            if sg in self.passed or self.X < sx:
+                continue
+            self.passed.add(sg)
+            if sg[1] == "border":
+                text = f"Wir fahren über die Grenze – willkommen in {sg[3]}! Hier sagt man „{sg[4]}“."
+                self.say(text, 4)
+                self.app.sound.speak(text)
+            elif sg[1] == "land":
+                self.say(f"Willkommen in {sg[2]}!", 3)
+            elif sg[1] == "brown":
+                self.say(f"Braunes Schild: {sg[2]} – hier gibt es etwas Schönes zu sehen!", 3)
+        b = self.biome_at_bus()
+        if b != self.biome_now:
+            if self.biome_now is not None and self.phase in ("drive", "arrive"):
+                if b == "faehre":
+                    self.say(BIOMES[b]["say"], 4)
+                    self.app.sound.speak(BIOMES[b]["say"])
+                elif self.biome_now == "faehre":
+                    self.say("Der Bus rollt wieder von der Fähre an Land.", 3)
+                else:
+                    self.say(f"Die Landschaft ändert sich: {BIOMES[b]['name']}", 3)
+            self.biome_now = b
+
+    # --- Aktionen ---
+    def go(self):
+        app = self.app
+        if self.hold:
+            self.say("Erst die Gepäckklappe schließen: Taste Ö", 2)
+        elif self.phase == "stop":
+            self.phase = "drive"
+            text = f"Alle eingestiegen? Anschnallen, bitte – es geht los {self.target['to']}!"
+            self.say(text, 3)
+            app.sound.speak(text)
+        elif self.phase == "drive":
+            self.boost_until = time.monotonic() + 2.5
+            self.say("Schneller! (Aber nur auf der Autobahn …)", 1.5)
+        elif self.phase == "rest":
+            self.phase = "drive"
+            self.rest_at = None
+            self.say("Alle wieder an Bord? Weiter geht's!", 2.5)
+        elif self.phase == "arrived":
+            self.say("Zurück nach Berlin? Drücke R." if self.direction == 0 else f"Nochmal {self.dest['to']}? Drücke R.", 2.5)
+        app.animate()
+
+    def pause(self):
+        """Taste P: an der nächsten Raststätte anhalten."""
+        if self.phase == "drive" and self.total - self.X > 2.5:
+            self.phase = "rest_in"
+            self.rest_at = self.rest_spot = self.X + self.v * self.v / (2 * COACH_A) + 0.4
+            self.say("Blinker rechts – wir fahren auf die Raststätte.", 3)
+        elif self.phase == "rest":
+            self.go()
+        elif self.phase in ("stop", "arrived"):
+            self.say("Eine Pause gibt es unterwegs – auf der Autobahn an der Raststätte.", 2.5)
+        else:
+            self.say("Jetzt nicht – wir sind gleich da!", 2)
+        self.app.animate()
+
+    def toggle_hold(self):
+        """Taste Ö: Gepäckklappe auf, die Koffer werden ein- bzw. ausgeladen; nochmal Ö: Klappe zu."""
+        now = time.monotonic()
+        if self.phase not in ("stop", "arrived"):
+            self.say("Die Gepäckklappe bleibt während der Fahrt zu!", 2)
+        elif self.hold:
+            h = self.hold
+            if h["closing"] is None:
+                if now < h["done"]:
+                    self.say("Moment – gleich sind alle Koffer verstaut!", 1.5)
+                else:
+                    h["closing"] = now
+                    self.say("Klappe zu!", 1.5)
+        else:
+            way = "in" if self.phase == "stop" else "out"
+            self.hold = {"t0": now, "closing": None, "way": way, "done": now + HOLD_T + 0.45 * len(CASE_COLORS) + 0.8}
+            self.say("Der Fahrer lädt die Koffer in den Gepäckraum." if way == "in" else
+                     "Der Fahrer holt die Koffer aus dem Gepäckraum.", 3)
+            self.app.sound.play(SOUND_DIR / "bus.wav")
+        self.app.animate()
+
+    def change_weather(self):
+        place = self.wx_place()
+        self.weathers[place["code"]] = random.choice([w for w in PHENOMENA if w != self.weather])
+        self.say(f"Wetter: {WEATHER_NAMES[self.weather]}", 2.5)
+        self.app.redraw()
+        self.app.animate()
+
+    def announce(self):
+        """Taste V: Die Reiseleitung erzählt etwas."""
+        tg, ph = self.target, self.phase
+        if ph == "stop":
+            text = (f"Herzlich willkommen im Reisebus {tg['to']}! Die Fahrt dauert etwa "
+                    f"{coach_time_text(self.dest['hours'], True)}. Bitte anschnallen!")
+            if self.direction == 0 and self.dest["country"] != "Deutschland":
+                text += f" Wir fahren ins Ausland, nach {self.dest['country']}."
+            show = f"{self.origin['name']} → {tg['name']} · ca. {coach_time_text(self.dest['hours'])}"
+        elif ph in ("drive", "rest_in", "arrive"):
+            b = BIOMES[self.biome_at_bus()]
+            rest = self.km_left()
+            facts = [b["say"], f"Noch etwa {int(round(rest / 10) * 10) if rest > 30 else int(round(rest))} Kilometer bis {tg['name']}."]
+            if self.direction == 0:
+                facts += self.dest["facts"]
+            text = show = facts[self.fact % len(facts)]
+            self.fact += 1
+        elif ph == "rest":
+            text = show = "Hier an der Raststätte gibt es Toiletten, Essen und Eis. Gleich geht es weiter!"
+        else:
+            facts = self.dest["facts"] if self.direction == 0 else self.home["facts"]
+            text = show = facts[self.fact % len(facts)]
+            self.fact += 1
+        self.app.sound.speak(text)
+        self.say(show, 4)
+        self.app.animate()
+
+    def welcome_text(self):
+        if self.direction == 1:
+            return "Willkommen zurück in Berlin am ZOB! Bitte das Gepäck nicht vergessen."
+        tg = self.dest
+        text = f"Willkommen {tg['at']}! {tg['hello']} {FLIGHT_WEATHER_HERE[self.weather]} {tg['facts'][0]}"
+        return text.replace("  ", " ")
+
+    def return_trip(self):
+        if self.phase != "arrived":
+            self.say("Erst ankommen – dann geht es zurück.", 2)
+        elif self.hold:
+            self.say("Erst die Gepäckklappe schließen: Taste Ö", 2.5)
+        else:
+            self.app.sound.stop()
+            self.direction = 1 - self.direction
+            self.start_stop()
+            self.app.redraw()
+        self.app.animate()
+
+    def back(self):
+        self.app.sound.stop()
+        self.app.show(self.lines_screen or LinesScreen(self.app, "reisebus", self.index))
+
+    def key(self, k, char):
+        ch = (char or "").lower()
+        if char in DOOR_KEYS or k == "odiaeresis":
+            self.toggle_hold()
+        elif k in KEYS_NEXT or k in KEYS_OK:
+            self.go()
+        elif k in KEYS_BACK:
+            self.back()
+        elif ch == "v":
+            self.announce()
+        elif ch == "r":
+            self.return_trip()
+        elif ch == "p":
+            self.pause()
+        elif ch == "g":
+            self.change_weather()
+
+    def tick(self):
+        now = time.monotonic()
+        dt, self.last = min(0.25, now - self.last), now
+        self.advance(dt)
+        self.events()
+        h = self.hold
+        if h and h["closing"] is not None and now - h["closing"] > HOLD_T:
+            self.hold = None
+        return True
+
+    # --- Zeichnen ---
+    def draw(self, c, w, h):
+        app, s = self.app, self.app.s
+        hh = HEADER_H * s
+        panel_w = min(430 * s, w * 0.38)
+        self.draw_scene(c, 0, hh, w - panel_w, h, w)
+        color = self.line["color"]
+        hh, left = header(app, c, w, color, self.back)
+        bx = left + 30 * s
+        bw = draw_badge(c, bx, hh / 2, self.dest["name"], color, "reisebus", 64 * s, app.font(30, "bold"), border=5 * s)
+        tf = app.font(28, "bold")
+        title = f"{self.origin['name']} → {self.target['name']}"
+        c.create_text(bx + bw + 30 * s, hh / 2, text=fit_text(tf, title, w - (bx + bw + 60 * s)), anchor="w", font=tf,
+                      fill=text_color_for(color))
+        draw_weather_button(self, c, app, w - panel_w - 20 * s, hh + 18 * s)
+        self.draw_panel(c, w, h, w - panel_w, hh)
+
+    def lm_x(self, x1, W, at_end):
+        """Bildlage des Wahrzeichens am Start bzw. Ziel (Mitte)."""
+        base = 0.0 if not at_end else self.total
+        return x1 + W * (BUS_X + LM_DX + (base - self.X) * LM_F)
+
+    def draw_scene(self, c, x1, y1, x2, y2, full_x2):
+        app, s = self.app, self.app.s
+        W, H = x2 - x1, y2 - y1
+        X, t_now = self.X, time.monotonic()
+        bus_x = x1 + BUS_X * W
+        here = self.biome_mix(X)
+        weather = self.weather
+        tint = WEATHER_TINT.get(weather)
+        grey = {"regen": 0.35, "schnee": 0.15, "gewitter": 0.6}.get(weather, 0.0)
+
+        def blend(key_fn, mixture):
+            col = key_fn(BIOMES[mixture[0][0]])
+            for k, wgt in mixture[1:]:
+                col = mix(col, key_fn(BIOMES[k]), wgt)
+            return col
+
+        # Himmel
+        sky = [blend(lambda b, i=i: b["sky"][i], here) for i in (0, 1)]
+        if tint:
+            sky = [mix(col, tint[0], tint[1]) for col in sky]
+        hy = y1 + 0.5 * H
+        bands = 8
+        for i in range(bands):
+            c.create_rectangle(x1, y1 + (hy - y1) * i / bands, full_x2, y1 + (hy - y1) * (i + 1) / bands + 1,
+                               fill=mix(sky[0], sky[1], i / (bands - 1)), outline="")
+        if not tint:
+            if weather == "sonne":
+                draw_sun(c, x1 + 0.84 * W, y1 + 0.13 * H, 34 * s, s)
+            else:
+                c.create_oval(x1 + 0.84 * W - 28 * s, y1 + 0.13 * H - 28 * s, x1 + 0.84 * W + 28 * s, y1 + 0.13 * H + 28 * s,
+                              fill="#FFE27A", outline="")
+        if weather == "regenbogen":
+            draw_rainbow(c, s, x1, y1, x2, hy)
+        if weather == "gewitter":
+            draw_lightning(c, s, x1, y1, x2, hy, t_now)
+        cl_top, cl_bottom = mix("#FFFFFF", "#8A919C", grey * 0.7), mix("#E2E9F0", "#59606C", grey)
+        first = math.floor((X * 0.08 - 0.4) / 0.33)
+        for i in range(first, first + int((full_x2 - x1) / W / 0.33) + 4):
+            if rnd(i, 7) < 0.45:
+                continue
+            draw_cloud(c, x1 + (i * 0.33 - X * 0.08 + 0.02 * t_now) * W, y1 + (0.06 + 0.18 * rnd(i, 5)) * H,
+                       (0.03 + 0.025 * rnd(i, 6)) * H, cl_top, cl_bottom)
+
+        # Berge am Horizont: Streifen für Streifen, damit die Landschaften ineinander übergehen
+        n = 64
+        sw = (full_x2 - x1) / n
+        prev = None
+        for k in range(n + 1):
+            xs = x1 + k * sw
+            dx = (xs - bus_x) / W
+            u = X * F_FAR + dx
+            m = self.biome_mix(X + dx / F_FAR)
+            hgt = sum(coach_far_h(BIOMES[key]["far"][0], u) * wgt for key, wgt in m)
+            col = blend(lambda b: b["far"][1], m)
+            snow = sum(wgt for key, wgt in m if BIOMES[key]["far"][0] == "alps")
+            col = mix(col, sky[1], (0.35 - 0.2 * snow) + 0.3 * grey)
+            sea = sum(wgt for key, wgt in m if BIOMES[key]["far"][0] == "sea")
+            cur = (xs, hy - hgt * H, col, snow, hgt, sea)
+            if prev:
+                px, py, pcol, psnow, phgt, psea = prev
+                if phgt > 0.002 or hgt > 0.002:
+                    c.create_polygon(px, hy + 1, px, py, xs + 1, cur[1], xs + 1, hy + 1, fill=pcol, outline="")
+                line = hy - 0.24 * H                                   # Schneegrenze: nur die Gipfel sind weiß
+                if psnow > 0.5 and (py < line or cur[1] < line):
+                    c.create_polygon(px, py, xs + 1, cur[1], xs + 1, max(cur[1], line), px, max(py, line),
+                                     fill=mix("#FFFFFF", sky[1], 0.1), outline="")
+                if psea > 0.5:
+                    c.create_rectangle(px, hy - 1, xs + 1, hy + 0.03 * H, fill=mix("#3F8FC6", sky[1], 0.25), outline="")
+            prev = cur
+
+        # Boden: hinten (langsam) und vorn (schneller), in Feldern
+        def ground(ya, yb, f, seg, palette_key, salt):
+            first = math.floor((X * f + (x1 - bus_x) / W) / seg) - 1
+            last = math.floor((X * f + (full_x2 - bus_x) / W) / seg) + 1
+            for i in range(first, last + 1):
+                u = (i + 0.5) * seg
+                key = self.biome_pick(u / f, rnd(i, salt + 1))
+                pal = BIOMES[key][palette_key]
+                col = pal[int(rnd(i, salt) * len(pal))]
+                sx1 = bus_x + (i * seg - X * f) * W
+                if col in TULIP_COLORS:                           # Tulpenfeld: bunte Streifen im Grün
+                    for r_ in range(5):
+                        c.create_rectangle(sx1, ya + (yb - ya) * r_ / 5, sx1 + seg * W + 1, ya + (yb - ya) * (r_ + 1) / 5 + 1,
+                                           fill=mix(col if r_ % 2 == 0 else "#7EC86A", "#7A828C", grey * 0.35), outline="")
+                    continue
+                col = mix(col, "#7A828C", grey * 0.35)
+                c.create_rectangle(sx1, ya, sx1 + seg * W + 1, yb, fill=col, outline="")
+
+        far_top = hy + (0.03 * H if sum(w for k, w in here if BIOMES[k]["far"][0] == "sea") > 0.5 else 0)
+        ground(far_top, y1 + 0.585 * H, F_MID, 0.11, "band", 301)
+        ground(y1 + 0.585 * H, y1 + 0.705 * H, F_NEAR, 0.17, "near", 311)
+
+        # Wahrzeichen am Start und am Ziel
+        lms = []
+        for at_end, place in ((False, self.origin), (True, self.target)):
+            lx = self.lm_x(x1, W, at_end)
+            if -0.8 * W < lx - x1 < 1.9 * W:
+                lms.append(lx)
+                k = LM_K * H
+                gy = y1 + 0.63 * H
+                half = 0.75 * W
+                c.create_rectangle(lx - half, y1 + 0.585 * H, lx + half, y1 + 0.705 * H, fill=place["ground"], outline="")
+                c.create_rectangle(lx - half, gy - 0.02 * H, lx + half, y1 + 0.585 * H + 1, fill=place["far"], outline="")
+                draw_shapes(c, place["scene"], lx, gy, k, clamp=(-half / k, half / k))
+
+        def near_landmark(x):
+            return any(abs(x - lx) < 0.8 * W for lx in lms)
+
+        # Mittelgrund: Windräder, Dörfer, Wälder, Burgen …
+        seg = 0.16
+        first = math.floor((X * F_MID + (x1 - bus_x) / W) / seg) - 2
+        last = math.floor((X * F_MID + (full_x2 - bus_x) / W) / seg) + 2
+        for i in range(first, last + 1):
+            u = i * seg + rnd(i, 321) * seg * 0.5
+            key = self.biome_pick(u / F_MID, rnd(i, 322))
+            opts = BIOMES[key]["mid"]
+            if not opts or rnd(i, 323) < 0.25:
+                continue
+            ox = bus_x + (u - X * F_MID) * W
+            if near_landmark(ox):
+                continue
+            mid_object(c, opts[int(rnd(i, 324) * len(opts))], ox, y1 + 0.585 * H, 0.0055 * H, i, t_now)
+
+        # Straßenrand: Bäume und Büsche
+        seg = 0.09
+        first = math.floor((X * F_NEAR + (x1 - bus_x) / W) / seg) - 2
+        last = math.floor((X * F_NEAR + (full_x2 - bus_x) / W) / seg) + 2
+        for i in range(first, last + 1):
+            u = i * seg + rnd(i, 331) * seg * 0.6
+            key = self.biome_pick(u / F_NEAR, rnd(i, 332))
+            opts = BIOMES[key]["side"]
+            if not opts or rnd(i, 333) < 0.2:
+                continue
+            ox = bus_x + (u - X * F_NEAR) * W
+            if near_landmark(ox) and rnd(i, 334) < 0.7:
+                continue
+            SIDE_DRAW[opts[int(rnd(i, 335) * len(opts))]](c, ox, y1 + (0.69 + 0.012 * rnd(i, 336)) * H, 0.0095 * H, i)
+
+        # Autobahn – oder auf der Fähre das Autodeck mitten auf dem Meer
+        ferry = sum(w for k, w in here if k == "faehre") > 0.5
+        road_y = y1 + 0.925 * H
+        L = min(0.5 * W, 1.0 * H)
+        if ferry:
+            for i in range(6):
+                c.create_rectangle(x1, y1 + 0.705 * H + i * 0.05 * H, full_x2, y1 + 0.705 * H + (i + 1) * 0.05 * H + 1,
+                                   fill=mix("#2F7FB8", "#1B4F7A", i / 5), outline="")
+            for i in range(int(X / 0.15) - 1, int(X / 0.15) + int((full_x2 - x1) / W / 0.15) + 3):
+                wx = bus_x + (i * 0.15 + rnd(i, 341) * 0.06 - X) * W
+                yy = y1 + (0.72 + 0.2 * rnd(i, 342)) * H
+                c.create_line(wx, yy, wx + 0.04 * W, yy, fill="#8FC3E6", width=max(1, 2 * s))
+            # Aufbau der Fähre hinter dem Bus: Fensterreihe, Brücke, roter Schornstein; darunter das Autodeck
+            sx1, sx2 = bus_x - 0.72 * L, bus_x + 0.7 * L
+            c.create_rectangle(sx1 + 0.12 * L, road_y - 0.78 * L, sx1 + 0.24 * L, road_y - 0.6 * L, fill="#C8102E", outline="")
+            c.create_rectangle(sx1 + 0.12 * L, road_y - 0.8 * L, sx1 + 0.24 * L, road_y - 0.76 * L, fill="#2B2B2B", outline="")
+            c.create_rectangle(sx1 + 0.02 * L, road_y - 0.6 * L, bus_x + 0.2 * L, road_y - 0.36 * L, fill="#FFFFFF", outline="#C9CED6")
+            c.create_rectangle(bus_x - 0.02 * L, road_y - 0.72 * L, bus_x + 0.2 * L, road_y - 0.6 * L, fill="#FFFFFF", outline="#C9CED6")
+            c.create_rectangle(bus_x + 0.01 * L, road_y - 0.69 * L, bus_x + 0.19 * L, road_y - 0.64 * L, fill="#2E4656", outline="")
+            for k in range(11):
+                wx = sx1 + (0.06 + k * 0.075) * L
+                c.create_rectangle(wx, road_y - 0.54 * L, wx + 0.045 * L, road_y - 0.48 * L, fill="#9FD8F2", outline="")
+            c.create_rectangle(sx1, road_y - 0.36 * L, sx2, road_y, fill="#5A6068", outline="")
+            c.create_rectangle(sx1, road_y - 0.36 * L, sx2, road_y - 0.34 * L, fill="#C9CED6", outline="")
+            c.create_rectangle(sx1, road_y - 0.01 * L, sx2, road_y, fill="#3A3F45", outline="")
+        else:
+            side_col = blend(lambda b: b["near"][0], here)
+            c.create_rectangle(x1, y1 + 0.705 * H, full_x2, y1 + 0.745 * H, fill="#6E7378", outline="")
+            c.create_rectangle(x1, y1 + 0.745 * H, full_x2, y1 + 0.76 * H, fill=mix(side_col, "#7A828C", 0.4), outline="")
+            c.create_rectangle(x1, y1 + 0.76 * H, full_x2, y1 + 0.94 * H, fill="#80858A", outline="")
+            c.create_rectangle(x1, y1 + 0.94 * H, full_x2, y2, fill=mix(side_col, "#7A828C", grey * 0.35), outline="")
+            c.create_line(x1, y1 + 0.935 * H, full_x2, y1 + 0.935 * H, fill="#F4F4F4", width=max(1, 3 * s))
+            for lane_y, spd, dash in ((0.725, 1.0, 0.09), (0.8, 1.0, 0.12)):
+                first = math.floor((X - (bus_x - x1) / W) / dash) - 1
+                for i in range(first, first + int((full_x2 - x1) / W / dash) + 3):
+                    dx1 = bus_x + (i * dash - X) * W
+                    c.create_line(dx1, y1 + lane_y * H, dx1 + dash * 0.45 * W, y1 + lane_y * H, fill="#F4F4F4", width=max(1, 2 * s))
+            # Leitplanke in der Mitte
+            c.create_line(x1, y1 + 0.748 * H, full_x2, y1 + 0.748 * H, fill="#C9CED6", width=max(2, 4 * s))
+            first = math.floor((X - (bus_x - x1) / W) / 0.05) - 1
+            for i in range(first, first + int((full_x2 - x1) / W / 0.05) + 3):
+                px = bus_x + (i * 0.05 - X) * W
+                c.create_line(px, y1 + 0.746 * H, px, y1 + 0.762 * H, fill="#8E969E", width=max(1, 2 * s))
+            # Gegenverkehr und Überholer (nicht im Stand)
+            if self.phase in ("drive", "rest_in", "arrive"):
+                vrel = self.v / COACH_V
+                for i in range(6):
+                    xx = ((i * 0.6 + rnd(i, 351) * 0.3 - X - t_now * 0.5) % 3.6) - 0.6
+                    self.draw_car(c, x1 + xx * W, y1 + 0.742 * H, 0.055 * W, CASE_COLORS[i % 6], True, i)
+                for i in range(2):
+                    xx = ((i * 1.7 + rnd(i, 352) + t_now * 0.13 * (0.3 + vrel)) % 3.4) - 0.6
+                    self.draw_car(c, x1 + xx * W, y1 + 0.79 * H, 0.075 * W, ("#5A6E8A", "#E8E4DC")[i], False, i + 7)
+            # Bushaltestelle am Start und am Ziel: Bordstein und Bussteig
+            for base, name in ((0.0, self.origin.get("stop", self.origin["name"])), (self.total, self.target["name"])):
+                bx1 = bus_x + (base - 0.55 - X) * W
+                bx2 = bus_x + (base + 0.75 - X) * W
+                if bx2 < x1 or bx1 > full_x2:
+                    continue
+                c.create_rectangle(bx1, y1 + 0.94 * H, bx2, y2, fill="#C9CED2", outline="")
+                c.create_rectangle(bx1, y1 + 0.94 * H, bx2, y1 + 0.955 * H, fill="#E6E8EA", outline="")
+                px = bus_x + (base + 0.62 - X) * W
+                c.create_line(px, y2 - 2 * s, px, y1 + 0.78 * H, fill="#6E7378", width=max(2, 4 * s))
+                c.create_oval(px - 16 * s, y1 + 0.75 * H, px + 16 * s, y1 + 0.75 * H + 32 * s, fill="#F2D21B", outline="#2E7D32",
+                              width=max(1, 3 * s))
+                c.create_text(px, y1 + 0.75 * H + 16 * s, text="H", font=app.font(18, "bold"), fill="#2E7D32")
+            # Leitpfosten vorn am Rand
+            first = math.floor((X * 1.08 - (bus_x - x1) / W) / 0.25) - 1
+            for i in range(first, first + int((full_x2 - x1) / W / 0.25) + 3):
+                px = bus_x + (i * 0.25 - X * 1.08) * W
+                if any(bus_x + (b - 0.55 - X) * W < px < bus_x + (b + 0.75 - X) * W for b in (0.0, self.total)):
+                    continue
+                c.create_rectangle(px - 3 * s, y1 + 0.955 * H, px + 3 * s, y1 + 0.99 * H, fill="#F4F4F4", outline="")
+                c.create_rectangle(px - 3 * s, y1 + 0.962 * H, px + 3 * s, y1 + 0.97 * H, fill="#2B2B2B", outline="")
+
+        # Schilder am Straßenrand
+        for sg in self.signs:
+            sx = bus_x + (sg[0] * self.total + 0.9 - X) * W
+            if x1 - 0.3 * W < sx < full_x2 + 0.3 * W and not ferry:
+                draw_road_sign(c, app, sx, y1 + 0.705 * H, s, sg, H)
+
+        # Raststätte
+        if self.rest_spot is not None and abs(self.rest_spot - X) < 2.0:
+            rx = bus_x + (self.rest_spot - X) * W + 0.25 * W
+            gy = y1 + 0.705 * H
+            c.create_rectangle(rx - 0.2 * W, gy - 0.12 * H, rx + 0.12 * W, gy, fill="#E8E2D4", outline="")
+            c.create_rectangle(rx - 0.21 * W, gy - 0.13 * H, rx + 0.13 * W, gy - 0.115 * H, fill="#1D5FA8", outline="")
+            c.create_rectangle(rx - 0.18 * W, gy - 0.1 * H, rx + 0.1 * W, gy - 0.04 * H, fill="#9FD8F2", outline="")
+            c.create_rectangle(rx + 0.15 * W, gy - 0.14 * H, rx + 0.42 * W, gy - 0.125 * H, fill="#F4F4F4", outline="")
+            for px in (rx + 0.17 * W, rx + 0.4 * W):
+                c.create_rectangle(px - 2 * s, gy - 0.125 * H, px + 2 * s, gy, fill="#A8AEB5", outline="")
+            for px in (rx + 0.24 * W, rx + 0.33 * W):
+                c.create_rectangle(px - 7 * s, gy - 0.05 * H, px + 7 * s, gy, fill="#E8483B", outline="")
+            round_rect(c, rx - 0.08 * W, gy - 0.26 * H, rx + 0.08 * W, gy - 0.16 * H, 6 * s, fill="#1D5FA8", outline="white",
+                       width=max(1, 2 * s))
+            c.create_text(rx, gy - 0.21 * H, text="Raststätte", font=app.font(15, "bold"), fill="white")
+            c.create_line(rx, gy - 0.16 * H, rx, gy - 0.13 * H, fill="#8E969E", width=max(2, 3 * s))
+
+        # Der Reisebus
+        bob = math.sin(t_now * 9) * 0.8 * s * min(1.0, self.v / COACH_V) if not ferry else math.sin(t_now * 1.3) * 2 * s
+        hold_open = 0.0
+        if self.hold:
+            hh = self.hold
+            hold_open = min(1.0, (t_now - hh["t0"]) / HOLD_T)
+            if hh["closing"] is not None:
+                hold_open = max(0.0, 1 - (t_now - hh["closing"]) / HOLD_T)
+        dest_text = self.target["name"]
+        draw_coach(c, bus_x, road_y + bob, L, MODE["reisebus"][3][1], "#FF8F00", self.wheel, hold_open, self.faces,
+                   dest_text, app.font(max(7, L / s * 0.022), "bold"))
+        self.geo = (bus_x, road_y, L)
+        if ferry:
+            # Rumpf vor dem Bus mit Bug nach rechts, davor Wasser mit Wellen
+            sx1, sx2 = bus_x - 0.72 * L, bus_x + 0.7 * L
+            wl = road_y + 0.07 * L
+            c.create_polygon(sx1, road_y - 0.05 * L, sx2, road_y - 0.05 * L, sx2 + 0.14 * L, road_y - 0.36 * L, sx2 + 0.2 * L,
+                             road_y - 0.36 * L, sx2 + 0.08 * L, wl, sx1 + 0.03 * L, wl, fill="#F4F4F4", outline="#C9CED6")
+            c.create_polygon(sx1, road_y - 0.005 * L, sx2 + 0.1 * L, road_y - 0.005 * L, sx2 + 0.095 * L, road_y + 0.02 * L,
+                             sx1 + 0.01 * L, road_y + 0.02 * L, fill="#1F3A68", outline="")
+            c.create_rectangle(x1, wl, full_x2, y2, fill="#2A74AA", outline="")
+            for i in range(int(X / 0.11) - 1, int(X / 0.11) + int((full_x2 - x1) / W / 0.11) + 3):
+                wx = bus_x + (i * 0.11 + rnd(i, 343) * 0.05 - X) * W
+                c.create_line(wx, wl + 3 * s, wx + 0.05 * W, wl + 3 * s, fill="#CFE8F6", width=max(1, 3 * s))
+        if self.hold:
+            self.draw_luggage(c, bus_x, road_y, L, y1, H, t_now)
+        if self.phase == "rest" and self.rest_t0:
+            self.draw_break(c, bus_x, road_y, L, y1, H, t_now - self.rest_t0)
+        if weather in PRECIPITATION:
+            draw_precipitation(c, s, weather, x1, y1, full_x2, y2, self.v / COACH_V, t_now)
+
+        # Anzeige oben links
+        if self.phase in ("drive", "rest_in", "arrive"):
+            kmh = int(round(100 * self.v / COACH_V))
+            rest = self.km_left()
+            text = f"{kmh} km/h  ·  noch {int(round(rest))} km  ·  {BIOMES[self.biome_at_bus()]['name']}"
+            f = app.font(17, "bold")
+            tw = f.measure(text) + 30 * s
+            round_rect(c, x1 + 20 * s, y1 + 18 * s, x1 + 20 * s + tw, y1 + 58 * s, 20 * s, fill="#1E2A38", outline="")
+            c.create_text(x1 + 20 * s + tw / 2, y1 + 38 * s, text=text, font=f, fill=LED)
+
+    def draw_car(self, c, x, y, length, color, left, i):
+        """Kleines Auto (Gegenverkehr fährt nach links); y = Straße."""
+        m = -1 if left else 1
+        h = 0.32 * length
+        truck = rnd(i, 360) < 0.25
+        if truck:
+            tx1, tx2 = (x - 0.5 * length, x + 0.28 * length) if m > 0 else (x - 0.28 * length, x + 0.5 * length)
+            cx1, cx2 = (x + 0.3 * length, x + 0.5 * length) if m > 0 else (x - 0.5 * length, x - 0.3 * length)
+            c.create_rectangle(tx1, y - 0.55 * length, tx2, y - 0.1 * length, fill="#E6E8EA", outline="#9AA3AB")
+            c.create_rectangle(cx1, y - 0.4 * length, cx2, y - 0.1 * length, fill=color, outline="")
+        else:
+            c.create_polygon(x - 0.5 * length, y - 0.1 * length, x - 0.5 * length, y - h * 0.6, x - 0.2 * m * length, y - h,
+                             x + 0.2 * m * length, y - h, x + 0.5 * length, y - h * 0.55, x + 0.5 * length, y - 0.1 * length,
+                             fill=color, outline="")
+            c.create_polygon(x - 0.14 * m * length, y - h * 0.92, x + 0.16 * m * length, y - h * 0.92, x + 0.26 * m * length,
+                             y - h * 0.6, x - 0.24 * m * length, y - h * 0.6, fill="#CFE3F2", outline="")
+        for wx in (-0.3, 0.3):
+            c.create_oval(x + wx * length - 0.08 * length, y - 0.17 * length, x + wx * length + 0.08 * length, y - 0.01 * length,
+                          fill="#2B2B2B", outline="")
+
+    def draw_luggage(self, c, bus_x, road_y, L, y1, H, t_now):
+        """Koffer wandern zwischen Bussteig und Gepäckraum; der Fahrer hilft."""
+        h = self.hold
+        t = t_now - h["t0"] - HOLD_T
+        closing = h["closing"] is not None
+        side_y = y1 + 0.985 * H
+        u = 0.2 * H
+        draw_person(c, bus_x + 0.33 * L, side_y, u, {"skin": "#E0AC85", "hair": "#5A3A22", "shirt": "#1F3A68", "pants": "#2F3E5C",
+                                                      "size": 1.0, "hat": True}, "stand")
+        for k, col in enumerate(CASE_COLORS):
+            sx, sy = bus_x + (-0.32 + k * 0.085) * L, side_y
+            hx, hy = bus_x + (-0.17 + k * 0.07) * L, road_y - 0.06 * L
+            f = 0.0 if t < 0 else max(0.0, min(1.0, (t - k * 0.45) / 0.6))
+            if h["way"] == "out":
+                f = 1 - f
+            if closing or h["way"] == "in" and f >= 1:
+                continue
+            x = sx + (hx - sx) * f
+            y = sy + (hy - sy) * f - math.sin(math.pi * f) * 0.08 * L
+            cw, ch = 0.055 * L, 0.07 * L
+            round_rect(c, x - cw / 2, y - ch, x + cw / 2, y, 0.01 * L, fill=col, outline=darker(col, 0.6))
+            c.create_line(x - cw * 0.2, y - ch, x - cw * 0.2, y - ch - 0.015 * L, x + cw * 0.2, y - ch - 0.015 * L, x + cw * 0.2, y - ch,
+                          fill="#3A3A3A", width=max(1, L / 250))
+
+    def draw_break(self, c, bus_x, road_y, L, y1, H, t):
+        """Pause an der Raststätte: ein paar Fahrgäste steigen aus und vertreten sich die Beine."""
+        side_y = y1 + 0.99 * H
+        door_x = bus_x + 0.375 * L
+        for k, look in enumerate(self.walkers):
+            tk = t - 0.8 - k * 0.6
+            if tk < 0:
+                continue
+            goal = bus_x + (-0.35 + k * 0.22) * L + (0.5 * L if k >= 2 else 0)
+            f = min(1.0, tk / 1.4)
+            x = door_x + (goal - door_x) * f
+            pose = "walk" if f < 1 else "stand"
+            draw_person(c, x, side_y - (1 - f) * 0.06 * L, 0.2 * H, look, pose, tk * 8)
+            if f >= 1 and k % 2 == 0:
+                ix, iy = x + 0.15 * 0.2 * H * look["size"], side_y - 0.3 * 0.2 * H * look["size"]
+                c.create_polygon(ix - 4 * self.app.s, iy, ix + 4 * self.app.s, iy, ix, iy + 11 * self.app.s, fill="#D9A85A", outline="")
+                c.create_oval(ix - 5 * self.app.s, iy - 8 * self.app.s, ix + 5 * self.app.s, iy + 2 * self.app.s,
+                              fill=("#F07FA8", "#FFF3C4")[k // 2 % 2], outline="")
+
+    def draw_panel(self, c, w, h, px1, top):
+        app, s = self.app, self.app.s
+        px2 = w - 24 * s
+        py = top + 24 * s
+        pw = px2 - px1 - 48 * s
+        round_rect(c, px1 + 5 * s, py + 7 * s, px2 + 5 * s, h - 24 * s + 7 * s, 26 * s, fill=SHADOW, outline="")
+        round_rect(c, px1, py, px2, h - 24 * s, 26 * s, fill=PANEL, outline="")
+        ix = px1 + 24 * s
+        label_font, big_font, mid_font = app.font(14, "bold"), app.font(26, "bold"), app.font(17, "bold")
+        # Karte mit der Strecke
+        if not hasattr(app, "sea_map"):
+            app.sea_map = SeaMap(app.data["flights"]["land"])
+        route = [tuple(p) for p in self.dest["route"]]
+        if self.direction == 1:
+            route = route[::-1]
+        map_h = min(pw * 0.6, (h - top) * 0.25)
+        mx1, my1, mx2, my2 = ix - 8 * s, py + 16 * s, ix + pw + 8 * s, py + 16 * s + map_h
+        ports = [(self.origin["lat"], self.origin["lon"], self.origin["name"]), (self.target["lat"], self.target["lon"], self.target["name"])]
+        app.sea_map.draw(c, [route], mx1, my1, mx2, my2, s, 0, self.progress(), ports, app.font(11, "bold"),
+                         marker=lambda c, x, y, flip: draw_coach(c, x, y + 5 * s, 34 * s, MODE["reisebus"][3][1], flip=flip),
+                         pad_min=0.9)
+        y = my2 + 24 * s
+        tg = self.target
+        c.create_text(ix, y, text="REISEBUS", anchor="w", font=label_font, fill="#F7D117")
+        c.create_text(ix + pw, y, text=f"{self.origin['name']} → {tg['name']}", anchor="e", font=app.font(14), fill="#B8C4D0")
+        y += 22 * s
+        c.create_text(ix, y, text=fit_text(big_font, tg["name"], pw), anchor="nw", font=big_font, fill="white")
+        y += big_font.metrics("linespace")
+        sub = f"{self.dest['country']} · {self.dest['region']}" if self.direction == 0 else "Deutschland · Zentraler Omnibusbahnhof"
+        c.create_text(ix, y, text=fit_text(mid_font, sub, pw), anchor="nw", font=mid_font, fill="#CFE8FF")
+        y += mid_font.metrics("linespace")
+        c.create_text(ix, y, text=fit_text(mid_font, f"{self.dest['km']} km · Fahrt ca. {coach_time_text(self.dest['hours'])}", pw),
+                      anchor="nw", font=mid_font, fill="#9FE3B0")
+        y += mid_font.metrics("linespace") + 8 * s
+        # Streifen mit allen Landschaften der Strecke, der Bus darauf
+        bar_h = 16 * s
+        for key, a, b in self.segs:
+            col = BIOMES[key]["near"][0] if key not in ("kueste", "faehre") else BIOMES[key]["band"][0]
+            c.create_rectangle(ix + pw * a, y, ix + pw * b, y + bar_h, fill=col, outline="")
+        for sg in self.signs:
+            if sg[1] == "border":
+                c.create_line(ix + pw * sg[0], y - 3 * s, ix + pw * sg[0], y + bar_h + 3 * s, fill="#1D4FA8", width=max(2, 3 * s))
+        bxp = ix + pw * self.progress()
+        c.create_polygon(bxp - 7 * s, y - 8 * s, bxp + 7 * s, y - 8 * s, bxp, y + 2 * s, fill="#FFFFFF", outline="")
+        y += bar_h + 6 * s
+        c.create_text(ix, y, text=fit_text(app.font(14, "bold"), "Landschaft: " + BIOMES[self.biome_at_bus()]["name"], pw), anchor="nw",
+                      font=app.font(14, "bold"), fill="#F2C38B")
+        y += 20 * s
+        still = self.phase in ("stop", "arrived")
+        buttons = [("▶▶" if self.phase == "drive" else "▼", self.go, self.phase in ("stop", "drive", "rest"), "#F7D117", PANEL, 30),
+                   ("Ansage", self.announce, True, "#3D8BD4", "white", 17),
+                   ("P", self.pause, self.phase in ("drive", "rest"), "#1D5FA8", "white", 30),
+                   ("Ö", self.toggle_hold, still, "#2BA59B", "white", 30),
+                   ("R", self.return_trip, self.phase == "arrived", "#8E6BBF", "white", 30)]
+        bgap = 10 * s
+        bsize = min(84 * s, (pw - (len(buttons) - 1) * bgap) / len(buttons))
+        by2 = h - 50 * s
+        btn_y = by2 - bsize - 76 * s
+        bx1 = (px1 + px2) / 2 - (len(buttons) * bsize + (len(buttons) - 1) * bgap) / 2
+        for sym, cb, enabled, bg, fg, size in buttons:
+            round_rect(c, bx1, btn_y, bx1 + bsize, btn_y + bsize, 20 * s, fill=bg if enabled else "#3A4A5C", outline="")
+            fs = size if bsize > 70 * s else size * 0.8
+            c.create_text(bx1 + bsize / 2, btn_y + bsize / 2, text=sym, font=app.font(fs, "bold"), fill=fg if enabled else "#5A6A7C")
+            if enabled:
+                app.hit(bx1, btn_y, bx1 + bsize, btn_y + bsize, cb)
+            bx1 += bsize + bgap
+        if self.phase == "stop":
+            label, cb = "▶  Losfahren", self.go
+        elif self.phase == "rest":
+            label, cb = "▶  Weiterfahren", self.go
+        elif self.phase == "arrived":
+            label, cb = ("⟲  Zurück nach Berlin" if self.direction == 0 else f"▶  Nochmal {self.dest['to']}"), self.return_trip
+        else:
+            label, cb = "Gute Fahrt!", None
+        rbw, rbh = px2 - px1 - 48 * s, 56 * s
+        rby = by2 - rbh
+        round_rect(c, ix, rby, ix + rbw, rby + rbh, 28 * s, fill="white" if cb else "#3A4A5C", outline="")
+        bf = app.font(20, "bold")
+        c.create_text(ix + rbw / 2, rby + rbh / 2, text=fit_text(bf, label, rbw - 20 * s), font=bf, fill=PANEL if cb else "#8A9AAC")
+        if cb:
+            app.hit(ix, rby, ix + rbw, rby + rbh, cb)
+        text, until = self.message
+        if not (text and time.monotonic() < until):
+            text = {"stop": "Ö: Gepäck einladen · ▼: Los",
+                    "drive": "Autobahn – ▼ schneller · P: Raststätte · V: Reiseleitung",
+                    "rest_in": "Wir fahren auf die Raststätte …",
+                    "rest": "Pause! ▼ oder P: weiterfahren",
+                    "arrive": "Gleich da …",
+                    "arrived": f"Willkommen {tg['at']}! Ö: Gepäck · V: Wissenswertes · R: Rückfahrt"}[self.phase]
+            if self.hold:
+                text = "Ö: Gepäckklappe schließen"
+        box_y1, box_y2 = y + 14 * s, btn_y - 14 * s
+        if box_y2 - box_y1 >= 40 * s:
+            round_rect(c, ix, box_y1, ix + pw, box_y2, 14 * s, fill="#11181F", outline="#3A4A5C", width=2 * s)
+            mf = app.font(22 if box_y2 - box_y1 > 70 * s else 19, "bold")
+            lh = mf.metrics("linespace")
+            lines = wrap_text(mf, text, pw - 24 * s, max(2, int((box_y2 - box_y1) / lh)))
+            lines = lines[:max(1, int((box_y2 - box_y1 - 8 * s) / lh))]
+            ty = (box_y1 + box_y2) / 2 - lh * (len(lines) - 1) / 2
+            for ln in lines:
+                c.create_text((px1 + px2) / 2, ty, text=ln, font=mf, fill="#FFB000")
+                ty += lh
+
+
+# --------------------------------------------------------------------------
 # Kreuzfahrt ab Hamburg, Kiel oder Warnemünde
 # --------------------------------------------------------------------------
 
@@ -8294,11 +9637,12 @@ class SeaMap:
         self.land = [[(r[i], r[i + 1]) for i in range(0, len(r), 2)] for r in land]
         self.cache = {}
 
-    def draw(self, c, legs, x1, y1, x2, y2, s, leg, frac, ports, font):
+    def draw(self, c, legs, x1, y1, x2, y2, s, leg, frac, ports, font, marker=None, pad_min=2.5):
+        """``marker(c, x, y, flip)`` zeichnet das Fahrzeug (sonst ein Kreuzfahrtschiff)."""
         pts = [p for lg in legs for p in lg]
         lats = [p[0] for p in pts]
         lons = [p[1] for p in pts]
-        pad = max(2.5, 0.15 * max(max(lats) - min(lats), max(lons) - min(lons)))
+        pad = max(pad_min, 0.15 * max(max(lats) - min(lats), max(lons) - min(lons)))
         la1, la2, lo1, lo2 = min(lats) - pad, max(lats) + pad, min(lons) - pad, max(lons) + pad
         cos_m = math.cos(math.radians((la1 + la2) / 2))
         scale = min((x2 - x1) / ((lo2 - lo1) * cos_m), (y2 - y1) / (la2 - la1))
@@ -8307,7 +9651,7 @@ class SeaMap:
 
         def proj(lat, lon):
             return cx + (lon - lon_c) * cos_m * scale, cy - (lat - lat_c) * scale
-        key = (tuple(pts[:2]), len(pts), round(x1), round(y1), round(x2), round(y2))
+        key = (tuple(pts[:2]), len(pts), round(x1), round(y1), round(x2), round(y2), pad)
         if key not in self.cache:
             polys = []
             for ring in self.land:
@@ -8346,7 +9690,10 @@ class SeaMap:
         if len(part) < 2 or (abs(px - ax) < 0.01 and abs(py - ay) < 0.01):
             ax, ay = xy[0]
         flip = px < ax
-        draw_cruise_ship(c, px, py + 2 * s, 30 * s, flip=flip)
+        if marker:
+            marker(c, px, py, flip)
+        else:
+            draw_cruise_ship(c, px, py + 2 * s, 30 * s, flip=flip)
 
     @staticmethod
     def part(xy, frac):
@@ -9098,6 +10445,9 @@ class SearchIndex:
                 elif kind == "uboot":
                     tg = data["sea"]["targets"][gi]
                     extra = [search_norm(tg["kind"]), search_norm("Meer Tauchen Tiefsee Unterwasser")]
+                elif kind == "reisebus":
+                    tg = data["coach"]["targets"][gi]
+                    extra = [search_norm(tg["region"]), search_norm(tg["country"]), search_norm("Fernbus Urlaub Ausflug Reise")]
                 elif kind == "schiff":
                     cr = data["cruises"]["cruises"][gi]
                     extra = [search_norm(cr["title"])] + [search_norm(data["cruises"]["ports"][p]["name"])
@@ -9113,7 +10463,7 @@ class SearchIndex:
         self.stations = []
         seen = set()
         for key, name in sorted(data["stations"].items(), key=lambda kv: kv[1]):
-            if key.startswith(("AP:", "PORT:", "SPACE:", "SEA:")) or name in seen:
+            if key.startswith(("AP:", "PORT:", "SPACE:", "SEA:", "COACH:")) or name in seen:
                 continue
             seen.add(name)
             self.stations.append((key, name, search_norm(name), station_base(name), served.get(key, 0)))
@@ -9162,6 +10512,8 @@ def open_line(app, kind, gi, back_screen=None):
         app.show(RocketScreen(app, gi, 0, back))
     elif kind == "uboot":
         app.show(SubmarineScreen(app, gi, 0, back))
+    elif kind == "reisebus":
+        app.show(CoachScreen(app, gi, 0, back))
     elif kind == "schiff":
         app.show(CruiseScreen(app, gi, 0, back))
     else:
@@ -9213,6 +10565,8 @@ class SearchScreen(Screen):
             return f"Erde → {st[stops[-1]]}", "Rakete"
         if kind == "uboot":
             return f"Kiel → {st[stops[-1]]}", "U-Boot"
+        if kind == "reisebus":
+            return f"Berlin → {st[stops[-1]]}", "Reisebus"
         if kind == "schiff":
             cr = app.data["cruises"]["cruises"][gi]
             return cr["title"], "Kreuzfahrt ab " + app.data["cruises"]["ports"][cr["ports"][0]]["name"]
@@ -10372,6 +11726,7 @@ class App:
         add_cruises(data)
         add_space(data)
         add_sea(data)
+        add_coach(data)
         self.data = data
         self.canvas = tk.Canvas(root, bg=BG, highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
